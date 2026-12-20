@@ -21,20 +21,20 @@ bit-level hardware for multi-megabit protocols, more protocols, and the document
 | --- | --- |
 | `hw/spec/` | The definition of the machine, in plain OCaml: instruction set (`isa.ml`), configuration registers (`cfg.ml`), host registers (`host.ml`), SPI protocol (`spi.ml`), assembler (`asm.ml`) and a cycle-accurate reference model (`model.ml`). |
 | `hw/spec_test/` | Tests of the above. |
-| `hw/programs/` | Protocol programs in assembly. |
+| `hw/programs/` | Protocol programs in assembly: UART, SPI master, I2C master, WS2812 LEDs. |
 | `hw/src/` | The hardware, written in Hardcaml (OCaml). |
 | `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. |
 | `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
 | `hw/bin/` | Commands: the Verilog generator and the assembler. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
 | `src/config.json` | Settings for the Tiny Tapeout layout flow (LibreLane). |
-| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs. |
+| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs and `test/registers.py` the register addresses, both generated. |
 | `info.yaml`, `docs/info.md` | Tiny Tapeout project description and datasheet. |
 
 ## Building and testing
 
 ```sh
-make generated  # regenerate src/project.v and test/programs/*.hex from the sources in hw/
+make generated  # regenerate src/project.v, test/programs/*.hex and test/registers.py from hw/
 make test-hw    # OCaml tests: instruction set, reference model, hardware against the model
 make test-rtl   # chip-level cocotb tests on the generated Verilog
 
