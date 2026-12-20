@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Mutation testing of the hardware.
+
+Makes one small change at a time to the Hardcaml sources (swaps an operator, drops a
+negation, ...), runs the tests, and reports the changes that no test noticed. Each of
+those is either a hole in the tests or a change that makes no difference to what the
+hardware does; a person has to look.
+
+    python3 hw/mutation/mutate.py --workers 3 --report mutation-report.json
+
+It works on copies of hw/, so the sources are not touched.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+HW = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_FILES = ["src/clock_unit.ml", "src/word_fifo.ml", "src/thread_unit.ml",
+                 "src/execute.ml", "src/engine.ml", "src/spi_host.ml", "src/tt_top.ml"]
+
+SWAPS = {
+    "&:": ["|:"], "|:": ["&:"], "^:": ["|:"],
+    "==:.": ["<>:."], "<>:.": ["==:."], "==:": ["<>:"], "<>:": ["==:"],
+    "<:.": ["<=:."], "<=:.": ["<:."], ">=:.": [">:."], ">:.": [">=:."],
+    "<:": ["<=:"], "<=:": ["<:"], ">=:": [">:"], ">:": [">=:"],
+    "+:.": ["-:."], "-:.": ["+:."], "+:": ["-:"], "-:": ["+:"],
+    "~:": [""], "vdd": ["gnd"], "gnd": ["vdd"], "mux2": ["mux2 ~:"],
+    "sll": ["srl"], "srl": ["sll"], "rotl": ["rotr"], "rotr": ["rotl"],
+}
+TOKEN = re.compile(
+    r"==:\.|<>:\.|<=:\.|>=:\.|<:\.|>:\.|\+:\.|-:\.|==:|<>:|<=:|>=:|<:|>:|\+:|-:|&:|\|:|\^:|~:"
+    r"|\bvdd\b|\bgnd\b|\bmux2\b|\bsll\b|\bsrl\b|\brotl\b|\brotr\b")
+
+
+def blank_comments_and_strings(text):
+    """The text with comments and string literals replaced by spaces, same length."""
+    out, i, depth, n = [], 0, 0, len(text)
+    while i < n:
+        if text.startswith("(*", i):
+            depth += 1; out.append("  "); i += 2
+        elif depth and text.startswith("*)", i):
+            depth -= 1; out.append("  "); i += 2
+        elif depth:
+            out.append("\n" if text[i] == "\n" else " "); i += 1
+        elif text[i] == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(" " * (j + 1 - i)); i = j + 1
+        else:
+            out.append(text[i]); i += 1
+    return "".join(out)
+
+
+def mutants(files):
+    for rel in files:
+        path = os.path.join(HW, rel)
+        if not os.path.exists(path):
+            continue
+        text = open(path).read()
+        code = blank_comments_and_strings(text)
+        for m in TOKEN.finditer(code):
+            line_no = text.count("\n", 0, m.start()) + 1
+            line = text.splitlines()[line_no - 1]
+            if "assert" in line or "[@" in line:
+                continue
+            for replacement in SWAPS[m.group()]:
+                yield dict(file=rel, line=line_no, start=m.start(), end=m.end(),
+                           old=m.group(), new=replacement, source=line.strip())
+
+
+def dune(root, *args, timeout=900):
+    cmd = ["opam", "exec", "--switch=hw", "--", "dune", "build", "--root", root, *args]
+    env = dict(os.environ, OPAMROOTISOK="1")
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=timeout)
+        return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "timeout"
+
+
+def worker(index, work, queue, results, total):
+    root = os.path.join(work, f"w{index}", "hw")
+    shutil.copytree(HW, root, ignore=shutil.ignore_patterns("_build"))
+    code, out = dune(root, "@runtest")
+    if code != 0:
+        raise SystemExit(f"the tests fail before any mutation:\n{out}")
+    while True:
+        try:
+            mutant = queue.pop()
+        except IndexError:
+            return
+        path = os.path.join(root, mutant["file"])
+        original = open(os.path.join(HW, mutant["file"])).read()
+        open(path, "w").write(original[:mutant["start"]] + mutant["new"] + original[mutant["end"]:])
+        try:
+            code, out = dune(root)
+            if code != 0:
+                mutant["outcome"] = "does not compile"
+            else:
+                code, out = dune(root, "@runtest")
+                mutant["outcome"] = "survived" if code == 0 else ("timeout" if code == 124 else "killed")
+        finally:
+            open(path, "w").write(original)
+        results.append(mutant)
+        print(f"[{len(results)}/{total}] {mutant['outcome']:16} {mutant['file']}:{mutant['line']} "
+              f"{mutant['old']} -> {mutant['new'] or '(removed)'}", flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--report", default=None, help="write the results here as JSON")
+    ap.add_argument("--work", default=None, help="directory for the working copies")
+    ap.add_argument("files", nargs="*", default=DEFAULT_FILES)
+    args = ap.parse_args()
+    queue = list(mutants(args.files))
+    total = len(queue)
+    queue.reverse()
+    results = []
+    work = args.work or tempfile.mkdtemp(prefix="mutation-")
+    os.makedirs(work, exist_ok=True)
+    with ThreadPoolExecutor(args.workers) as pool:
+        for f in [pool.submit(worker, i, work, queue, results, total) for i in range(args.workers)]:
+            f.result()
+    results.sort(key=lambda m: (m["file"], m["line"], m["start"]))
+    counts = {}
+    for m in results:
+        counts[m["outcome"]] = counts.get(m["outcome"], 0) + 1
+    valid = counts.get("killed", 0) + counts.get("survived", 0) + counts.get("timeout", 0)
+    print("\n" + ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())))
+    if valid:
+        print(f"killed {counts.get('killed', 0) + counts.get('timeout', 0)} of {valid} mutants that compile")
+    print("\nSurvivors:")
+    for m in results:
+        if m["outcome"] == "survived":
+            print(f"  {m['file']}:{m['line']}  {m['old']} -> {m['new'] or '(removed)'}    {m['source']}")
+    if args.report:
+        json.dump(dict(counts=counts, mutants=results), open(args.report, "w"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

@@ -46,7 +46,7 @@ module Clock = struct
       }
   end
 
-  let step t ~pin_in ~rise ~fall : Result.t =
+  let step t ~pin_in ~rise ~fall ~note : Result.t =
     let ctrl = Cfg.Clock_ctrl.of_int t.ctrl in
     let edge =
       match ctrl.polarity with
@@ -81,6 +81,11 @@ module Clock = struct
       else t.count
     in
     let capture = if edge_tick || resync then t.count else t.capture in
+    if ctrl.enable && not gate_open then note "clock: held by its gate";
+    if advance && not counts_system then note "clock: counted a pin edge";
+    if wrap && not edge_tick then note "clock: tick";
+    if edge_tick then note "clock: tick forced by a pin edge";
+    if resync then note "clock: re-aligned by a pin edge";
     { next = { t with count; capture }; tick = wrap || edge_tick; tick_from_edge = edge_tick }
   ;;
 end
@@ -152,12 +157,16 @@ module Thread = struct
 
   (** What the deadline hardware does to a thread in one cycle, whether or not the
       thread executes an instruction in it. *)
-  let deadline_step t ~tick ~tick_from_edge ~pin_in =
+  let deadline_step t ~tick ~tick_from_edge ~pin_in ~note =
     if t.armed && tick && m16 (t.elapsed + 1) = t.target
     then (
       let t = { t with elapsed = 0; snapshot = pin_in; ev = tick_from_edge } in
       if t.sealed
       then (
+        note
+          (if t.next_valid
+           then "deadline: on time, the next duration starts"
+           else "deadline: on time, the thread can look at the pins");
         let t, commit = take_staged t in
         ( { t with
             sealed = false
@@ -166,7 +175,9 @@ module Thread = struct
           ; next_valid = false
           }
         , commit ))
-      else { t with armed = false }, None)
+      else (
+        note "deadline: passed before the thread was ready";
+        { t with armed = false }, None))
     else if tick
     then (
       (* While no deadline is pending, [elapsed] is how late the thread is, so it must
@@ -197,6 +208,9 @@ type t =
   ; program : int array
   ; to_thread : int Queue.t array
   ; to_host : int Queue.t array
+  ; mutable note : string -> unit
+  (** called with the name of each noteworthy thing that happens; tests use it to
+      measure what they have exercised *)
   }
 
 let create () =
@@ -217,6 +231,7 @@ let create () =
   ; program = Array.create ~len:Params.program_words 0
   ; to_thread = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
   ; to_host = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
+  ; note = ignore
   }
 ;;
 
@@ -291,14 +306,16 @@ let stage_pin t (staged : Staged.t) ~pin (level : Level.t) : Staged.t =
     cycle if any, and a configuration write if it makes one. *)
 let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
   if Op.needs_snapshot op && th.armed
-  then
+  then (
     (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
-    { th with sealed = true; next_valid = false }, None, None
+    t.note "execute: waits for the deadline before looking at pins";
+    { th with sealed = true; next_valid = false }, None, None)
   else (
     let th, commit =
       if Op.needs_snapshot op && th.fresh
       then (
         (* Looking at pins on a fresh timebase: the deadline is now. *)
+        t.note "execute: looks at pins on a fresh timebase";
         let th, commit = Thread.take_staged th in
         { th with fresh = false; elapsed = 0; snapshot = pin_in; ev = false }, commit)
       else th, None
@@ -371,7 +388,10 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
        (match Queue.dequeue t.to_thread.(index) with
         | None -> stall := true
         | Some v -> set rd v)
-     | Rebase -> if not th.armed then fresh := true
+     | Rebase ->
+       if th.armed
+       then t.note "execute: rebase with a deadline pending does nothing"
+       else fresh := true
      | Halt ->
        halted := true;
        pc := th.pc
@@ -380,7 +400,13 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
        fault := true;
        pc := th.pc);
     if !stall
-    then th, commit, None
+    then (
+      t.note
+        (match op with
+         | Push _ -> "stall: the FIFO to the host is full"
+         | Pull _ -> "stall: nothing from the host to pull"
+         | _ -> "stall: the host is using the configuration space");
+      th, commit, None)
     else (
       let th' =
         { th with
@@ -403,6 +429,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
       | Some _ when !halted -> th', commit, !cfg_write
       | Some d when th'.armed ->
         (* On time: stop here until the deadline, then start this duration. *)
+        t.note "duration: early, the thread waits for its deadline";
         { th' with sealed = true; next_valid = true; next_dur = d }, commit, !cfg_write
       | Some d ->
         (* No deadline is pending: it has passed, or the timebase is fresh. Whatever is
@@ -411,6 +438,16 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
         let missed = (not th'.fresh) && d <> 0 && th'.elapsed >= d in
         let restart_time = th'.fresh || missed in
         let fresh = th'.fresh in
+        t.note
+          (if fresh
+           then "duration: starts time afresh"
+           else if late && missed
+           then "duration: late with changes staged, and a whole duration behind"
+           else if late
+           then "duration: late with changes staged"
+           else if missed
+           then "duration: a whole duration behind"
+           else "duration: deadline passed, nothing lost");
         let th', commit' = Thread.take_staged th' in
         ( { th' with
             fresh = false
@@ -502,7 +539,10 @@ let host_write t ~addr ~data =
           then { Thread.reset with enabled = true; pc = ctrl.pc }
           else { (t.threads.(thread)) with enabled = false });
       (* An instruction of this thread that is already on its way is dropped. *)
-      if t.ex_thread = thread then t.ex_valid <- false;
+      if t.ex_valid && t.ex_thread = thread
+      then (
+        t.note "fetch: dropped, the host restarts or stops the thread";
+        t.ex_valid <- false);
       if ctrl.flush
       then (
         Queue.clear t.to_thread.(thread);
@@ -533,7 +573,10 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   let host_write_request =
     match host with
     | Some (Write { addr; data }) when host_write_accepted t ~addr -> Some (addr, data)
-    | Some (Write _ | Read _) | None -> None
+    | Some (Write _) ->
+      t.note "host: write to a full FIFO ignored";
+      None
+    | Some (Read _) | None -> None
   in
   let host_addr =
     Option.map host ~f:(function
@@ -544,7 +587,8 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   let pin_in = t.sync1 in
   let rise = pin_in land lnot t.prev_in in
   let fall = lnot pin_in land t.prev_in in
-  let clock_results = Array.map t.clocks ~f:(Clock.step ~pin_in ~rise ~fall) in
+  let note = t.note in
+  let clock_results = Array.map t.clocks ~f:(Clock.step ~pin_in ~rise ~fall ~note) in
   (* Deadline hardware, for every thread. *)
   let commits = ref [] in
   let threads =
@@ -559,6 +603,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
             ~tick:clock.tick
             ~tick_from_edge:clock.tick_from_edge
             ~pin_in
+            ~note
         in
         Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
         th))
@@ -573,6 +618,8 @@ let step_host t ~pins ~(host : Host.Op.t option) =
       if (not before.enabled) || before.halted || before.sealed
       then None
       else (
+        if before.armed && not threads.(index).armed
+        then note "execute: in the very cycle of the thread's deadline";
         let th, commit, cfg =
           execute t ~index ~th:threads.(index) ~pin_in ~cfg_busy (Isa.decode t.ex_instr)
         in
@@ -589,19 +636,31 @@ let step_host t ~pins ~(host : Host.Op.t option) =
     && (not (t.ex_valid && t.ex_thread = fetch_thread))
     && not program_busy
   in
+  if fetching.enabled && not fetching.halted
+  then
+    if program_busy
+    then note "fetch: skipped, the host is using the program memory"
+    else if not ex_valid
+    then note "fetch: skipped, the thread is executing";
   let ex_instr = t.program.(fetching.pc) in
   (* Pins: when two threads change the same pin in the same cycle, the lower-numbered
      thread wins. *)
   let restart = Array.create ~len:Params.num_clocks false in
   let pin_out = ref t.pin_out in
   let pin_oe = ref t.pin_oe in
+  let changed = ref 0 in
   List.sort !commits ~compare:(fun (a, _) (b, _) -> Int.descending a b)
   |> List.iter ~f:(fun (_, (c : Staged.t)) ->
+    if c.mask land !changed <> 0 then note "pins: two threads change one pin in the same cycle";
+    changed := !changed lor c.mask;
     pin_out := !pin_out land lnot c.mask lor (c.value land c.mask);
     pin_oe := !pin_oe land lnot c.oe_mask lor (c.oe land c.oe_mask);
     match c.clock with
-    | Some clock when c.restart -> restart.(clock) <- true
+    | Some clock when c.restart ->
+      note "clock: restarted by a thread";
+      restart.(clock) <- true
     | Some _ | None -> ());
+  if List.length !commits > 1 then note "pins: two threads apply changes in the same cycle";
   (* Replace the state. *)
   Array.iteri clock_results ~f:(fun i result ->
     t.clocks.(i) <- (if restart.(i) then { result.next with count = 0 } else result.next));
