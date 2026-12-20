@@ -1,5 +1,5 @@
-(executable
- (name generate)
- (libraries core hardcaml jane_rope protocol_emulator)
+(executables
+ (names generate asm)
+ (libraries core core_unix.command_unix hardcaml jane_rope protocol_emulator spec)
  (preprocess
   (pps ppx_jane)))

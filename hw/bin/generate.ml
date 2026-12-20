@@ -4,10 +4,16 @@ open! Core
 open! Hardcaml
 open! Protocol_emulator
 
+(* Until the memory macro is in: a program memory small enough to build from
+   flip-flops. *)
+let program_words = 64
+
 let () =
   let module Top = Circuit.With_interface (Tt_top.I) (Tt_top.O) in
   let scope = Scope.create () in
-  let circuit = Top.create_exn ~name:Tt_top.module_name (Tt_top.create scope) in
+  let circuit =
+    Top.create_exn ~name:Tt_top.module_name (Tt_top.create ~program_words scope)
+  in
   let rtl = Rtl.create ~database:(Scope.circuit_database scope) Verilog [ circuit ] in
   print_string
     "// Generated from the Hardcaml sources in hw/ by `make verilog`. Do not edit.\n\n";

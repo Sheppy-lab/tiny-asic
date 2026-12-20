@@ -26,7 +26,7 @@ end
 
 module O = struct
   type 'a t =
-    { th : 'a Thread.t (** the thread's next state *)
+    { next : 'a Thread.t (** the thread's next state *)
     ; commit : 'a (** the changes in [committed] are applied in this cycle *)
     ; committed : 'a Staged.t
     ; cfg_addr : 'a [@bits Isa.field_bits Isa.Layout.cfg_addr]
@@ -323,7 +323,7 @@ let create scope (i : _ I.t) : _ O.t =
   in
   let waiting = { th with sealed = vdd; next_valid = gnd } in
   let runs = ~:wait_for_deadline &: ~:stall in
-  { th =
+  { next =
       Thread.Of_signal.mux2 wait_for_deadline waiting @@ Thread.Of_signal.mux2 stall th executed
   ; commit = runs &: (fresh_snapshot |: commit_now)
   ; committed = Staged.Of_signal.mux2 fresh_snapshot th.staged staged

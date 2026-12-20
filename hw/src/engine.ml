@@ -175,7 +175,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         ; ticks_from_edge = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick_from_edge))
         ; pin_in
         ; execute = executes index
-        ; executed = ex.th
+        ; executed = ex.next
         ; host_write = host_writes_thread_ctrl &: (host_thread ==:. index)
         ; host_run = host.wdata.:(Host.Thread_ctrl.run_bit)
         ; host_pc = host.wdata.:[pc_bits - 1, 0]

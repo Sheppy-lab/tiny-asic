@@ -7,10 +7,11 @@ A reprogrammable chip for speaking serial protocols, designed in
 [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 and fabricated through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm CMOS5L process.
 
-**Status:** early. The path from Hardcaml to a manufacturable layout is proven with a
-placeholder design (it prints a greeting over UART). The instruction set, an assembler and a
-cycle-accurate reference model of the real machine exist and run the first protocol programs;
-the hardware for it comes next.
+**Status:** early. The machine exists as hardware and runs its first protocol programs: eight
+threads sharing one processor, eight programmable clock objects, pin changes that land on exact
+clock cycles, and an SPI link to a host. It is tested cycle by cycle against a reference model.
+Still to come: the program memory macro (a 64-word stand-in is used for now), faster
+bit-level hardware for multi-megabit protocols, more protocols, and the documentation.
 
 - [Project datasheet](docs/info.md)
 
@@ -18,20 +19,26 @@ the hardware for it comes next.
 
 | Path | What it is |
 | --- | --- |
-| `hw/spec/` | The instruction set, the assembler and the reference model (plain OCaml). |
+| `hw/spec/` | The definition of the machine, in plain OCaml: instruction set (`isa.ml`), configuration registers (`cfg.ml`), host registers (`host.ml`), SPI protocol (`spi.ml`), assembler (`asm.ml`) and a cycle-accurate reference model (`model.ml`). |
+| `hw/spec_test/` | Tests of the above. |
 | `hw/programs/` | Protocol programs in assembly. |
-| `hw/src/`, `hw/test/` | The hardware, written in Hardcaml (OCaml), with its simulation tests. |
+| `hw/src/` | The hardware, written in Hardcaml (OCaml). |
+| `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. |
+| `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
+| `hw/bin/` | Commands: the Verilog generator and the assembler. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
 | `src/config.json` | Settings for the Tiny Tapeout layout flow (LibreLane). |
-| `test/` | Chip-level tests: cocotb drives the Verilog, before and after layout. |
+| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs. |
 | `info.yaml`, `docs/info.md` | Tiny Tapeout project description and datasheet. |
 
 ## Building and testing
 
 ```sh
-make verilog   # regenerate src/project.v from the Hardcaml sources
-make test-hw   # OCaml tests: instruction set, reference model, Hardcaml simulation
-make test-rtl  # chip-level cocotb tests on the generated Verilog
+make generated  # regenerate src/project.v and test/programs/*.hex from the sources in hw/
+make test-hw    # OCaml tests: instruction set, reference model, hardware against the model
+make test-rtl   # chip-level cocotb tests on the generated Verilog
+
+hw/_build/default/bin/asm.exe -listing hw/programs/uart_tx.s   # the assembler
 ```
 
 Pushing to GitHub runs the same tests, and the Tiny Tapeout `gds` workflow builds the layout,
@@ -44,7 +51,7 @@ runs the manufacturing prechecks and repeats the chip-level tests on the gate-le
   ```sh
   opam switch create hw ocaml-base-compiler.5.4.1
   opam repo add janestreet "git+https://github.com/janestreet/opam-repository.git#87ecbc30f3d92fc813c83c76a8f0155f83e8e8c3"
-  opam install dune hardcaml ppx_hardcaml hardcaml_waveterm core ppx_jane jane_rope
+  opam install dune hardcaml ppx_hardcaml hardcaml_waveterm core core_unix ppx_jane jane_rope
   ```
 
 - Icarus Verilog, and the Python packages in `test/requirements.txt` (cocotb).

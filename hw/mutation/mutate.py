@@ -8,7 +8,8 @@ hardware does; a person has to look.
 
     python3 hw/mutation/mutate.py --workers 3 --report mutation-report.json
 
-It works on copies of hw/, so the sources are not touched.
+It works on copies of hw/ taken when it starts, so the sources are not touched and can
+be edited while it runs.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -51,9 +52,9 @@ def blank_comments_and_strings(text):
     return "".join(out)
 
 
-def mutants(files):
+def mutants(base, files):
     for rel in files:
-        path = os.path.join(HW, rel)
+        path = os.path.join(base, rel)
         if not os.path.exists(path):
             continue
         text = open(path).read()
@@ -78,9 +79,9 @@ def dune(root, *args, timeout=900):
         return 124, "timeout"
 
 
-def worker(index, work, queue, results, total):
+def worker(index, work, base, queue, results, total):
     root = os.path.join(work, f"w{index}", "hw")
-    shutil.copytree(HW, root, ignore=shutil.ignore_patterns("_build"))
+    shutil.copytree(base, root)
     code, out = dune(root, "@runtest")
     if code != 0:
         raise SystemExit(f"the tests fail before any mutation:\n{out}")
@@ -90,7 +91,7 @@ def worker(index, work, queue, results, total):
         except IndexError:
             return
         path = os.path.join(root, mutant["file"])
-        original = open(os.path.join(HW, mutant["file"])).read()
+        original = open(os.path.join(base, mutant["file"])).read()
         open(path, "w").write(original[:mutant["start"]] + mutant["new"] + original[mutant["end"]:])
         try:
             code, out = dune(root)
@@ -110,17 +111,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--report", default=None, help="write the results here as JSON")
-    ap.add_argument("--work", default=None, help="directory for the working copies")
+    ap.add_argument("--work", default=None, help="directory to make the working copies in")
     ap.add_argument("files", nargs="*", default=DEFAULT_FILES)
     args = ap.parse_args()
-    queue = list(mutants(args.files))
+    work = tempfile.mkdtemp(prefix="mutation-", dir=args.work)
+    base = os.path.join(work, "base", "hw")
+    shutil.copytree(HW, base, ignore=shutil.ignore_patterns("_build"))
+    queue = list(mutants(base, args.files))
     total = len(queue)
     queue.reverse()
     results = []
-    work = args.work or tempfile.mkdtemp(prefix="mutation-")
-    os.makedirs(work, exist_ok=True)
     with ThreadPoolExecutor(args.workers) as pool:
-        for f in [pool.submit(worker, i, work, queue, results, total) for i in range(args.workers)]:
+        for f in [pool.submit(worker, i, work, base, queue, results, total) for i in range(args.workers)]:
             f.result()
     results.sort(key=lambda m: (m["file"], m["line"], m["start"]))
     counts = {}

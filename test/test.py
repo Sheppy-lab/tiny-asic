@@ -1,62 +1,194 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Chip-level test: runs against the generated Verilog (RTL) and the gate-level netlist."""
+"""Chip-level tests: run against the generated Verilog (RTL) and the gate-level netlist.
+
+The test plays the host: it talks to the chip over SPI as described in hw/spec/spi.ml,
+using the registers of hw/spec/host.ml.
+"""
+
+from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, Timer, with_timeout
 
 CLOCK_HZ = 50_000_000
-BAUD = 115_200
-BIT_NS = 1e9 / BAUD
-UART_TX_BIT = 4  # uo_out[4], the demo board's UART pin
+CLOCK_NS = 1e9 / CLOCK_HZ
 
-EXPECTED = b"Hello, Tiny Tapeout!\r\n"
+# Pins (src/project.v, from hw/src/tt_top.ml)
+SPI_CS_N = 0  # ui_in
+SPI_SCK = 1  # ui_in
+SPI_MOSI = 2  # ui_in
+SPI_MISO = 3  # uo_out
+UART_TX = 4  # uo_out, where the example program transmits
+
+# Host registers (hw/spec/host.ml, hw/spec/cfg.ml)
+CLOCK_LIMIT, CLOCK_CTRL, CLOCK_PHASE = 0, 1, 2  # + 4 * clock
+THREAD_CTRL = 0x100  # + thread
+FIFO = 0x110  # + thread
+PROGRAM = 0x400  # + address
+THREAD_RUN, THREAD_FLUSH = 1 << 15, 1 << 14
+STATUS_ENABLED, STATUS_HALTED, STATUS_FAULT, STATUS_OVERRUN = 1 << 15, 1 << 14, 1 << 13, 1 << 12
+FIFO_VALID = 1 << 16
+CLOCK_ENABLE = 1
 
 
-def tx_level(dut):
-    """The UART TX pin as "0", "1" or "X"."""
-    return str(dut.uo_out.value[UART_TX_BIT])
+def program(name):
+    """The words of an assembled example program (test/programs/*.hex)."""
+    lines = (Path(__file__).parent / "programs" / f"{name}.hex").read_text().splitlines()
+    return [int(line, 16) for line in lines if not line.startswith("#")]
 
 
-async def uart_receive_byte(dut):
-    """Receive one 8N1 frame from the TX pin, sampling in the middle of each bit."""
-    while tx_level(dut) != "0":  # wait for the start bit
+class Host:
+    """The host's end of the SPI link, bit-banged on the chip's pins."""
+
+    def __init__(self, dut, half_period=4):
+        self.dut = dut
+        self.half_period = half_period  # clock cycles the SPI clock spends high, and low
+        self.ui = 1 << SPI_CS_N
+
+    def _set(self, pin, level):
+        self.ui = (self.ui & ~(1 << pin)) | (level << pin)
+        self.dut.ui_in.value = self.ui
+
+    async def _wait(self):
+        await ClockCycles(self.dut.clk, self.half_period)
+
+    async def transfer(self, data):
+        """One transaction: sends the bytes of [data], returns the bytes received."""
+        received = bytearray()
+        self._set(SPI_CS_N, 0)
+        await self._wait()
+        for byte in data:
+            value = 0
+            for bit in range(7, -1, -1):
+                self._set(SPI_MOSI, (byte >> bit) & 1)
+                await self._wait()
+                level = str(self.dut.uo_out.value[SPI_MISO])
+                assert level in "01", f"SPI data out is {level}"
+                value = (value << 1) | int(level)
+                self._set(SPI_SCK, 1)
+                await self._wait()
+                self._set(SPI_SCK, 0)
+            received.append(value)
+        await self._wait()
+        self._set(SPI_CS_N, 1)
+        await self._wait()
+        return bytes(received)
+
+    @staticmethod
+    def _command(write, narrow, increment, addr):
+        return ((write << 15) | (narrow << 14) | (increment << 13) | addr).to_bytes(2, "big")
+
+    async def write(self, addr, words, narrow=False, increment=False):
+        size = 2 if narrow else 4
+        data = b"".join(word.to_bytes(size, "big") for word in words)
+        await self.transfer(self._command(1, narrow, increment, addr) + data)
+
+    async def read(self, addr, count=1, narrow=False, increment=False):
+        size = 2 if narrow else 4
+        # Each word is preceded by one byte during which the chip fetches it.
+        received = await self.transfer(
+            self._command(0, narrow, increment, addr) + bytes(count * (1 + size))
+        )
+        words = []
+        for index in range(count):
+            start = 2 + index * (1 + size) + 1
+            words.append(int.from_bytes(received[start : start + size], "big"))
+        return words
+
+    async def load(self, words, at=0):
+        await self.write(PROGRAM + at, words, increment=True)
+
+    async def configure_clock(self, clock, period):
+        await self.write(4 * clock + CLOCK_LIMIT, [period - 1], narrow=True)
+        await self.write(4 * clock + CLOCK_PHASE, [0], narrow=True)
+        await self.write(4 * clock + CLOCK_CTRL, [CLOCK_ENABLE], narrow=True)
+
+    async def start(self, thread, pc=0):
+        await self.write(THREAD_CTRL + thread, [THREAD_RUN | THREAD_FLUSH | pc], narrow=True)
+
+    async def status(self, thread):
+        return (await self.read(THREAD_CTRL + thread, narrow=True))[0]
+
+
+def level(dut, pin):
+    """An output pin as "0", "1" or "X"."""
+    return str(dut.uo_out.value[pin])
+
+
+async def uart_receive_byte(dut, bit_ns):
+    """Receive one 8N1 frame from the UART pin, sampling in the middle of each bit."""
+    while level(dut, UART_TX) != "0":  # wait for the start bit
         await dut.uo_out.value_change
-    await Timer(BIT_NS * 1.5, unit="ns", round_mode="round")
+    await Timer(bit_ns * 1.5, unit="ns", round_mode="round")
     byte = 0
     for i in range(8):
-        level = tx_level(dut)
-        assert level in "01", f"TX is {level} during data bit {i}"
-        byte |= int(level) << i
-        await Timer(BIT_NS, unit="ns", round_mode="round")
-    assert tx_level(dut) == "1", "missing stop bit"
+        bit = level(dut, UART_TX)
+        assert bit in "01", f"TX is {bit} during data bit {i}"
+        byte |= int(bit) << i
+        await Timer(bit_ns, unit="ns", round_mode="round")
+    assert level(dut, UART_TX) == "1", "missing stop bit"
     return byte
 
 
-async def reset(dut):
+async def receive(dut, count, bit_ns):
+    return bytes([await uart_receive_byte(dut, bit_ns) for _ in range(count)])
+
+
+async def start_chip(dut):
+    cocotb.start_soon(Clock(dut.clk, CLOCK_NS, unit="ns").start())
+    host = Host(dut)
     dut.ena.value = 1
-    dut.ui_in.value = 0
+    dut.ui_in.value = host.ui
     dut.uio_in.value = 0
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 5)
+    return host
 
 
 @cocotb.test()
-async def test_greeting(dut):
-    """After reset the chip prints the greeting over UART, then repeats it."""
-    cocotb.start_soon(Clock(dut.clk, 1e9 / CLOCK_HZ, unit="ns").start())
-    await reset(dut)
+async def test_uart_transmit(dut):
+    """Load the UART transmitter over SPI, run it, and send it bytes to transmit."""
+    host = await start_chip(dut)
+    assert dut.uio_oe.value == 0, "no pin is driven before a program says so"
 
-    assert tx_level(dut) == "1", "TX must idle high after reset"
+    words = program("uart_tx")
+    await host.load(words)
+    assert await host.read(PROGRAM, len(words), increment=True) == words
 
-    # Two full copies, to check the message restarts cleanly.
-    received = bytearray()
-    for _ in range(2 * len(EXPECTED)):
-        received.append(await with_timeout(uart_receive_byte(dut), 50, "ms"))
-    dut._log.info("received %r", bytes(received))
-    assert bytes(received) == EXPECTED * 2
+    bit_cycles = 32
+    await host.configure_clock(0, bit_cycles)
+    await host.start(0)
 
-    # Nothing else is driven yet.
-    assert dut.uio_oe.value == 0
-    assert dut.uo_out.value.to_unsigned() & ~(1 << UART_TX_BIT) == 0
+    message = b"Hi!"
+    receiver = cocotb.start_soon(
+        with_timeout(receive(dut, len(message), bit_cycles * CLOCK_NS), 5, "ms")
+    )
+    await host.write(FIFO + 0, list(message), narrow=True)
+    received = await receiver
+    dut._log.info("received %r", received)
+    assert received == message
+
+    status = await host.status(0)
+    assert status & STATUS_ENABLED
+    assert not status & (STATUS_HALTED | STATUS_FAULT | STATUS_OVERRUN)
+
+
+@cocotb.test()
+async def test_thread_to_host(dut):
+    """A thread counts down, sending each number to the host, then halts."""
+    host = await start_chip(dut)
+    # li x, 5 / loop: push x / djnz x, loop / halt
+    await host.load([0x10000A00, 0x78000000, 0x48000100, 0x90000000])
+    await host.start(2)
+    await ClockCycles(dut.clk, 200)
+
+    words = await host.read(FIFO + 2, count=7)
+    numbers = [word & 0xFFFF for word in words if word & FIFO_VALID]
+    assert numbers == [5, 4, 3, 2, 1]
+    assert words[5:] == [0, 0], "an empty FIFO reads as zero"
+
+    status = await host.status(2)
+    assert status & STATUS_HALTED and not status & STATUS_FAULT

@@ -21,10 +21,10 @@ jobs:
             default: https://github.com/ocaml/opam-repository.git
 
       - name: Install Hardcaml
-        run: opam install -y dune hardcaml ppx_hardcaml hardcaml_waveterm core ppx_jane jane_rope
+        run: opam install -y dune hardcaml ppx_hardcaml hardcaml_waveterm core core_unix ppx_jane jane_rope
 
       - name: Run the Hardcaml tests
         run: opam exec -- make test-hw
 
-      - name: Check that src/project.v matches the Hardcaml sources
-        run: opam exec -- make check-verilog
+      - name: Check that the generated files match the sources
+        run: opam exec -- make check-generated
