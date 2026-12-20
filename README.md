@@ -7,8 +7,10 @@ A reprogrammable chip for speaking serial protocols, designed in
 [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 and fabricated through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm CMOS5L process.
 
-**Status:** pipeline test. The design currently prints a greeting over UART, to prove the path
-from Hardcaml to a manufacturable layout. The real architecture comes next.
+**Status:** early. The path from Hardcaml to a manufacturable layout is proven with a
+placeholder design (it prints a greeting over UART). The instruction set, an assembler and a
+cycle-accurate reference model of the real machine exist and run the first protocol programs;
+the hardware for it comes next.
 
 - [Project datasheet](docs/info.md)
 
@@ -16,7 +18,9 @@ from Hardcaml to a manufacturable layout. The real architecture comes next.
 
 | Path | What it is |
 | --- | --- |
-| `hw/` | The hardware, written in Hardcaml (OCaml), with its simulation tests. |
+| `hw/spec/` | The instruction set, the assembler and the reference model (plain OCaml). |
+| `hw/programs/` | Protocol programs in assembly. |
+| `hw/src/`, `hw/test/` | The hardware, written in Hardcaml (OCaml), with its simulation tests. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
 | `src/config.json` | Settings for the Tiny Tapeout layout flow (LibreLane). |
 | `test/` | Chip-level tests: cocotb drives the Verilog, before and after layout. |
@@ -26,7 +30,7 @@ from Hardcaml to a manufacturable layout. The real architecture comes next.
 
 ```sh
 make verilog   # regenerate src/project.v from the Hardcaml sources
-make test-hw   # Hardcaml tests (cycle-accurate simulation in OCaml)
+make test-hw   # OCaml tests: instruction set, reference model, Hardcaml simulation
 make test-rtl  # chip-level cocotb tests on the generated Verilog
 ```
 

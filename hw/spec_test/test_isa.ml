@@ -1,0 +1,142 @@
+open! Core
+open Spec
+open Isa
+
+let instruction_generator =
+  let open Quickcheck.Generator in
+  let open Let_syntax in
+  let reg = of_list Reg.all in
+  let pin = Int.gen_incl 0 (Params.num_pins - 1) in
+  let target = Int.gen_incl 0 Params.pc_mask in
+  let count = Int.gen_incl 1 16 in
+  let order = of_list Bit_order.all in
+  let bool = Bool.quickcheck_generator in
+  let addr = Int.gen_incl 0 255 in
+  let%bind (op : Op.t) =
+    union
+      [ return Op.Nop
+      ; (let%map rd = reg
+         and v = Int.gen_incl 0 Params.word_mask in
+         Op.Li (rd, v))
+      ; (let%map fn = of_list Alu.all
+         and rd = reg
+         and rs = reg
+         and operand =
+           union
+             [ (reg >>| fun r -> Operand.Reg r)
+             ; (Int.gen_incl 0 Operand.max_imm >>| fun i -> Operand.Imm i)
+             ]
+         in
+         Op.Alu { fn; rd; rs; operand })
+      ; (let%map pin and level = of_list Level.all in
+         Op.Set { pin; level })
+      ; (let%map pin and count and order in
+         Op.Out { pin; count; order })
+      ; (let%map pin and count and order in
+         Op.In { pin; count; order })
+      ; (target >>| fun a -> Op.Jmp a)
+      ; (let%map cond = of_list Cond.all
+         and ra = reg
+         and rb = reg
+         and target in
+         (* The one-register conditions ignore the second register. *)
+         let rb =
+           match cond with
+           | Z | Nz -> Reg.X
+           | Eq | Ne | Ltu | Geu -> rb
+         in
+         Op.Br { cond; ra; rb; target })
+      ; (let%map reg and target in
+         Op.Djnz { reg; target })
+      ; (let%map pin and level = bool and target in
+         Op.Jpin { pin; level; target })
+      ; (let%map level = bool and target in
+         Op.Jev { level; target })
+      ; (let%map clock = Int.gen_incl 0 (Params.num_clocks - 1) and restart = bool in
+         Op.Use { clock; restart })
+      ; (let%map addr and src = reg in
+         Op.Cfg_write { addr; src })
+      ; (let%map addr and dst = reg in
+         Op.Cfg_read { dst; addr })
+      ; (reg >>| fun r -> Op.Push r)
+      ; (reg >>| fun r -> Op.Pull r)
+      ; return Op.Rebase
+      ; return Op.Halt
+      ; return Op.Illegal
+      ]
+  in
+  let%map (dur : Dur.t) =
+    let ticks ~max = Int.gen_incl 1 max >>| fun n -> Dur.Ticks n in
+    let from_reg = reg >>| fun r -> Dur.Ticks_reg r in
+    match op with
+    | Halt | Illegal -> return Dur.No_wait
+    | Nop -> union [ return Dur.No_wait; ticks ~max:Dur.max_ticks; from_reg ]
+    | _ -> union [ return Dur.No_wait; ticks ~max:Dur.max_short_ticks; from_reg ]
+  in
+  { op; dur }
+;;
+
+let%expect_test "every instruction survives encoding and decoding" =
+  Quickcheck.test instruction_generator ~sexp_of:[%sexp_of: Isa.t] ~trials:20_000 ~f:(fun i ->
+    let word = encode_exn i in
+    assert (word >= 0 && word < 1 lsl 32);
+    [%test_result: Isa.t] (decode word) ~expect:i)
+;;
+
+let%expect_test "every 32-bit word decodes to a valid instruction" =
+  Quickcheck.test
+    (Int.gen_incl 0 ((1 lsl 32) - 1))
+    ~sexp_of:[%sexp_of: int]
+    ~trials:20_000
+    ~f:(fun word ->
+      let i = decode word in
+      Or_error.ok_exn (validate i);
+      (* Decoding ignores unused bits, so compare after a second round trip. *)
+      [%test_result: Isa.t] (decode (encode_exn i)) ~expect:i)
+;;
+
+let%expect_test "the assembler reads back what the disassembler prints" =
+  Quickcheck.test instruction_generator ~sexp_of:[%sexp_of: Isa.t] ~trials:20_000 ~f:(fun i ->
+    match i.op with
+    | Illegal -> ()
+    | _ ->
+      let text = Isa.to_string i in
+      let program = Asm.assemble_exn text in
+      [%test_result: Isa.t] (decode program.words.(0)) ~expect:i)
+;;
+
+let%expect_test "a listing" =
+  let program = Asm.assemble_exn (In_channel.read_all "../programs/uart_rx.s") in
+  print_endline (Asm.listing program);
+  [%expect {|
+    000  61000000  use c1
+    001  88000000  rebase
+    002  00000001  nop for 1
+    003  62800000  use c2, restart
+    004  10001003  li x, 8 for 3
+    005  35800002  in ui3, 1 lsb for 2
+    006  48000500  djnz x, 5
+    007  55800000  jnpin ui3, 0
+    008  1b540800  shr isr, isr, 8
+    009  78800000  push isr
+    00a  38000000  jmp 0
+    |}]
+;;
+
+let%expect_test "errors name the line" =
+  let show source =
+    match Asm.assemble source with
+    | Ok _ -> print_endline "ok"
+    | Error error -> print_endline (Error.to_string_hum error)
+  in
+  show "nop\n  out uo9, 1";
+  show "x: nop\nx: nop";
+  show "set uo1, 1 for 300";
+  show "jmp nowhere";
+  [%expect {|
+    line 2: expected an output pin (uio0-uio7 or uo0-uo7), got "uo9"
+    line 2: label "x" is defined twice
+    line 1: duration must be 1 to 251 ticks (use a register, or a separate nop, for more)
+    line 1: expected a number or a label, got "nowhere"
+    |}]
+;;

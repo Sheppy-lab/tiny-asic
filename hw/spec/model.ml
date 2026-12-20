@@ -1,0 +1,547 @@
+(* The reference model: what the machine does on every cycle of the chip's clock.
+
+   It is written the way the hardware works. [step] computes every register's next value
+   from the current state only, then replaces the state. The hardware is tested against
+   this model cycle by cycle.
+
+   {1 How time works}
+
+   Each thread has a deadline [D], counted in ticks of the clock object it is bound to.
+   A thread works ahead of time: it runs the instructions of one "instant", staging their
+   pin changes, and when it reaches an instruction with a duration it stops and waits
+   ("sealed"). On the exact cycle of the deadline the hardware applies the staged changes
+   and samples the input pins, and the next deadline is the duration later. So pin
+   changes land on exact cycles whatever the schedule, as long as the thread keeps up.
+
+   - An instruction that looks at pins waits for the deadline first, and sees the sample
+     taken on it.
+   - A thread that reaches the end of an instant after its deadline has passed is late:
+     its staged changes are applied at once and its [overrun] flag is set.
+   - [rebase], and starting a thread, make the next commit "fresh": it happens at once,
+     is not late, and time is counted from it. *)
+
+open! Core
+open Isa
+
+let m16 v = v land Params.word_mask
+let bit v i = (v lsr i) land 1 = 1
+
+module Clock = struct
+  type t =
+    { limit : int
+    ; ctrl : int
+    ; phase : int
+    ; count : int
+    ; capture : int
+    }
+  [@@deriving sexp_of, equal]
+
+  let reset = { limit = 0; ctrl = 0; phase = 0; count = 0; capture = 0 }
+
+  module Result = struct
+    type nonrec t =
+      { next : t
+      ; tick : bool
+      ; tick_from_edge : bool
+      }
+  end
+
+  let step t ~pin_in ~rise ~fall : Result.t =
+    let ctrl = Cfg.Clock_ctrl.of_int t.ctrl in
+    let edge =
+      match ctrl.polarity with
+      | Neither -> false
+      | Rising -> bit rise ctrl.pin
+      | Falling -> bit fall ctrl.pin
+      | Both -> bit rise ctrl.pin || bit fall ctrl.pin
+    in
+    let gate_open =
+      match ctrl.gate with
+      | None -> true
+      | Some (pin, level) -> Bool.equal (bit pin_in pin) level
+    in
+    let run = ctrl.enable && gate_open in
+    let counts_system = Cfg.Clock_ctrl.Source.equal ctrl.source System in
+    let advance = run && (counts_system || edge) in
+    let wrap = advance && t.count >= t.limit in
+    let on_edge (kind : Cfg.Clock_ctrl.On_edge.t) =
+      run && counts_system && edge && Cfg.Clock_ctrl.On_edge.equal ctrl.on_edge kind
+    in
+    let edge_tick = on_edge Tick in
+    let resync = on_edge Resync in
+    let count =
+      if edge_tick
+      then 0
+      else if resync
+      then t.phase
+      else if wrap
+      then 0
+      else if advance
+      then t.count + 1
+      else t.count
+    in
+    let capture = if edge_tick || resync then t.count else t.capture in
+    { next = { t with count; capture }; tick = wrap || edge_tick; tick_from_edge = edge_tick }
+  ;;
+end
+
+(** Changes a thread has staged, to be applied together on its deadline. *)
+module Staged = struct
+  type t =
+    { value : int
+    ; mask : int (** output pins to change *)
+    ; oe : int
+    ; oe_mask : int (** bidirectional pins whose direction changes *)
+    ; clock : int option (** bind the thread to this clock *)
+    ; restart : bool (** and restart that clock's count *)
+    }
+  [@@deriving sexp_of, equal]
+
+  let empty = { value = 0; mask = 0; oe = 0; oe_mask = 0; clock = None; restart = false }
+  let is_empty t = t.mask = 0 && t.oe_mask = 0 && Option.is_none t.clock
+end
+
+module Thread = struct
+  type t =
+    { enabled : bool
+    ; halted : bool
+    ; fault : bool (** halted by an illegal instruction *)
+    ; pc : int
+    ; regs : int array
+    ; clock : int (** the clock object this thread counts time in *)
+    ; elapsed : int (** ticks since the last deadline *)
+    ; target : int (** the next deadline is when [elapsed] reaches this *)
+    ; armed : bool (** a deadline is pending *)
+    ; sealed : bool (** the thread has finished its instant and waits for the deadline *)
+    ; next_valid : bool (** [next_dur] is the duration to start on that deadline *)
+    ; next_dur : int
+    ; fresh : bool (** the next commit happens at once and restarts time *)
+    ; overrun : bool (** the thread was late at least once *)
+    ; ev : bool (** the tick that made the last deadline came from a pin edge *)
+    ; snapshot : int (** the input pins as they were on the last deadline *)
+    ; staged : Staged.t
+    }
+  [@@deriving sexp_of]
+
+  let reset =
+    { enabled = false
+    ; halted = false
+    ; fault = false
+    ; pc = 0
+    ; regs = Array.create ~len:Params.num_regs 0
+    ; clock = 0
+    ; elapsed = 0
+    ; target = 0
+    ; armed = false
+    ; sealed = false
+    ; next_valid = false
+    ; next_dur = 0
+    ; fresh = true
+    ; overrun = false
+    ; ev = false
+    ; snapshot = 0
+    ; staged = Staged.empty
+    }
+  ;;
+
+  (** Applies the staged clock change; the pin changes are the caller's to apply. *)
+  let take_staged t =
+    ( { t with staged = Staged.empty; clock = Option.value t.staged.clock ~default:t.clock }
+    , if Staged.is_empty t.staged then None else Some t.staged )
+  ;;
+
+  (** What the deadline hardware does to a thread in one cycle, whether or not the
+      thread executes an instruction in it. *)
+  let deadline_step t ~tick ~tick_from_edge ~pin_in =
+    if t.armed && tick && m16 (t.elapsed + 1) = t.target
+    then (
+      let t = { t with elapsed = 0; snapshot = pin_in; ev = tick_from_edge } in
+      if t.sealed
+      then (
+        let t, commit = take_staged t in
+        ( { t with
+            sealed = false
+          ; armed = t.next_valid
+          ; target = (if t.next_valid then t.next_dur else t.target)
+          ; next_valid = false
+          }
+        , commit ))
+      else { t with armed = false }, None)
+    else if tick
+    then (
+      (* While no deadline is pending, [elapsed] is how late the thread is, so it must
+         not wrap. *)
+      let elapsed =
+        if t.armed then m16 (t.elapsed + 1) else Int.min Params.word_mask (t.elapsed + 1)
+      in
+      { t with elapsed }, None)
+    else t, None
+  ;;
+end
+
+type t =
+  { mutable cycle : int
+  ; mutable sync0 : int
+  ; mutable sync1 : int
+  ; mutable prev_in : int
+  ; mutable pin_out : int
+  ; mutable pin_oe : int
+  ; mutable open_drain : int
+  ; clocks : Clock.t array
+  ; threads : Thread.t array
+  ; mutable slot : int
+  ; slot_table : int array
+  ; mutable ex_valid : bool
+  ; mutable ex_thread : int
+  ; mutable ex_instr : int
+  ; program : int array
+  ; to_thread : int Queue.t array
+  ; to_host : int Queue.t array
+  }
+
+let create () =
+  { cycle = 0
+  ; sync0 = 0
+  ; sync1 = 0
+  ; prev_in = 0
+  ; pin_out = 0
+  ; pin_oe = 0
+  ; open_drain = 0
+  ; clocks = Array.create ~len:Params.num_clocks Clock.reset
+  ; threads = Array.create ~len:Params.num_threads Thread.reset
+  ; slot = 0
+  ; slot_table = Array.init Params.num_slots ~f:(fun i -> i % Params.num_threads)
+  ; ex_valid = false
+  ; ex_thread = 0
+  ; ex_instr = 0
+  ; program = Array.create ~len:Params.program_words 0
+  ; to_thread = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
+  ; to_host = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
+  }
+;;
+
+(* {1 Configuration space} *)
+
+let cfg_read t ~addr =
+  if addr < 4 * Params.num_clocks
+  then (
+    let clock = t.clocks.(addr / 4) in
+    match addr % 4 with
+    | 0 -> clock.limit
+    | 1 -> clock.ctrl
+    | 2 -> clock.phase
+    | _ -> clock.capture)
+  else if addr = Cfg.open_drain
+  then t.open_drain
+  else if addr = Cfg.pins_now
+  then t.sync1
+  else 0
+;;
+
+let cfg_write t ~addr value =
+  let value = m16 value in
+  if addr < 4 * Params.num_clocks
+  then (
+    let i = addr / 4 in
+    let clock = t.clocks.(i) in
+    t.clocks.(i)
+    <- (match addr % 4 with
+        | 0 -> { clock with limit = value }
+        | 1 -> { clock with ctrl = value }
+        | 2 -> { clock with phase = value }
+        | _ -> clock))
+  else if addr = Cfg.open_drain
+  then t.open_drain <- value land 0xFF
+;;
+
+(* {1 Executing one instruction} *)
+
+(** Stages a change to one pin on top of what the thread has staged already. *)
+let stage_pin t (staged : Staged.t) ~pin (level : Level.t) : Staged.t =
+  let b = 1 lsl pin in
+  let bidirectional = pin < Params.num_bidirectional_pins in
+  let open_drain = bidirectional && bit t.open_drain pin in
+  let drive high (s : Staged.t) =
+    let s =
+      { s with value = s.value land lnot b lor if high then b else 0; mask = s.mask lor b }
+    in
+    if bidirectional then { s with oe = s.oe lor b; oe_mask = s.oe_mask lor b } else s
+  in
+  let release (s : Staged.t) =
+    if bidirectional then { s with oe = s.oe land lnot b; oe_mask = s.oe_mask lor b } else s
+  in
+  let high (s : Staged.t) = if open_drain then release s else drive true s in
+  match level with
+  | Low -> drive false staged
+  | High -> high staged
+  | Release -> release staged
+  | Toggle ->
+    let is_high =
+      if open_drain
+      then not (bit (if bit staged.oe_mask pin then staged.oe else t.pin_oe) pin)
+      else bit (if bit staged.mask pin then staged.value else t.pin_out) pin
+    in
+    if is_high then drive false staged else high staged
+;;
+
+(** Runs the instruction in the execute stage for thread [index]. [th] is the thread
+    after this cycle's [Thread.deadline_step], so the instruction sees a deadline that
+    falls in this very cycle. Returns the thread's next state, the changes it commits in
+    this cycle if any, and a configuration write if it makes one. *)
+let execute t ~index ~(th : Thread.t) ~pin_in ({ op; dur } : Isa.t) =
+  if Op.needs_snapshot op && th.armed
+  then
+    (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
+    { th with sealed = true; next_valid = false }, None, None
+  else (
+    let th, commit =
+      if Op.needs_snapshot op && th.fresh
+      then (
+        (* Looking at pins on a fresh timebase: the deadline is now. *)
+        let th, commit = Thread.take_staged th in
+        { th with fresh = false; elapsed = 0; snapshot = pin_in; ev = false }, commit)
+      else th, None
+    in
+    let regs = Array.copy th.regs in
+    let get r = th.regs.(Reg.to_int r) in
+    let set r v = regs.(Reg.to_int r) <- m16 v in
+    let pc = ref ((th.pc + 1) land Params.pc_mask) in
+    let staged = ref th.staged in
+    let stall = ref false in
+    let halted = ref false in
+    let fault = ref false in
+    let fresh = ref th.fresh in
+    let cfg_write = ref None in
+    (match op with
+     | Nop -> ()
+     | Li (rd, v) -> set rd v
+     | Alu { fn; rd; rs; operand } ->
+       let b =
+         match operand with
+         | Reg rt -> get rt
+         | Imm i -> i
+       in
+       set rd (Alu.eval fn (get rs) b)
+     | Set { pin; level } -> staged := stage_pin t !staged ~pin level
+     | Out { pin; count; order } ->
+       let osr = get Osr in
+       let bits, osr =
+         match order with
+         | Lsb_first -> osr land ((1 lsl count) - 1), osr lsr count
+         | Msb_first -> osr lsr (16 - count), osr lsl count
+       in
+       set Osr osr;
+       for i = 0 to count - 1 do
+         let pin = (pin + i) land (Params.num_pins - 1) in
+         staged := stage_pin t !staged ~pin (if bit bits i then High else Low)
+       done
+     | In { pin; count; order } ->
+       let data = ref 0 in
+       for i = 0 to count - 1 do
+         if bit th.snapshot ((pin + i) land (Params.num_pins - 1))
+         then data := !data lor (1 lsl i)
+       done;
+       let isr = get Isr in
+       set
+         Isr
+         (match order with
+          | Lsb_first -> (isr lsr count) lor (!data lsl (16 - count))
+          | Msb_first -> (isr lsl count) lor !data)
+     | Jmp target -> pc := target
+     | Br { cond; ra; rb; target } -> if Cond.eval cond (get ra) (get rb) then pc := target
+     | Djnz { reg; target } ->
+       let v = m16 (get reg - 1) in
+       set reg v;
+       if v <> 0 then pc := target
+     | Jpin { pin; level; target } ->
+       if Bool.equal (bit th.snapshot pin) level then pc := target
+     | Jev { level; target } -> if Bool.equal th.ev level then pc := target
+     | Use { clock; restart } -> staged := { !staged with clock = Some clock; restart }
+     | Cfg_write { addr; src } -> cfg_write := Some (addr, get src)
+     | Cfg_read { dst; addr } -> set dst (cfg_read t ~addr)
+     | Push rs ->
+       let fifo = t.to_host.(index) in
+       if Queue.length fifo >= Params.fifo_depth
+       then stall := true
+       else Queue.enqueue fifo (get rs)
+     | Pull rd ->
+       (match Queue.dequeue t.to_thread.(index) with
+        | None -> stall := true
+        | Some v -> set rd v)
+     | Rebase -> if not th.armed then fresh := true
+     | Halt ->
+       halted := true;
+       pc := th.pc
+     | Illegal ->
+       halted := true;
+       fault := true;
+       pc := th.pc);
+    if !stall
+    then th, commit, None
+    else (
+      let th' =
+        { th with
+          regs
+        ; pc = !pc
+        ; staged = !staged
+        ; halted = !halted
+        ; fault = th.fault || !fault
+        ; fresh = !fresh
+        }
+      in
+      let ticks =
+        match dur with
+        | No_wait -> None
+        | Ticks n -> Some (m16 n)
+        | Ticks_reg r -> Some (get r)
+      in
+      match ticks with
+      | None -> th', commit, !cfg_write
+      | Some _ when !halted -> th', commit, !cfg_write
+      | Some d when th'.armed ->
+        (* On time: stop here until the deadline, then start this duration. *)
+        { th' with sealed = true; next_valid = true; next_dur = d }, commit, !cfg_write
+      | Some d ->
+        (* No deadline is pending: it has passed, or the timebase is fresh. Whatever is
+           staged is applied now. *)
+        let late = (not th'.fresh) && not (Staged.is_empty th'.staged) in
+        let missed = (not th'.fresh) && d <> 0 && th'.elapsed >= d in
+        let restart_time = th'.fresh || missed in
+        let fresh = th'.fresh in
+        let th', commit' = Thread.take_staged th' in
+        ( { th' with
+            fresh = false
+          ; armed = true
+          ; target = d
+          ; elapsed = (if restart_time then 0 else th'.elapsed)
+          ; snapshot = (if fresh then pin_in else th'.snapshot)
+          ; ev = (if fresh then false else th'.ev)
+          ; overrun = th'.overrun || late || missed
+          }
+        , Option.first_some commit' commit
+        , !cfg_write )))
+;;
+
+(* {1 One clock cycle} *)
+
+(** Advances the machine by one cycle. [pins] is the level on the 16 input pins during
+    this cycle: bits 0-7 the bidirectional pins, bits 8-15 the input pins. *)
+let step t ~pins =
+  let pin_in = t.sync1 in
+  let rise = pin_in land lnot t.prev_in in
+  let fall = lnot pin_in land t.prev_in in
+  let clock_results = Array.map t.clocks ~f:(Clock.step ~pin_in ~rise ~fall) in
+  (* Deadline hardware, for every thread. *)
+  let commits = ref [] in
+  let threads =
+    Array.mapi t.threads ~f:(fun index th ->
+      if not th.enabled
+      then th
+      else (
+        let clock = clock_results.(th.clock) in
+        let th, commit =
+          Thread.deadline_step
+            th
+            ~tick:clock.tick
+            ~tick_from_edge:clock.tick_from_edge
+            ~pin_in
+        in
+        Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
+        th))
+  in
+  (* Execute stage: at most one thread runs one instruction. *)
+  let cfg_write_request =
+    if not t.ex_valid
+    then None
+    else (
+      let index = t.ex_thread in
+      let before = t.threads.(index) in
+      if (not before.enabled) || before.halted || before.sealed
+      then None
+      else (
+        let th, commit, cfg =
+          execute t ~index ~th:threads.(index) ~pin_in (Isa.decode t.ex_instr)
+        in
+        threads.(index) <- th;
+        Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
+        cfg))
+  in
+  (* Fetch stage. A thread cannot fetch in the cycle it executes: its pc is changing. *)
+  let fetch_thread = t.slot_table.(t.slot) in
+  let fetching = t.threads.(fetch_thread) in
+  let ex_valid =
+    fetching.enabled
+    && (not fetching.halted)
+    && not (t.ex_valid && t.ex_thread = fetch_thread)
+  in
+  let ex_instr = t.program.(fetching.pc) in
+  (* Pins: when two threads change the same pin in the same cycle, the lower-numbered
+     thread wins. *)
+  let restart = Array.create ~len:Params.num_clocks false in
+  let pin_out = ref t.pin_out in
+  let pin_oe = ref t.pin_oe in
+  List.sort !commits ~compare:(fun (a, _) (b, _) -> Int.descending a b)
+  |> List.iter ~f:(fun (_, (c : Staged.t)) ->
+    pin_out := !pin_out land lnot c.mask lor (c.value land c.mask);
+    pin_oe := !pin_oe land lnot c.oe_mask lor (c.oe land c.oe_mask);
+    match c.clock with
+    | Some clock when c.restart -> restart.(clock) <- true
+    | Some _ | None -> ());
+  (* Replace the state. *)
+  Array.iteri clock_results ~f:(fun i result ->
+    t.clocks.(i) <- (if restart.(i) then { result.next with count = 0 } else result.next));
+  Option.iter cfg_write_request ~f:(fun (addr, value) -> cfg_write t ~addr value);
+  Array.blit ~src:threads ~src_pos:0 ~dst:t.threads ~dst_pos:0 ~len:Params.num_threads;
+  t.pin_out <- !pin_out land ((1 lsl Params.num_pins) - 1);
+  t.pin_oe <- !pin_oe land ((1 lsl Params.num_bidirectional_pins) - 1);
+  t.ex_valid <- ex_valid;
+  t.ex_thread <- fetch_thread;
+  t.ex_instr <- ex_instr;
+  t.slot <- (t.slot + 1) % Params.num_slots;
+  t.prev_in <- pin_in;
+  t.sync1 <- t.sync0;
+  t.sync0 <- pins land ((1 lsl Params.num_pins) - 1);
+  t.cycle <- t.cycle + 1
+;;
+
+(* {1 What the host can do} *)
+
+let load_program t ?(at = 0) words =
+  Array.iteri words ~f:(fun i word -> t.program.(at + i) <- word)
+;;
+
+let set_slot_table t table =
+  assert (Array.length table = Params.num_slots);
+  Array.iteri table ~f:(fun i thread -> t.slot_table.(i) <- thread)
+;;
+
+let start_thread t ~thread ~pc =
+  t.threads.(thread) <- { Thread.reset with enabled = true; pc }
+;;
+
+let stop_thread t ~thread = t.threads.(thread) <- { (t.threads.(thread)) with enabled = false }
+
+(** Sends a word to a thread. Returns false, sending nothing, if its FIFO is full. *)
+let host_push t ~thread value =
+  let fifo = t.to_thread.(thread) in
+  if Queue.length fifo >= Params.fifo_depth
+  then false
+  else (
+    Queue.enqueue fifo (m16 value);
+    true)
+;;
+
+(** Takes the next word a thread has sent, if there is one. *)
+let host_pop t ~thread = Queue.dequeue t.to_host.(thread)
+
+let configure_clock t ~clock ~period ?(phase = 0) (ctrl : Cfg.Clock_ctrl.t) =
+  assert (period >= 1 && period <= 65536);
+  cfg_write t ~addr:(Cfg.Clock_reg.addr ~clock Limit) (period - 1);
+  cfg_write t ~addr:(Cfg.Clock_reg.addr ~clock Phase) phase;
+  cfg_write t ~addr:(Cfg.Clock_reg.addr ~clock Ctrl) (Cfg.Clock_ctrl.to_int ctrl)
+;;
+
+let cycle t = t.cycle
+let pin_out t = t.pin_out
+let pin_oe t = t.pin_oe
+let thread t index = t.threads.(index)

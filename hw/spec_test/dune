@@ -1,0 +1,8 @@
+(library
+ (name spec_test)
+ (libraries core spec)
+ (inline_tests
+  (deps
+   (glob_files ../programs/*.s)))
+ (preprocess
+  (pps ppx_jane)))
