@@ -220,13 +220,20 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
      At most one thread executes one instruction per cycle. It sees its own state after
      this cycle's deadline step, so that a deadline falling in this very cycle counts. A
      thread that executes is not sealed, and then the deadline step can only change these
-     four registers. *)
+     registers. *)
   let th =
     let q = Thread.Of_signal.mux ex_thread states in
     let d =
       Thread.Of_signal.mux ex_thread (List.map threads ~f:(fun thread -> thread.after_deadline))
     in
-    { q with elapsed = d.elapsed; snapshot = d.snapshot; ev = d.ev; armed = d.armed }
+    { q with
+      elapsed = d.elapsed
+    ; snapshot = d.snapshot
+    ; ev = d.ev
+    ; armed = d.armed
+    ; fresh = d.fresh
+    ; relaxed = d.relaxed
+    }
   in
   ex_run <-- (ex_valid &: th.enabled &: ~:(th.halted) &: ~:(th.sealed));
   Execute.O.Of_signal.assign

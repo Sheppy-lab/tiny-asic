@@ -315,6 +315,7 @@ let create scope (i : _ I.t) : _ O.t =
     ; next_valid = th.next_valid |: seal
     ; next_dur = mux2 seal duration th.next_dur
     ; fresh = fresh &: ~:commit_now
+    ; relaxed = th.relaxed |: (op_rebase &: th.armed)
     ; overrun = th.overrun |: (commit_now &: (late |: missed))
     ; ev = ev &: ~:(commit_now &: fresh)
     ; snapshot = mux2 (commit_now &: fresh) i.pin_in snapshot

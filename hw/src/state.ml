@@ -46,6 +46,9 @@ module Thread = struct
     ; next_valid : 'a (** [next_dur] is the duration to start on that deadline *)
     ; next_dur : 'a [@bits word_bits]
     ; fresh : 'a (** the next commit happens at once and restarts time *)
+    ; relaxed : 'a
+    (** if the thread misses the pending deadline, time restarts instead of the thread
+        being late *)
     ; overrun : 'a
     ; ev : 'a (** the tick that made the last deadline came from a pin edge *)
     ; snapshot : 'a [@bits pin_bits] (** the input pins as they were on the last deadline *)

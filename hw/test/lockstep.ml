@@ -56,6 +56,7 @@ let model_state (m : Model.t) : int All_state.t =
     ; next_valid = bool th.next_valid
     ; next_dur = th.next_dur
     ; fresh = bool th.fresh
+    ; relaxed = bool th.relaxed
     ; overrun = bool th.overrun
     ; ev = bool th.ev
     ; snapshot = th.snapshot

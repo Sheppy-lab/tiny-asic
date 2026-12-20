@@ -61,6 +61,8 @@ let create
     ; ev = mux2 deadline tick_from_edge q.ev
     ; armed = mux2 deadline (q.sealed &: q.next_valid) q.armed
     ; sealed = q.sealed &: ~:deadline
+    ; fresh = q.fresh |: (deadline &: ~:(q.sealed) &: q.relaxed)
+    ; relaxed = q.relaxed &: ~:deadline
     ; target = mux2 (commit &: q.next_valid) q.next_dur q.target
     ; next_valid = q.next_valid &: ~:commit
     ; clock = mux2 (commit &: q.staged.clock_valid) q.staged.clock q.clock

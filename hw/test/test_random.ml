@@ -335,61 +335,62 @@ let%expect_test "random programs: the hardware agrees with the model on every cy
   Coverage.print coverage;
   [%expect {|
     60 runs of 4000 cycles
-    clock: counted a pin edge                       70090
-    clock: held by its gate                        126814
-    clock: re-aligned by a pin edge                 56889
+    clock: counted a pin edge                       69947
+    clock: held by its gate                        126747
+    clock: re-aligned by a pin edge                 56729
     clock: restarted by a thread                      507
-    clock: tick                                    344614
-    clock: tick forced by a pin edge                59285
-    deadline: on time, the next duration starts      3307
-    deadline: on time, the thread can look at the pins    2160
-    deadline: passed before the thread was ready     9657
-    duration: a whole duration behind                3863
-    duration: deadline passed, nothing lost          4359
-    duration: early, the thread waits for its deadline    4833
-    duration: late with changes staged               1564
-    duration: late with changes staged, and a whole duration behind    1853
-    duration: starts time afresh                     2580
+    clock: tick                                    344731
+    clock: tick forced by a pin edge                59253
+    deadline: on time, the next duration starts      3310
+    deadline: on time, the thread can look at the pins    2159
+    deadline: passed before the thread was ready     9551
+    deadline: passed before the thread was ready, which rebase allows      93
+    duration: a whole duration behind                3844
+    duration: deadline passed, nothing lost          4329
+    duration: early, the thread waits for its deadline    4835
+    duration: late with changes staged               1554
+    duration: late with changes staged, and a whole duration behind    1846
+    duration: starts time afresh                     2631
     execute: in the very cycle of the thread's deadline     991
-    execute: looks at pins on a fresh timebase        932
-    execute: rebase with a deadline pending does nothing     446
+    execute: looks at pins on a fresh timebase        945
+    execute: rebase with a deadline pending           450
     execute: waits for the deadline before looking at pins    2743
-    executed: add                                    1276
+    executed: add                                    1281
     executed: and                                    1095
-    executed: br                                     5292
-    executed: cfgr                                   1512
-    executed: cfgw                                   1247
-    executed: djnz                                   4277
+    executed: br                                     5290
+    executed: cfgr                                   1511
+    executed: cfgw                                   1245
+    executed: djnz                                   4273
     executed: halt                                     76
     executed: illegal                                  96
-    executed: in                                     4977
+    executed: in                                     4975
     executed: jev                                    4114
     executed: jmp                                    7457
-    executed: jpin                                   2508
-    executed: li                                     3583
-    executed: nop                                   10069
-    executed: or                                      281
+    executed: jpin                                   2500
+    executed: li                                     3581
+    executed: nop                                    9942
+    executed: or                                      280
     executed: out                                    2770
     executed: pull                                  13624
     executed: push                                   4951
     executed: rebase                                 1603
-    executed: set High                               1203
-    executed: set Low                                2238
-    executed: set Release                            1043
-    executed: set Toggle                             1401
-    executed: shl                                     296
-    executed: shr                                     386
+    executed: set High                               1206
+    executed: set Low                                2236
+    executed: set Release                            1041
+    executed: set Toggle                             1400
+    executed: shl                                     297
+    executed: shr                                     387
     executed: sub                                     487
-    executed: use                                    1555
+    executed: use                                    1552
     executed: xor                                     560
-    fetch: dropped, the host restarts or stops the thread     287
-    fetch: skipped, the host is using the program memory    2004
+    fetch: dropped, the host restarts or stops the thread     289
+    fetch: skipped, the host is using the program memory    2003
     fetch: skipped, the thread is executing         13769
     host: write to a full FIFO ignored               1806
     pins: two threads apply changes in the same cycle     140
     pins: two threads change one pin in the same cycle      54
     stall: nothing from the host to pull            13236
     stall: the FIFO to the host is full              3874
-    stall: the host is using the configuration space     127
+    stall: the host is using the configuration space     125
     |}]
 ;;

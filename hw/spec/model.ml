@@ -121,6 +121,9 @@ module Thread = struct
     ; next_valid : bool (** [next_dur] is the duration to start on that deadline *)
     ; next_dur : int
     ; fresh : bool (** the next commit happens at once and restarts time *)
+    ; relaxed : bool
+    (** if the thread misses the pending deadline, time restarts instead of the thread
+        being late *)
     ; overrun : bool (** the thread was late at least once *)
     ; ev : bool (** the tick that made the last deadline came from a pin edge *)
     ; snapshot : int (** the input pins as they were on the last deadline *)
@@ -142,6 +145,7 @@ module Thread = struct
     ; next_valid = false
     ; next_dur = 0
     ; fresh = true
+    ; relaxed = false
     ; overrun = false
     ; ev = false
     ; snapshot = 0
@@ -160,7 +164,8 @@ module Thread = struct
   let deadline_step t ~tick ~tick_from_edge ~pin_in ~note =
     if t.armed && tick && m16 (t.elapsed + 1) = t.target
     then (
-      let t = { t with elapsed = 0; snapshot = pin_in; ev = tick_from_edge } in
+      let relaxed = t.relaxed in
+      let t = { t with elapsed = 0; snapshot = pin_in; ev = tick_from_edge; relaxed = false } in
       if t.sealed
       then (
         note
@@ -175,6 +180,10 @@ module Thread = struct
           ; next_valid = false
           }
         , commit ))
+      else if relaxed
+      then (
+        note "deadline: passed before the thread was ready, which rebase allows";
+        { t with armed = false; fresh = true }, None)
       else (
         note "deadline: passed before the thread was ready";
         { t with armed = false }, None))
@@ -329,6 +338,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
     let halted = ref false in
     let fault = ref false in
     let fresh = ref th.fresh in
+    let relaxed = ref th.relaxed in
     let cfg_write = ref None in
     (match op with
      | Nop -> ()
@@ -389,8 +399,12 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
         | None -> stall := true
         | Some v -> set rd v)
      | Rebase ->
+       (* Time restarts at the thread's next duration, unless the thread gets there
+          before the pending deadline, in which case nothing changes. *)
        if th.armed
-       then t.note "execute: rebase with a deadline pending does nothing"
+       then (
+         t.note "execute: rebase with a deadline pending";
+         relaxed := true)
        else fresh := true
      | Halt ->
        halted := true;
@@ -416,6 +430,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
         ; halted = !halted
         ; fault = th.fault || !fault
         ; fresh = !fresh
+        ; relaxed = !relaxed
         }
       in
       let ticks =

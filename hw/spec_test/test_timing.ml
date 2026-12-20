@@ -140,10 +140,11 @@ let%expect_test "an input is read as it was on the deadline, not when the instru
     |}]
 ;;
 
-let%expect_test "rebase restarts time after a wait of unknown length" =
-  let source ~rebase =
-    sprintf
-      {|
+(* A pulse of 10 ticks for each word from the host. [after_pull] is the instruction that
+   follows the wait for the host. *)
+let pulses ~after_pull =
+  sprintf
+    {|
 loop:   pull  x                   ; wait for the host, however long that takes
         use   c0, restart
         %s
@@ -151,10 +152,12 @@ loop:   pull  x                   ; wait for the host, however long that takes
         set   uio0, t    for 10
         jmp   loop
 |}
-      (if rebase then "rebase" else "nop")
-  in
-  let run ~rebase =
-    let model = start (source ~rebase) in
+    after_pull
+;;
+
+let%expect_test "rebase restarts time after a wait of unknown length" =
+  let run ~after_pull =
+    let model = start (pulses ~after_pull) in
     let cycle = ref 0 in
     let pushes = [ 137; 1000; 1800 ] in
     let trace =
@@ -173,12 +176,51 @@ loop:   pull  x                   ; wait for the host, however long that takes
           ~pulse_width:(List.map2_exn falls rises ~f:( - ) : int list)
           ~late:(overruns model : int list)]
   in
-  run ~rebase:true;
+  run ~after_pull:"rebase";
   [%expect {| ((cycles_from_push_to_pulse (6 7 7)) (pulse_width (100 100 100)) (late ())) |}];
   (* Without it the pulses are the same here, but the thread is marked late: its first
      change was due long before the word arrived. *)
-  run ~rebase:false;
+  run ~after_pull:"nop";
   [%expect {| ((cycles_from_push_to_pulse (6 7 7)) (pulse_width (100 100 100)) (late (0))) |}]
+;;
+
+let%expect_test "rebase: whenever the next word arrives, the thread is not late" =
+  (* The second word arrives anywhere from the middle of the first pulse to well after
+     the end of the low time that follows it. *)
+  let results =
+    List.map (List.range 150 400) ~f:(fun second_push ->
+      let model = start (pulses ~after_pull:"rebase") in
+      let cycle = ref 0 in
+      let trace =
+        run model ~cycles:700 ~pins:(fun () ->
+          if !cycle = 20 || !cycle = second_push
+          then assert (Model.host_push model ~thread:0 0);
+          incr cycle;
+          0)
+      in
+      let late = not (List.is_empty (overruns model)) in
+      match changes trace ~pin:0 with
+      | [ rise; fall; rise'; fall' ] ->
+        late, fall - rise, rise' - fall, fall' - rise', rise' - second_push
+      | changes -> raise_s [%message "expected two pulses" (changes : int list)])
+  in
+  let summary f = List.map results ~f |> List.dedup_and_sort ~compare:Int.compare in
+  print_s
+    [%message
+      ""
+        ~ever_late:(List.exists results ~f:(fun (late, _, _, _, _) -> late) : bool)
+        ~pulse_widths:(summary (fun (_, a, _, c, _) -> Int.max a c) : int list)
+        ~shortest_gap_between_pulses:
+          (List.min_elt (summary (fun (_, _, gap, _, _) -> gap)) ~compare:Int.compare
+           : int option)
+        ~cycles_from_a_late_word_to_its_pulse:
+          (summary (fun (_, _, gap, _, wait) -> if gap > 100 then wait else 0)
+           |> List.filter ~f:(fun wait -> wait > 0)
+           : int list)];
+  [%expect {|
+    ((ever_late false) (pulse_widths (100)) (shortest_gap_between_pulses (100))
+     (cycles_from_a_late_word_to_its_pulse (6 7)))
+    |}]
 ;;
 
 let%expect_test "when two threads change one pin on the same cycle, the lower thread wins" =
