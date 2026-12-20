@@ -110,11 +110,28 @@ let clock_ctrl rng profile : Cfg.Clock_ctrl.t =
   }
 ;;
 
+let random_word rng = Random.State.bits rng lxor (Random.State.bits rng lsl 16) land 0xFFFF_FFFF
+
+(** A word with a real opcode, but with a code that means nothing in [field], whose
+    first [defined] codes are the ones that mean something. *)
+let undefined_code rng ~opcode ~field ~defined =
+  let code = int rng ~lo:defined ~hi:(Isa.field_mask field) in
+  let in_place field = Isa.put field (-1) in
+  (random_word rng land lnot (in_place Isa.Layout.opcode lor in_place field))
+  lor Isa.put Isa.Layout.opcode opcode
+  lor Isa.put field code
+;;
+
 let instruction rng profile : int =
   let pin rng = pin rng profile in
   let target () = int rng ~lo:0 ~hi:(program_words - 1) in
   let count () = int rng ~lo:1 ~hi:16 in
   let order () = of_list rng Isa.Bit_order.all in
+  let word = ref None in
+  let just word' =
+    word := Some word';
+    None
+  in
   let op : Isa.Op.t option =
     pick
       rng
@@ -160,12 +177,29 @@ let instruction rng profile : int =
       ; 12, (fun () -> Some Rebase)
       ; 1, (fun () -> Some Halt)
       ; 1, (fun () -> Some Illegal)
-      ; 2, (fun () -> None)
+      ; (* Words that no instruction encodes to. *)
+        1, (fun () -> just (random_word rng))
+      ; ( 1
+        , fun () ->
+            just
+              (undefined_code
+                 rng
+                 ~opcode:Isa.Opcode.alu
+                 ~field:Isa.Layout.alu_fn
+                 ~defined:(List.length Isa.Alu.all)) )
+      ; ( 1
+        , fun () ->
+            just
+              (undefined_code
+                 rng
+                 ~opcode:Isa.Opcode.br
+                 ~field:Isa.Layout.br_cond
+                 ~defined:(List.length Isa.Cond.all)) )
       ]
       ()
   in
   match op with
-  | None -> Random.State.bits rng lxor (Random.State.bits rng lsl 16) land 0xFFFF_FFFF
+  | None -> Option.value_exn !word
   | Some op ->
     let dur : Isa.Dur.t =
       match op with
@@ -317,7 +351,14 @@ let run ~seed ~cycles (coverage : Coverage.t) =
     then (
       let th = model.threads.(model.ex_thread) in
       if th.enabled && (not th.halted) && not th.sealed
-      then count ("executed: " ^ op_name (Isa.decode model.ex_instr).op));
+      then
+        count
+          ("executed: "
+           ^
+           match (Isa.decode model.ex_instr).op with
+           | Illegal when Isa.get Isa.Layout.opcode model.ex_instr <> Isa.Opcode.illegal ->
+             "a word that is no instruction"
+           | op -> op_name op));
     ignore (Lockstep.step t ~pins:!pins ~host : int);
     Array.iteri model.threads ~f:(fun thread th ->
       if th.pc <> pcs.(thread) then last_progress.(thread) <- Model.cycle model)
@@ -335,62 +376,63 @@ let%expect_test "random programs: the hardware agrees with the model on every cy
   Coverage.print coverage;
   [%expect {|
     60 runs of 4000 cycles
-    clock: counted a pin edge                       69947
-    clock: held by its gate                        126747
-    clock: re-aligned by a pin edge                 56729
-    clock: restarted by a thread                      507
-    clock: tick                                    344731
-    clock: tick forced by a pin edge                59253
-    deadline: on time, the next duration starts      3310
-    deadline: on time, the thread can look at the pins    2159
-    deadline: passed before the thread was ready     9551
-    deadline: passed before the thread was ready, which rebase allows      93
-    duration: a whole duration behind                3844
-    duration: deadline passed, nothing lost          4329
-    duration: early, the thread waits for its deadline    4835
-    duration: late with changes staged               1554
-    duration: late with changes staged, and a whole duration behind    1846
-    duration: starts time afresh                     2631
-    execute: in the very cycle of the thread's deadline     991
-    execute: looks at pins on a fresh timebase        945
-    execute: rebase with a deadline pending           450
-    execute: waits for the deadline before looking at pins    2743
-    executed: add                                    1281
-    executed: and                                    1095
-    executed: br                                     5290
-    executed: cfgr                                   1511
-    executed: cfgw                                   1245
-    executed: djnz                                   4273
-    executed: halt                                     76
-    executed: illegal                                  96
-    executed: in                                     4975
-    executed: jev                                    4114
-    executed: jmp                                    7457
-    executed: jpin                                   2500
-    executed: li                                     3581
-    executed: nop                                    9942
-    executed: or                                      280
-    executed: out                                    2770
-    executed: pull                                  13624
-    executed: push                                   4951
-    executed: rebase                                 1603
-    executed: set High                               1206
-    executed: set Low                                2236
-    executed: set Release                            1041
-    executed: set Toggle                             1400
-    executed: shl                                     297
-    executed: shr                                     387
-    executed: sub                                     487
-    executed: use                                    1552
-    executed: xor                                     560
-    fetch: dropped, the host restarts or stops the thread     289
-    fetch: skipped, the host is using the program memory    2003
-    fetch: skipped, the thread is executing         13769
-    host: write to a full FIFO ignored               1806
-    pins: two threads apply changes in the same cycle     140
-    pins: two threads change one pin in the same cycle      54
-    stall: nothing from the host to pull            13236
-    stall: the FIFO to the host is full              3874
-    stall: the host is using the configuration space     125
+    clock: counted a pin edge                       48817
+    clock: held by its gate                        117125
+    clock: re-aligned by a pin edge                 56431
+    clock: restarted by a thread                     1261
+    clock: tick                                    404985
+    clock: tick forced by a pin edge                61314
+    deadline: on time, the next duration starts      4031
+    deadline: on time, the thread can look at the pins    1219
+    deadline: passed before the thread was ready    13023
+    deadline: passed before the thread was ready, which rebase allows      82
+    duration: a whole duration behind                4750
+    duration: deadline passed, nothing lost          3795
+    duration: early, the thread waits for its deadline    5512
+    duration: late with changes staged               1805
+    duration: late with changes staged, and a whole duration behind    3541
+    duration: starts time afresh                     2728
+    execute: in the very cycle of the thread's deadline    1111
+    execute: looks at pins on a fresh timebase       1023
+    execute: rebase with a deadline pending           404
+    execute: waits for the deadline before looking at pins    1729
+    executed: a word that is no instruction           340
+    executed: add                                     697
+    executed: and                                     341
+    executed: br                                     3870
+    executed: cfgr                                   2808
+    executed: cfgw                                   1759
+    executed: djnz                                   3485
+    executed: halt                                     55
+    executed: illegal                                  71
+    executed: in                                     4106
+    executed: jev                                    3196
+    executed: jmp                                    4525
+    executed: jpin                                   2193
+    executed: li                                     4259
+    executed: nop                                   10217
+    executed: or                                      632
+    executed: out                                    4743
+    executed: pull                                  15675
+    executed: push                                   6037
+    executed: rebase                                 1192
+    executed: set High                               1472
+    executed: set Low                                1408
+    executed: set Release                            1588
+    executed: set Toggle                             1369
+    executed: shl                                     843
+    executed: shr                                     399
+    executed: sub                                     695
+    executed: use                                    2639
+    executed: xor                                     512
+    fetch: dropped, the host restarts or stops the thread     312
+    fetch: skipped, the host is using the program memory    1977
+    fetch: skipped, the thread is executing         12802
+    host: write to a full FIFO ignored               1826
+    pins: two threads apply changes in the same cycle     241
+    pins: two threads change one pin in the same cycle     159
+    stall: nothing from the host to pull            15256
+    stall: the FIFO to the host is full              5046
+    stall: the host is using the configuration space     180
     |}]
 ;;
