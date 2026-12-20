@@ -1,0 +1,30 @@
+name: hardcaml
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  hardcaml:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      # Hardcaml comes from Jane Street's preview package repository, pinned to one commit.
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.4.1
+          opam-repositories: |
+            janestreet: https://github.com/janestreet/opam-repository.git#87ecbc30f3d92fc813c83c76a8f0155f83e8e8c3
+            default: https://github.com/ocaml/opam-repository.git
+
+      - name: Install Hardcaml
+        run: opam install -y dune hardcaml ppx_hardcaml hardcaml_waveterm core ppx_jane jane_rope
+
+      - name: Run the Hardcaml tests
+        run: opam exec -- make test-hw
+
+      - name: Check that src/project.v matches the Hardcaml sources
+        run: opam exec -- make check-verilog

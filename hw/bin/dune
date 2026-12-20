@@ -1,0 +1,5 @@
+(executable
+ (name generate)
+ (libraries core hardcaml jane_rope protocol_emulator)
+ (preprocess
+  (pps ppx_jane)))
