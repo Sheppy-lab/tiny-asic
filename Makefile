@@ -10,21 +10,24 @@ DUNE      := dune
 endif
 GENERATE  := $(HW)/_build/default/bin/generate.exe
 ASM       := $(HW)/_build/default/bin/asm.exe
+REGMAP    := $(HW)/_build/default/bin/regmap.exe
 VERILOG   := src/project.v
 PROGRAMS  := $(wildcard $(HW)/programs/*.s)
 HEX       := $(patsubst $(HW)/programs/%.s,test/programs/%.hex,$(PROGRAMS))
+REGISTERS := test/registers.py
 
-.PHONY: all generated verilog programs check-generated check-verilog check-programs
+.PHONY: all generated verilog programs registers
+.PHONY: check-generated check-verilog check-programs check-registers
 .PHONY: test test-hw test-rtl clean
 
 all: generated test
 
-$(GENERATE) $(ASM): FORCE
-	$(DUNE) build --root $(HW) bin/generate.exe bin/asm.exe
+$(GENERATE) $(ASM) $(REGMAP): FORCE
+	$(DUNE) build --root $(HW) bin/generate.exe bin/asm.exe bin/regmap.exe
 
 # Files generated from the sources in hw/ and committed, because the Tiny Tapeout flow and
 # the chip-level tests run without OCaml.
-generated: verilog programs
+generated: verilog programs registers
 
 # The Verilog that the Tiny Tapeout flow turns into a layout.
 verilog: $(GENERATE)
@@ -37,8 +40,12 @@ test/programs/%.hex: $(HW)/programs/%.s $(ASM)
 	@mkdir -p test/programs
 	$(ASM) $< > $@
 
+# The chip's registers and pins, for the chip-level tests.
+registers: $(REGMAP)
+	$(REGMAP) > $(REGISTERS)
+
 # Fail if the committed generated files are out of date with the sources.
-check-generated: check-verilog check-programs
+check-generated: check-verilog check-programs check-registers
 
 check-verilog: $(GENERATE)
 	$(GENERATE) | diff -u $(VERILOG) -
@@ -47,6 +54,9 @@ check-programs: $(ASM)
 	@for s in $(PROGRAMS); do \
 	  $(ASM) $$s | diff -u test/programs/$$(basename $$s .s).hex - || exit 1; \
 	done
+
+check-registers: $(REGMAP)
+	$(REGMAP) | diff -u $(REGISTERS) -
 
 test: test-hw test-rtl
 

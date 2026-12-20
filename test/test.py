@@ -2,7 +2,8 @@
 """Chip-level tests: run against the generated Verilog (RTL) and the gate-level netlist.
 
 The test plays the host: it talks to the chip over SPI as described in hw/spec/spi.ml,
-using the registers of hw/spec/host.ml.
+using the registers of hw/spec/host.ml. Their addresses and bits come from registers.py,
+which `make generated` writes from those files.
 """
 
 from pathlib import Path
@@ -11,25 +12,35 @@ import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, Timer, with_timeout
 
-CLOCK_HZ = 50_000_000
+from registers import (
+    CLOCK_CTRL,
+    CLOCK_ENABLE,
+    CLOCK_HZ,
+    CLOCK_LIMIT,
+    CLOCK_PHASE,
+    CLOCK_REGS,
+    FIFO,
+    FIFO_VALID,
+    PROGRAM,
+    SPI_CS_N_PIN,
+    SPI_INCREMENT,
+    SPI_MISO_PIN,
+    SPI_MOSI_PIN,
+    SPI_NARROW,
+    SPI_READ_TURNAROUND_BYTES,
+    SPI_SCK_PIN,
+    SPI_WRITE,
+    STATUS_ENABLED,
+    STATUS_FAULT,
+    STATUS_HALTED,
+    STATUS_OVERRUN,
+    THREAD_CTRL,
+    THREAD_FLUSH,
+    THREAD_RUN,
+)
+
 CLOCK_NS = 1e9 / CLOCK_HZ
-
-# Pins (src/project.v, from hw/src/tt_top.ml)
-SPI_CS_N = 0  # ui_in
-SPI_SCK = 1  # ui_in
-SPI_MOSI = 2  # ui_in
-SPI_MISO = 3  # uo_out
 UART_TX = 4  # uo_out, where the example program transmits
-
-# Host registers (hw/spec/host.ml, hw/spec/cfg.ml)
-CLOCK_LIMIT, CLOCK_CTRL, CLOCK_PHASE = 0, 1, 2  # + 4 * clock
-THREAD_CTRL = 0x100  # + thread
-FIFO = 0x110  # + thread
-PROGRAM = 0x400  # + address
-THREAD_RUN, THREAD_FLUSH = 1 << 15, 1 << 14
-STATUS_ENABLED, STATUS_HALTED, STATUS_FAULT, STATUS_OVERRUN = 1 << 15, 1 << 14, 1 << 13, 1 << 12
-FIFO_VALID = 1 << 16
-CLOCK_ENABLE = 1
 
 
 def program(name):
@@ -44,7 +55,7 @@ class Host:
     def __init__(self, dut, half_period=4):
         self.dut = dut
         self.half_period = half_period  # clock cycles the SPI clock spends high, and low
-        self.ui = 1 << SPI_CS_N
+        self.ui = 1 << SPI_CS_N_PIN
 
     def _set(self, pin, level):
         self.ui = (self.ui & ~(1 << pin)) | (level << pin)
@@ -56,53 +67,56 @@ class Host:
     async def transfer(self, data):
         """One transaction: sends the bytes of [data], returns the bytes received."""
         received = bytearray()
-        self._set(SPI_CS_N, 0)
+        self._set(SPI_CS_N_PIN, 0)
         await self._wait()
         for byte in data:
             value = 0
             for bit in range(7, -1, -1):
-                self._set(SPI_MOSI, (byte >> bit) & 1)
+                self._set(SPI_MOSI_PIN, (byte >> bit) & 1)
                 await self._wait()
-                level = str(self.dut.uo_out.value[SPI_MISO])
+                level = str(self.dut.uo_out.value[SPI_MISO_PIN])
                 assert level in "01", f"SPI data out is {level}"
                 value = (value << 1) | int(level)
-                self._set(SPI_SCK, 1)
+                self._set(SPI_SCK_PIN, 1)
                 await self._wait()
-                self._set(SPI_SCK, 0)
+                self._set(SPI_SCK_PIN, 0)
             received.append(value)
         await self._wait()
-        self._set(SPI_CS_N, 1)
+        self._set(SPI_CS_N_PIN, 1)
         await self._wait()
         return bytes(received)
 
     @staticmethod
     def _command(write, narrow, increment, addr):
-        return ((write << 15) | (narrow << 14) | (increment << 13) | addr).to_bytes(2, "big")
+        command = addr | (write and SPI_WRITE) | (narrow and SPI_NARROW)
+        return (command | (increment and SPI_INCREMENT)).to_bytes(2, "big")
 
     async def write(self, addr, words, narrow=False, increment=False):
         size = 2 if narrow else 4
         data = b"".join(word.to_bytes(size, "big") for word in words)
-        await self.transfer(self._command(1, narrow, increment, addr) + data)
+        await self.transfer(self._command(True, narrow, increment, addr) + data)
 
     async def read(self, addr, count=1, narrow=False, increment=False):
         size = 2 if narrow else 4
-        # Each word is preceded by one byte during which the chip fetches it.
+        # Each word is preceded by a byte during which the chip fetches it.
+        step = SPI_READ_TURNAROUND_BYTES + size
         received = await self.transfer(
-            self._command(0, narrow, increment, addr) + bytes(count * (1 + size))
+            self._command(False, narrow, increment, addr) + bytes(count * step)
         )
         words = []
         for index in range(count):
-            start = 2 + index * (1 + size) + 1
-            words.append(int.from_bytes(received[start : start + size], "big"))
+            end = 2 + (index + 1) * step
+            words.append(int.from_bytes(received[end - size : end], "big"))
         return words
 
     async def load(self, words, at=0):
         await self.write(PROGRAM + at, words, increment=True)
 
     async def configure_clock(self, clock, period):
-        await self.write(4 * clock + CLOCK_LIMIT, [period - 1], narrow=True)
-        await self.write(4 * clock + CLOCK_PHASE, [0], narrow=True)
-        await self.write(4 * clock + CLOCK_CTRL, [CLOCK_ENABLE], narrow=True)
+        base = CLOCK_REGS * clock
+        await self.write(base + CLOCK_LIMIT, [period - 1], narrow=True)
+        await self.write(base + CLOCK_PHASE, [0], narrow=True)
+        await self.write(base + CLOCK_CTRL, [CLOCK_ENABLE], narrow=True)
 
     async def start(self, thread, pc=0):
         await self.write(THREAD_CTRL + thread, [THREAD_RUN | THREAD_FLUSH | pc], narrow=True)

@@ -84,25 +84,34 @@ module Thread_status = struct
     }
   [@@deriving sexp_of, compare, equal]
 
-  (* bit 15: enabled; 14: halted; 13: fault; 12: overrun; 11: sealed; 10: armed; 9-0: pc *)
+  module Bit = struct
+    let enabled = 15
+    let halted = 14
+    let fault = 13
+    let overrun = 12
+    let sealed = 11
+    let armed = 10
+  end
+
+  (* The pc is in the low bits. *)
   let to_int { enabled; halted; fault; overrun; sealed; armed; pc } =
-    (Bool.to_int enabled lsl 15)
-    lor (Bool.to_int halted lsl 14)
-    lor (Bool.to_int fault lsl 13)
-    lor (Bool.to_int overrun lsl 12)
-    lor (Bool.to_int sealed lsl 11)
-    lor (Bool.to_int armed lsl 10)
+    (Bool.to_int enabled lsl Bit.enabled)
+    lor (Bool.to_int halted lsl Bit.halted)
+    lor (Bool.to_int fault lsl Bit.fault)
+    lor (Bool.to_int overrun lsl Bit.overrun)
+    lor (Bool.to_int sealed lsl Bit.sealed)
+    lor (Bool.to_int armed lsl Bit.armed)
     lor (pc land Params.pc_mask)
   ;;
 
   let of_int v =
     let bit i = (v lsr i) land 1 = 1 in
-    { enabled = bit 15
-    ; halted = bit 14
-    ; fault = bit 13
-    ; overrun = bit 12
-    ; sealed = bit 11
-    ; armed = bit 10
+    { enabled = bit Bit.enabled
+    ; halted = bit Bit.halted
+    ; fault = bit Bit.fault
+    ; overrun = bit Bit.overrun
+    ; sealed = bit Bit.sealed
+    ; armed = bit Bit.armed
     ; pc = v land Params.pc_mask
     }
   ;;

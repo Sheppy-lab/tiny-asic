@@ -1,5 +1,5 @@
 (executables
- (names generate asm)
+ (names generate asm regmap)
  (libraries core core_unix.command_unix hardcaml jane_rope protocol_emulator spec)
  (preprocess
   (pps ppx_jane)))
