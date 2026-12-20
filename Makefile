@@ -1,6 +1,13 @@
 # Common tasks. Needs the OCaml and Python tools described in README.md.
 
 HW        := hw
+
+# Use dune from PATH if it is there, otherwise from the opam switch named "hw".
+ifeq ($(shell command -v dune),)
+DUNE      := OPAMROOTISOK=1 opam exec --switch=hw -- dune
+else
+DUNE      := dune
+endif
 GENERATE  := $(HW)/_build/default/bin/generate.exe
 VERILOG   := src/project.v
 
@@ -9,7 +16,7 @@ VERILOG   := src/project.v
 all: verilog test
 
 $(GENERATE): FORCE
-	dune build --root $(HW) bin/generate.exe
+	$(DUNE) build --root $(HW) bin/generate.exe
 
 # Regenerate the Verilog that the Tiny Tapeout flow turns into a layout.
 verilog: $(GENERATE)
@@ -23,7 +30,7 @@ test: test-hw test-rtl
 
 # Hardcaml tests: cycle-accurate simulation in OCaml.
 test-hw:
-	dune build --root $(HW) @runtest
+	$(DUNE) build --root $(HW) @runtest
 
 # Chip-level tests: cocotb drives the generated Verilog in Icarus Verilog.
 # (Tiny Tapeout's test/Makefile finds its files through $PWD, hence `cd` rather than -C.)
@@ -32,7 +39,7 @@ test-rtl:
 	cd test && python3 -m cocotb_tools.check_results results.xml
 
 clean:
-	dune clean --root $(HW)
+	$(DUNE) clean --root $(HW)
 	cd test && $(MAKE) clean
 
 FORCE:
