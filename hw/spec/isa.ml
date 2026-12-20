@@ -5,7 +5,8 @@
 
 open! Core
 
-let field_mask (hi, lo) = (1 lsl (hi - lo + 1)) - 1
+let field_bits (hi, lo) = hi - lo + 1
+let field_mask field = (1 lsl field_bits field) - 1
 let get field word = (word lsr snd field) land field_mask field
 let put field value = (value land field_mask field) lsl snd field
 

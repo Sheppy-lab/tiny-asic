@@ -286,9 +286,10 @@ let stage_pin t (staged : Staged.t) ~pin (level : Level.t) : Staged.t =
 
 (** Runs the instruction in the execute stage for thread [index]. [th] is the thread
     after this cycle's [Thread.deadline_step], so the instruction sees a deadline that
-    falls in this very cycle. Returns the thread's next state, the changes it commits in
-    this cycle if any, and a configuration write if it makes one. *)
-let execute t ~index ~(th : Thread.t) ~pin_in ({ op; dur } : Isa.t) =
+    falls in this very cycle. [cfg_busy] says that the host is using the configuration
+    space in this cycle. Returns the thread's next state, the changes it commits in this
+    cycle if any, and a configuration write if it makes one. *)
+let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
   if Op.needs_snapshot op && th.armed
   then
     (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
@@ -357,8 +358,10 @@ let execute t ~index ~(th : Thread.t) ~pin_in ({ op; dur } : Isa.t) =
        if Bool.equal (bit th.snapshot pin) level then pc := target
      | Jev { level; target } -> if Bool.equal th.ev level then pc := target
      | Use { clock; restart } -> staged := { !staged with clock = Some clock; restart }
-     | Cfg_write { addr; src } -> cfg_write := Some (addr, get src)
-     | Cfg_read { dst; addr } -> set dst (cfg_read t ~addr)
+     | Cfg_write { addr; src } ->
+       if cfg_busy then stall := true else cfg_write := Some (addr, get src)
+     | Cfg_read { dst; addr } ->
+       if cfg_busy then stall := true else set dst (cfg_read t ~addr)
      | Push rs ->
        let fifo = t.to_host.(index) in
        if Queue.length fifo >= Params.fifo_depth
@@ -422,11 +425,122 @@ let execute t ~index ~(th : Thread.t) ~pin_in ({ op; dur } : Isa.t) =
         , !cfg_write )))
 ;;
 
+(* {1 The host} *)
+
+let in_range addr ~base ~size = addr >= base && addr < base + size
+
+(** Which thread's register [addr] is, for a block of per-thread registers at [base]. *)
+let thread_of addr ~base =
+  if in_range addr ~base ~size:Params.num_threads then Some (addr - base) else None
+;;
+
+let is_cfg addr = in_range addr ~base:0 ~size:Host.cfg_size
+let is_program addr = in_range addr ~base:(Host.program ~addr:0) ~size:Params.program_words
+
+let thread_status (th : Thread.t) : Host.Thread_status.t =
+  { enabled = th.enabled
+  ; halted = th.halted
+  ; fault = th.fault
+  ; overrun = th.overrun
+  ; sealed = th.sealed
+  ; armed = th.armed
+  ; pc = th.pc
+  }
+;;
+
+(** What the host reads at [addr]. Reading a FIFO register also takes the word out of
+    the FIFO; that is [step_host]'s to do. *)
+let host_read t ~addr =
+  if is_cfg addr
+  then cfg_read t ~addr
+  else if is_program addr
+  then t.program.(addr - Host.program ~addr:0)
+  else if addr = Host.fifo_status
+  then
+    Array.foldi t.to_host ~init:0 ~f:(fun thread acc fifo ->
+      if Queue.is_empty fifo then acc else acc lor Host.Fifo_status.readable ~thread)
+    lor Array.foldi t.to_thread ~init:0 ~f:(fun thread acc fifo ->
+      if Queue.length fifo >= Params.fifo_depth
+      then acc
+      else acc lor Host.Fifo_status.writable ~thread)
+  else if in_range addr ~base:(Host.slot ~index:0) ~size:Params.num_slots
+  then t.slot_table.(addr - Host.slot ~index:0)
+  else (
+    match thread_of addr ~base:(Host.thread_ctrl ~thread:0) with
+    | Some thread -> Host.Thread_status.to_int (thread_status t.threads.(thread))
+    | None ->
+      (match thread_of addr ~base:(Host.fifo ~thread:0) with
+       | Some thread ->
+         (match Queue.peek t.to_host.(thread) with
+          | Some word -> Host.fifo_valid lor word
+          | None -> 0)
+       | None -> 0))
+;;
+
+(** Whether a host write to [addr] has any effect, decided on the state at the start of
+    the cycle. Only writes to a full FIFO have none. *)
+let host_write_accepted t ~addr =
+  match thread_of addr ~base:(Host.fifo ~thread:0) with
+  | Some thread -> Queue.length t.to_thread.(thread) < Params.fifo_depth
+  | None -> true
+;;
+
+(** Applies a host write to the state as it stands at the end of a cycle. *)
+let host_write t ~addr ~data =
+  if is_cfg addr
+  then cfg_write t ~addr data
+  else if is_program addr
+  then t.program.(addr - Host.program ~addr:0) <- data land 0xFFFF_FFFF
+  else if in_range addr ~base:(Host.slot ~index:0) ~size:Params.num_slots
+  then t.slot_table.(addr - Host.slot ~index:0) <- data land (Params.num_threads - 1)
+  else (
+    match thread_of addr ~base:(Host.thread_ctrl ~thread:0) with
+    | Some thread ->
+      let ctrl = Host.Thread_ctrl.of_int data in
+      t.threads.(thread)
+      <- (if ctrl.run
+          then { Thread.reset with enabled = true; pc = ctrl.pc }
+          else { (t.threads.(thread)) with enabled = false });
+      (* An instruction of this thread that is already on its way is dropped. *)
+      if t.ex_thread = thread then t.ex_valid <- false;
+      if ctrl.flush
+      then (
+        Queue.clear t.to_thread.(thread);
+        Queue.clear t.to_host.(thread))
+    | None ->
+      (match thread_of addr ~base:(Host.fifo ~thread:0) with
+       | Some thread -> Queue.enqueue t.to_thread.(thread) (m16 data)
+       | None -> ()))
+;;
+
 (* {1 One clock cycle} *)
 
 (** Advances the machine by one cycle. [pins] is the level on the 16 input pins during
-    this cycle: bits 0-7 the bidirectional pins, bits 8-15 the input pins. *)
-let step t ~pins =
+    this cycle: bits 0-7 the bidirectional pins, bits 8-15 the input pins. [host] is the
+    host's access in this cycle, if it makes one. Returns what the host reads (zero if it
+    does not read); the host has it in the next cycle. *)
+let step_host t ~pins ~(host : Host.Op.t option) =
+  (* The host's access is decided on the state at the start of the cycle. *)
+  let host_rdata, host_pop =
+    match host with
+    | Some (Read { addr }) ->
+      ( host_read t ~addr
+      , Option.filter
+          (thread_of addr ~base:(Host.fifo ~thread:0))
+          ~f:(fun thread -> not (Queue.is_empty t.to_host.(thread))) )
+    | Some (Write _) | None -> 0, None
+  in
+  let host_write_request =
+    match host with
+    | Some (Write { addr; data }) when host_write_accepted t ~addr -> Some (addr, data)
+    | Some (Write _ | Read _) | None -> None
+  in
+  let host_addr =
+    Option.map host ~f:(function
+      | Read { addr } | Write { addr; _ } -> addr)
+  in
+  let cfg_busy = Option.exists host_addr ~f:is_cfg in
+  let program_busy = Option.exists host_addr ~f:is_program in
   let pin_in = t.sync1 in
   let rise = pin_in land lnot t.prev_in in
   let fall = lnot pin_in land t.prev_in in
@@ -460,7 +574,7 @@ let step t ~pins =
       then None
       else (
         let th, commit, cfg =
-          execute t ~index ~th:threads.(index) ~pin_in (Isa.decode t.ex_instr)
+          execute t ~index ~th:threads.(index) ~pin_in ~cfg_busy (Isa.decode t.ex_instr)
         in
         threads.(index) <- th;
         Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
@@ -472,7 +586,8 @@ let step t ~pins =
   let ex_valid =
     fetching.enabled
     && (not fetching.halted)
-    && not (t.ex_valid && t.ex_thread = fetch_thread)
+    && (not (t.ex_valid && t.ex_thread = fetch_thread))
+    && not program_busy
   in
   let ex_instr = t.program.(fetching.pc) in
   (* Pins: when two threads change the same pin in the same cycle, the lower-numbered
@@ -501,34 +616,46 @@ let step t ~pins =
   t.prev_in <- pin_in;
   t.sync1 <- t.sync0;
   t.sync0 <- pins land ((1 lsl Params.num_pins) - 1);
-  t.cycle <- t.cycle + 1
+  t.cycle <- t.cycle + 1;
+  (* The host's access takes effect last, so the host wins over the threads. *)
+  Option.iter host_pop ~f:(fun thread -> ignore (Queue.dequeue t.to_host.(thread) : int option));
+  Option.iter host_write_request ~f:(fun (addr, data) -> host_write t ~addr ~data);
+  host_rdata
 ;;
 
-(* {1 What the host can do} *)
+let step t ~pins = ignore (step_host t ~pins ~host:None : int)
+
+(* {1 Shortcuts for tests}
+
+   These change the state between cycles, as the host could with one access each, without
+   spending the cycles. *)
 
 let load_program t ?(at = 0) words =
-  Array.iteri words ~f:(fun i word -> t.program.(at + i) <- word)
+  Array.iteri words ~f:(fun i word -> host_write t ~addr:(Host.program ~addr:(at + i)) ~data:word)
 ;;
 
 let set_slot_table t table =
   assert (Array.length table = Params.num_slots);
-  Array.iteri table ~f:(fun i thread -> t.slot_table.(i) <- thread)
+  Array.iteri table ~f:(fun index thread -> host_write t ~addr:(Host.slot ~index) ~data:thread)
 ;;
 
 let start_thread t ~thread ~pc =
-  t.threads.(thread) <- { Thread.reset with enabled = true; pc }
+  host_write
+    t
+    ~addr:(Host.thread_ctrl ~thread)
+    ~data:(Host.Thread_ctrl.to_int { run = true; flush = false; pc })
 ;;
 
-let stop_thread t ~thread = t.threads.(thread) <- { (t.threads.(thread)) with enabled = false }
+let stop_thread t ~thread =
+  host_write t ~addr:(Host.thread_ctrl ~thread) ~data:(Host.Thread_ctrl.to_int Host.Thread_ctrl.stop)
+;;
 
 (** Sends a word to a thread. Returns false, sending nothing, if its FIFO is full. *)
 let host_push t ~thread value =
-  let fifo = t.to_thread.(thread) in
-  if Queue.length fifo >= Params.fifo_depth
-  then false
-  else (
-    Queue.enqueue fifo (m16 value);
-    true)
+  let addr = Host.fifo ~thread in
+  let accepted = host_write_accepted t ~addr in
+  if accepted then host_write t ~addr ~data:value;
+  accepted
 ;;
 
 (** Takes the next word a thread has sent, if there is one. *)

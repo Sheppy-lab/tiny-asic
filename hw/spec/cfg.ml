@@ -78,52 +78,68 @@ module Clock_ctrl = struct
     }
   ;;
 
-  (* bit 0: enable; 1: source; 3-2: on_edge; 5-4: polarity; 9-6: pin; 10: gate enable;
-     11: gate level; 15-12: gate pin *)
+  (** Bit positions, as (high bit, low bit). *)
+  module Layout = struct
+    let enable = 0, 0
+    let source = 1, 1
+    let on_edge = 3, 2
+    let polarity = 5, 4
+    let pin = 9, 6
+    let gate_enable = 10, 10
+    let gate_level = 11, 11
+    let gate_pin = 15, 12
+  end
+
+  module Code = struct
+    let source : Source.t -> int = function
+      | System -> 0
+      | Edges -> 1
+    ;;
+
+    let on_edge : On_edge.t -> int = function
+      | Ignore -> 0
+      | Resync -> 1
+      | Tick -> 2
+    ;;
+
+    (* Bit 0: rising edges. Bit 1: falling edges. *)
+    let polarity : Polarity.t -> int = function
+      | Neither -> 0
+      | Rising -> 1
+      | Falling -> 2
+      | Both -> 3
+    ;;
+  end
+
   let to_int { enable; source; on_edge; polarity; pin; gate } =
-    Bool.to_int enable
-    lor ((match source with
-          | System -> 0
-          | Edges -> 1)
-         lsl 1)
-    lor ((match on_edge with
-          | Ignore -> 0
-          | Resync -> 1
-          | Tick -> 2)
-         lsl 2)
-    lor ((match polarity with
-          | Neither -> 0
-          | Rising -> 1
-          | Falling -> 2
-          | Both -> 3)
-         lsl 4)
-    lor ((pin land 15) lsl 6)
+    let put = Isa.put in
+    put Layout.enable (Bool.to_int enable)
+    lor put Layout.source (Code.source source)
+    lor put Layout.on_edge (Code.on_edge on_edge)
+    lor put Layout.polarity (Code.polarity polarity)
+    lor put Layout.pin pin
     lor
     match gate with
     | None -> 0
-    | Some (gate_pin, level) ->
-      (1 lsl 10) lor (Bool.to_int level lsl 11) lor ((gate_pin land 15) lsl 12)
+    | Some (pin, level) ->
+      put Layout.gate_enable 1
+      lor put Layout.gate_level (Bool.to_int level)
+      lor put Layout.gate_pin pin
   ;;
 
   let of_int v =
-    let bits ~lo ~width = (v lsr lo) land ((1 lsl width) - 1) in
-    { enable = bits ~lo:0 ~width:1 = 1
-    ; source = (if bits ~lo:1 ~width:1 = 1 then Edges else System)
+    let get field = Isa.get field v in
+    { enable = get Layout.enable = 1
+    ; source = (if get Layout.source = 1 then Edges else System)
     ; on_edge =
-        (match bits ~lo:2 ~width:2 with
-         | 1 -> Resync
-         | 2 -> Tick
-         | _ -> Ignore)
+        List.find On_edge.all ~f:(fun t -> Code.on_edge t = get Layout.on_edge)
+        |> Option.value ~default:On_edge.Ignore
     ; polarity =
-        (match bits ~lo:4 ~width:2 with
-         | 0 -> Neither
-         | 1 -> Rising
-         | 2 -> Falling
-         | _ -> Both)
-    ; pin = bits ~lo:6 ~width:4
+        List.find_exn Polarity.all ~f:(fun t -> Code.polarity t = get Layout.polarity)
+    ; pin = get Layout.pin
     ; gate =
-        (if bits ~lo:10 ~width:1 = 1
-         then Some (bits ~lo:12 ~width:4, bits ~lo:11 ~width:1 = 1)
+        (if get Layout.gate_enable = 1
+         then Some (get Layout.gate_pin, get Layout.gate_level = 1)
          else None)
     }
   ;;

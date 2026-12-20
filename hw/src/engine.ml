@@ -1,0 +1,365 @@
+(* The machine without its program memory: clock objects, threads, the shared execute
+   stage, pins, FIFOs and the host's registers. Mirrors [step_host] in the reference
+   model (hw/spec/model.ml), which is the description of what all this does. *)
+open! Core
+open! Hardcaml
+open! Signal
+open Spec
+open State
+
+(** The host's access in this cycle. See hw/spec/host.ml. *)
+module Host_bus = struct
+  type 'a t =
+    { valid : 'a
+    ; write : 'a
+    ; addr : 'a [@bits Host.addr_bits]
+    ; wdata : 'a [@bits Host.data_bits]
+    }
+  [@@deriving hardcaml]
+end
+
+(** To the program memory, which gives the word at [addr] in the next cycle. *)
+module Program_port = struct
+  type 'a t =
+    { addr : 'a [@bits pc_bits]
+    ; write : 'a
+    ; wdata : 'a [@bits instruction_bits]
+    }
+  [@@deriving hardcaml]
+end
+
+(** Every register of the machine, for the tests to compare with the reference model. *)
+module All_state = struct
+  type 'a t =
+    { sync0 : 'a [@bits pin_bits]
+    ; pin_in : 'a [@bits pin_bits]
+    ; prev_in : 'a [@bits pin_bits]
+    ; pin_out : 'a [@bits pin_bits]
+    ; pin_oe : 'a [@bits bidirectional_bits]
+    ; open_drain : 'a [@bits bidirectional_bits]
+    ; slot : 'a [@bits slot_index_bits]
+    ; slot_table : 'a list [@length Params.num_slots] [@bits thread_index_bits]
+    ; ex_valid : 'a
+    ; ex_thread : 'a [@bits thread_index_bits]
+    ; ex_instr : 'a [@bits instruction_bits] (** zero unless [ex_valid] *)
+    ; clocks : 'a Clock.t list [@length Params.num_clocks]
+    ; threads : 'a Thread.t list [@length Params.num_threads]
+    ; to_thread_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
+    ; to_host_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
+    }
+  [@@deriving hardcaml]
+end
+
+module I = struct
+  type 'a t =
+    { clocking : 'a Clocking.t
+    ; pins : 'a [@bits pin_bits]
+    (** the input pins, straight from the pads: bits 0-7 bidirectional, 8-15 inputs *)
+    ; host : 'a Host_bus.t
+    ; program_rdata : 'a [@bits instruction_bits]
+    }
+  [@@deriving hardcaml]
+end
+
+module O = struct
+  type 'a t =
+    { pin_out : 'a [@bits pin_bits] (** bits 0-7 bidirectional, 8-15 outputs *)
+    ; pin_oe : 'a [@bits bidirectional_bits]
+    ; host_rdata : 'a [@bits Host.data_bits]
+    (** what the host read in the previous cycle; zero if it did not read *)
+    ; program : 'a Program_port.t
+    ; state : 'a All_state.t
+    }
+  [@@deriving hardcaml]
+end
+
+let () =
+  assert (Int.is_pow2 Params.num_threads);
+  assert (Int.is_pow2 Params.num_clocks);
+  assert (Int.is_pow2 Params.num_slots);
+  assert (Isa.field_bits Isa.Layout.cfg_addr = Int.ceil_log2 Host.cfg_size)
+;;
+
+let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
+  let spec = Clocking.to_spec clocking in
+  (* {1 Input pins}
+
+     Two flip-flops bring each pin into the chip's clock domain. *)
+  let%hw sync0 = reg spec pins in
+  let%hw pin_in = reg spec sync0 in
+  let%hw prev_in = reg spec pin_in in
+  let rise = pin_in &: ~:prev_in in
+  let fall = ~:pin_in &: prev_in in
+  (* {1 The host's access} *)
+  let host_in ~base ~size =
+    assert (Int.is_pow2 size && base % size = 0);
+    host.valid &: (host.addr.:[Host.addr_bits - 1, Int.ceil_log2 size] ==:. base / size)
+  in
+  let%hw host_cfg = host_in ~base:0 ~size:Host.cfg_size in
+  let%hw host_program =
+    host_in ~base:(Host.program ~addr:0) ~size:Params.program_words
+  in
+  let%hw host_thread_ctrl =
+    host_in ~base:(Host.thread_ctrl ~thread:0) ~size:Params.num_threads
+  in
+  let%hw host_fifo = host_in ~base:(Host.fifo ~thread:0) ~size:Params.num_threads in
+  let%hw host_fifo_status = host.valid &: (host.addr ==:. Host.fifo_status) in
+  let%hw host_slot = host_in ~base:(Host.slot ~index:0) ~size:Params.num_slots in
+  let host_thread = host.addr.:[thread_index_bits - 1, 0] in
+  let host_word = host.wdata.:[word_bits - 1, 0] in
+  let host_writes_thread_ctrl = host_thread_ctrl &: host.write in
+  (* {1 Signals defined further down} *)
+  let pin_out = wire pin_bits in
+  let pin_oe = wire bidirectional_bits in
+  let clock_restart = wire Params.num_clocks in
+  let ex = Execute.O.Of_signal.wires () in
+  let%hw ex_run = wire 1 in
+  let%hw ex_valid = wire 1 in
+  let%hw ex_thread = wire thread_index_bits in
+  let executes index = ex_run &: (ex_thread ==:. index) in
+  (* {1 Configuration space}
+
+     One port, which the host takes whenever it wants it; a thread instruction that needs
+     it in the same cycle waits. *)
+  let%hw cfg_addr = mux2 host_cfg host.addr.:[Int.ceil_log2 Host.cfg_size - 1, 0] ex.cfg_addr in
+  let%hw cfg_write = mux2 host_cfg host.write (ex_run &: ex.cfg_write) in
+  let%hw cfg_wdata = mux2 host_cfg host_word ex.cfg_wdata in
+  let clock_reg_bits = Int.ceil_log2 (List.length Cfg.Clock_reg.all) in
+  let cfg_is_clock = cfg_addr <:. Params.num_clocks * List.length Cfg.Clock_reg.all in
+  let cfg_clock = cfg_addr.:[clock_reg_bits + clock_index_bits - 1, clock_reg_bits] in
+  let clocks =
+    List.init Params.num_clocks ~f:(fun index ->
+      Clock_unit.hierarchical
+        ~instance:[%string "clock_%{index#Int}"]
+        scope
+        { clocking
+        ; pin_in
+        ; rise
+        ; fall
+        ; restart = clock_restart.:(index)
+        ; write = cfg_write &: cfg_is_clock &: (cfg_clock ==:. index)
+        ; write_reg = cfg_addr.:[clock_reg_bits - 1, 0]
+        ; write_data = cfg_wdata
+        })
+  in
+  let%hw open_drain =
+    reg
+      spec
+      ~enable:(cfg_write &: (cfg_addr ==:. Cfg.open_drain))
+      cfg_wdata.:[bidirectional_bits - 1, 0]
+  in
+  let%hw cfg_rdata =
+    let clock_regs =
+      List.concat_map clocks ~f:(fun clock ->
+        List.sort
+          Cfg.Clock_reg.all
+          ~compare:(Comparable.lift Int.compare ~f:Cfg.Clock_reg.offset)
+        |> List.map ~f:(function
+          | Limit -> clock.state.limit
+          | Ctrl -> clock.state.ctrl
+          | Phase -> clock.state.phase
+          | Capture -> clock.state.capture))
+    in
+    mux2 cfg_is_clock (mux cfg_addr.:[clock_reg_bits + clock_index_bits - 1, 0] clock_regs)
+    @@ mux2 (cfg_addr ==:. Cfg.open_drain) (uresize open_drain ~width:word_bits)
+    @@ mux2 (cfg_addr ==:. Cfg.pins_now) pin_in (zero word_bits)
+  in
+  (* {1 Threads} *)
+  let threads =
+    List.init Params.num_threads ~f:(fun index ->
+      Thread_unit.hierarchical
+        ~instance:[%string "thread_%{index#Int}"]
+        scope
+        { clocking
+        ; ticks = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick))
+        ; ticks_from_edge = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick_from_edge))
+        ; pin_in
+        ; execute = executes index
+        ; executed = ex.th
+        ; host_write = host_writes_thread_ctrl &: (host_thread ==:. index)
+        ; host_run = host.wdata.:(Host.Thread_ctrl.run_bit)
+        ; host_pc = host.wdata.:[pc_bits - 1, 0]
+        })
+  in
+  let states = List.map threads ~f:(fun thread -> thread.state) in
+  (* {1 FIFOs between the host and each thread} *)
+  let fifos =
+    List.init Params.num_threads ~f:(fun index ->
+      let host_here = host_thread ==:. index in
+      let flush =
+        host_writes_thread_ctrl &: host_here &: host.wdata.:(Host.Thread_ctrl.flush_bit)
+      in
+      let to_thread =
+        Word_fifo.hierarchical
+          ~instance:[%string "to_thread_%{index#Int}"]
+          scope
+          { clocking
+          ; flush
+          ; push = host_fifo &: host.write &: host_here
+          ; push_data = host_word
+          ; pop = executes index &: ex.pull
+          }
+      in
+      let to_host =
+        Word_fifo.hierarchical
+          ~instance:[%string "to_host_%{index#Int}"]
+          scope
+          { clocking
+          ; flush
+          ; push = executes index &: ex.push
+          ; push_data = ex.push_data
+          ; pop = host_fifo &: ~:(host.write) &: host_here
+          }
+      in
+      to_thread, to_host)
+  in
+  let to_thread = List.map fifos ~f:fst in
+  let to_host = List.map fifos ~f:snd in
+  (* {1 Execute stage}
+
+     At most one thread executes one instruction per cycle. It sees its own state after
+     this cycle's deadline step, so that a deadline falling in this very cycle counts. A
+     thread that executes is not sealed, and then the deadline step can only change these
+     four registers. *)
+  let th =
+    let q = Thread.Of_signal.mux ex_thread states in
+    let d =
+      Thread.Of_signal.mux ex_thread (List.map threads ~f:(fun thread -> thread.after_deadline))
+    in
+    { q with elapsed = d.elapsed; snapshot = d.snapshot; ev = d.ev; armed = d.armed }
+  in
+  ex_run <-- (ex_valid &: th.enabled &: ~:(th.halted) &: ~:(th.sealed));
+  Execute.O.Of_signal.assign
+    ex
+    (Execute.hierarchical
+       scope
+       { th
+       ; instr = program_rdata
+       ; pin_in
+       ; pin_out
+       ; pin_oe
+       ; open_drain
+       ; cfg_rdata
+       ; cfg_busy = host_cfg
+       ; pull_data =
+           mux ex_thread (List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.head))
+       ; pull_empty =
+           mux ex_thread (List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.empty))
+       ; push_full =
+           mux ex_thread (List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.full))
+       });
+  (* {1 Fetch stage}
+
+     The schedule names the thread that fetches in each cycle. A thread cannot fetch in
+     the cycle it executes: its pc is changing. Nothing is fetched while the host uses the
+     program memory, and an instruction fetched for a thread the host is restarting or
+     stopping is dropped. *)
+  let%hw slot = reg_fb spec ~width:slot_index_bits ~f:(fun slot -> slot +:. 1) in
+  let slot_table =
+    List.init Params.num_slots ~f:(fun index ->
+      reg
+        spec
+        ~clear_to:(of_unsigned_int ~width:thread_index_bits (index % Params.num_threads))
+        ~enable:(host_slot &: host.write &: (host.addr.:[slot_index_bits - 1, 0] ==:. index))
+        host.wdata.:[thread_index_bits - 1, 0])
+  in
+  let%hw fetch_thread = mux slot slot_table in
+  let fetching = Thread.Of_signal.mux fetch_thread states in
+  let%hw fetch =
+    fetching.enabled
+    &: ~:(fetching.halted)
+    &: ~:(ex_valid &: (ex_thread ==: fetch_thread))
+    &: ~:host_program
+    &: ~:(host_writes_thread_ctrl &: (host_thread ==: fetch_thread))
+  in
+  ex_valid <-- reg spec fetch;
+  ex_thread <-- reg spec fetch_thread;
+  (* {1 Pins}
+
+     Changes are applied on a thread's deadline, or straight from the execute stage when
+     a thread is late or starts afresh. When two threads change the same pin in the same
+     cycle, the lower-numbered thread wins. *)
+  let commits =
+    List.mapi threads ~f:(fun index thread ->
+      ( thread.commit |: (executes index &: ex.commit)
+      , Staged.Of_signal.mux2 thread.commit thread.state.staged ex.committed ))
+  in
+  let apply current ~mask ~value = current &: ~:mask |: (value &: mask) in
+  pin_out
+  <-- reg
+        spec
+        (List.fold (List.rev commits) ~init:pin_out ~f:(fun pins (valid, (c : _ Staged.t)) ->
+           mux2 valid (apply pins ~mask:c.mask ~value:c.value) pins));
+  pin_oe
+  <-- reg
+        spec
+        (List.fold (List.rev commits) ~init:pin_oe ~f:(fun oe (valid, (c : _ Staged.t)) ->
+           mux2 valid (apply oe ~mask:c.oe_mask ~value:c.oe) oe));
+  clock_restart
+  <-- (List.init Params.num_clocks ~f:(fun clock ->
+         List.map commits ~f:(fun (valid, (c : _ Staged.t)) ->
+           valid &: c.clock_valid &: c.restart &: (c.clock ==:. clock))
+         |> reduce ~f:( |: ))
+       |> concat_lsb);
+  (* {1 What the host reads} *)
+  let host_rdata =
+    let word v = uresize v ~width:Host.data_bits in
+    let status (th : _ Thread.t) =
+      (* The layout of [Host.Thread_status]. *)
+      concat_msb [ th.enabled; th.halted; th.fault; th.overrun; th.sealed; th.armed; th.pc ]
+    in
+    let fifo = Word_fifo.O.Of_signal.mux host_thread to_host in
+    let slot_entry = mux host.addr.:[slot_index_bits - 1, 0] slot_table in
+    let fifo_status =
+      (* The layout of [Host.Fifo_status]. *)
+      List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> ~:(fifo.empty))
+      @ List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> ~:(fifo.full))
+      |> concat_lsb
+    in
+    let rdata =
+      onehot_select
+        [ { With_valid.valid = host_cfg; value = word cfg_rdata }
+        ; { valid = host_thread_ctrl; value = word (mux host_thread (List.map states ~f:status)) }
+        ; { valid = host_fifo &: ~:(fifo.empty); value = word (vdd @: fifo.head) }
+        ; { valid = host_fifo_status; value = word fifo_status }
+        ; { valid = host_slot; value = word slot_entry }
+        ]
+    in
+    let reads = host.valid &: ~:(host.write) in
+    let%hw rdata = reg spec (mux2 reads rdata (zero Host.data_bits)) in
+    (* The program memory gives its word a cycle later too. *)
+    let%hw read_program = reg spec (host_program &: ~:(host.write)) in
+    mux2 read_program program_rdata rdata
+  in
+  { pin_out
+  ; pin_oe
+  ; host_rdata
+  ; program =
+      { addr = mux2 host_program host.addr.:[pc_bits - 1, 0] fetching.pc
+      ; write = host_program &: host.write
+      ; wdata = host.wdata
+      }
+  ; state =
+      { sync0
+      ; pin_in
+      ; prev_in
+      ; pin_out
+      ; pin_oe
+      ; open_drain
+      ; slot
+      ; slot_table
+      ; ex_valid
+      ; ex_thread
+      ; ex_instr = mux2 ex_valid program_rdata (zero instruction_bits)
+      ; clocks = List.map clocks ~f:(fun clock -> clock.state)
+      ; threads = states
+      ; to_thread_count = List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
+      ; to_host_count = List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
+      }
+  }
+;;
+
+let hierarchical scope =
+  let module H = Hierarchy.In_scope (I) (O) in
+  H.hierarchical ~scope ~name:"engine" create
+;;
