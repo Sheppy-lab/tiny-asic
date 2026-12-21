@@ -37,12 +37,15 @@ bit-level hardware for multi-megabit protocols, more protocols, and the document
 make generated  # regenerate src/project.v, test/programs/*.hex and test/registers.py from hw/
 make test-hw    # OCaml tests: instruction set, reference model, hardware against the model
 make test-rtl   # chip-level cocotb tests on the generated Verilog
+make layout     # lay the chip out on this machine (needs nix; see tools/harden.sh)
 
 hw/_build/default/bin/asm.exe -listing hw/programs/uart_tx.s   # the assembler
 ```
 
 Pushing to GitHub runs the same tests, and the Tiny Tapeout `gds` workflow builds the layout,
-runs the manufacturing prechecks and repeats the chip-level tests on the gate-level netlist.
+runs the manufacturing prechecks and repeats the chip-level tests on the gate-level netlist. That
+takes about an hour, most of it one design-rule check; `make layout` skips that check and gives
+area and timing in minutes.
 
 ### Tools
 

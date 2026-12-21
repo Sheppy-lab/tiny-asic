@@ -18,7 +18,7 @@ REGISTERS := test/registers.py
 
 .PHONY: all generated verilog programs registers
 .PHONY: check-generated check-verilog check-programs check-registers
-.PHONY: test test-hw test-rtl clean
+.PHONY: test test-hw test-rtl layout layout-full clean
 
 all: generated test
 
@@ -69,6 +69,14 @@ test-hw:
 test-rtl:
 	cd test && $(MAKE) -B
 	cd test && python3 -m cocotb_tools.check_results results.xml
+
+# Lay out the chip on this machine, as the gds workflow does in CI (see tools/harden.sh).
+# `layout` skips Magic's design-rule check, which takes most of an hour; CI always runs it.
+layout:
+	tools/harden.sh --no-drc
+
+layout-full:
+	tools/harden.sh
 
 clean:
 	$(DUNE) clean --root $(HW)
