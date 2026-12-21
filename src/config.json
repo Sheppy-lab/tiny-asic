@@ -19,6 +19,36 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 20,
 
+  "//": "SYNTH_STRATEGY - The flow's default, DELAY 4, builds larger logic. With it the only",
+  "//": "horizontal routing layer (Metal3) was over capacity (101%) and the design did not route.",
+  "//": "AREA 0 gives 18% less logic and brings Metal3 to 61%.",
+  "SYNTH_STRATEGY": "AREA 0",
+
+  "//": "AREA 0 leaves every gate at its smallest size. The flow's timing repair strengthens the",
+  "//": "gates on slow paths, but only where it sees a problem, and with the default settings it",
+  "//": "saw none: every estimate before the final one said there was time to spare, and the final",
+  "//": "one missed 50 MHz by 3.2 ns in the slow corner. The next three groups fix that.",
+
+  "//": "LAYERS_RC - Wire resistance (kOhm/um) and capacitance (pF/um) for the estimates made",
+  "//": "before the finished wiring is measured. The flow's own figures count each wire in",
+  "//": "isolation (0.09 fF/um); the finished layout of this design measured 0.175 fF/um.",
+  "LAYERS_RC": {
+    "*": {
+      "Metal2": { "res": 0.000515, "cap": 0.000175 },
+      "Metal3": { "res": 0.000515, "cap": 0.000175 },
+      "Metal4": { "res": 0.000515, "cap": 0.000175 }
+    }
+  },
+
+  "//": "RUN_POST_GRT_* - Repair again after global routing, when the wire lengths are known.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+
+  "//": "Setup slack margins (ns) - The time to spare that the two timing repairs aim for. The",
+  "//": "first one runs before routing, when the estimates are still optimistic by a few ns.",
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 5,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.0,
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
