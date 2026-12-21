@@ -18,7 +18,7 @@ REGISTERS := test/registers.py
 
 .PHONY: all generated verilog programs registers
 .PHONY: check-generated check-verilog check-programs check-registers
-.PHONY: test test-hw test-rtl layout layout-full clean
+.PHONY: test test-hw test-rtl test-rtl-dead-blocks layout clean
 
 all: generated test
 
@@ -58,7 +58,7 @@ check-programs: $(ASM)
 check-registers: $(REGMAP)
 	$(REGMAP) | diff -u $(REGISTERS) -
 
-test: test-hw test-rtl
+test: test-hw test-rtl test-rtl-dead-blocks
 
 # Hardcaml tests: cycle-accurate simulation in OCaml.
 test-hw:
@@ -70,12 +70,14 @@ test-rtl:
 	cd test && $(MAKE) -B
 	cd test && python3 -m cocotb_tools.check_results results.xml
 
-# Lay out the chip on this machine, as the gds workflow does in CI (see tools/harden.sh).
-# `layout` skips Magic's design-rule check, which takes most of an hour; CI always runs it.
-layout:
-	tools/harden.sh --no-drc
+# The same, on a chip whose memory blocks do not work: programs in the flip-flop words of
+# the program memory must still run.
+test-rtl-dead-blocks:
+	cd test && $(MAKE) -B BLOCKS=dead
+	cd test && python3 -m cocotb_tools.check_results results.xml
 
-layout-full:
+# Lay out the chip on this machine, as the gds workflow does in CI (see tools/harden.sh).
+layout:
 	tools/harden.sh
 
 clean:

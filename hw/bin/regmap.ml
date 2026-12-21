@@ -68,6 +68,9 @@ let () =
   hex "FIFO_STATUS" Host.fifo_status;
   hex ~note:"+ slot" "SLOT" (Host.slot ~index:0);
   hex ~note:"+ address" "PROGRAM" (Host.program ~addr:0);
+  section "The program memory (hw/spec/params.ml)";
+  int "PROGRAM_WORDS" Params.program_words;
+  int ~note:"the first words, which are flip-flops" "PROGRAM_FLOP_WORDS" Params.program_flop_words;
   section "Writing THREAD_CTRL";
   bit "THREAD_RUN" Host.Thread_ctrl.run_bit;
   bit "THREAD_FLUSH" Host.Thread_ctrl.flush_bit;

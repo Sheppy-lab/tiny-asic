@@ -20,8 +20,16 @@ let word_mask = (1 lsl word_bits) - 1
 (** Width of a program address. *)
 let pc_bits = 10
 
-let program_words = 1 lsl pc_bits
-let pc_mask = program_words - 1
+let pc_mask = (1 lsl pc_bits) - 1
+
+(** Words of program memory. A program address reaches further than that: the memory
+    repeats every [program_words], so address 256 is word 0 again. *)
+let program_words = 256
+
+(** The first words of the program memory are built from flip-flops, the rest from memory
+    blocks. A program that stays below this address needs nothing but ordinary logic to
+    run. *)
+let program_flop_words = 16
 
 (** Pins a program can name. As outputs: 0-7 are the bidirectional pins (uio), 8-15 the
     output pins (uo). As inputs: 0-7 are the bidirectional pins, 8-15 the input pins (ui). *)

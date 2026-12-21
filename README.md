@@ -10,8 +10,10 @@ and fabricated through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm C
 **Status:** early. The machine exists as hardware and runs its first protocol programs: eight
 threads sharing one processor, eight programmable clock objects, pin changes that land on exact
 clock cycles, and an SPI link to a host. It is tested cycle by cycle against a reference model.
-Still to come: the program memory macro (a 64-word stand-in is used for now), faster
-bit-level hardware for multi-megabit protocols, more protocols, and the documentation.
+Programs live in a memory of 256 instructions, held in two of IHP's memory blocks; the first 16
+are kept in flip-flops as well, so that a small program runs even if the blocks do not work on the
+real chip. Still to come: faster bit-level hardware for multi-megabit protocols, more protocols,
+and the documentation.
 
 - [Project datasheet](docs/info.md)
 
@@ -27,8 +29,10 @@ bit-level hardware for multi-megabit protocols, more protocols, and the document
 | `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
 | `hw/bin/` | Commands: the Verilog generator and the assembler. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
+| `src/sram_bb.v` | Declares IHP's memory block, which `project.v` uses twice. Its layout comes from the PDK. |
 | `src/config.json` | Settings for the Tiny Tapeout layout flow (LibreLane). |
-| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs and `test/registers.py` the register addresses, both generated. |
+| `librelane_plugin_sram_pdn.py`, `odb_stripes.py`, `src/pdn_cfg.tcl` | The layout step that connects the memory blocks to power, from [Tiny Tapeout's example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example) of this block. |
+| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs and `test/registers.py` the register addresses, both generated. `test/sram_model/` holds IHP's simulation model of the memory block, and a stand-in for a block that does not work. |
 | `info.yaml`, `docs/info.md` | Tiny Tapeout project description and datasheet. |
 
 ## Building and testing
@@ -37,6 +41,7 @@ bit-level hardware for multi-megabit protocols, more protocols, and the document
 make generated  # regenerate src/project.v, test/programs/*.hex and test/registers.py from hw/
 make test-hw    # OCaml tests: instruction set, reference model, hardware against the model
 make test-rtl   # chip-level cocotb tests on the generated Verilog
+make test-rtl-dead-blocks   # the same with the memory blocks giving nothing: small programs still run
 make layout     # lay the chip out on this machine (needs nix; see tools/harden.sh)
 
 hw/_build/default/bin/asm.exe -listing hw/programs/uart_tx.s   # the assembler
@@ -44,8 +49,8 @@ hw/_build/default/bin/asm.exe -listing hw/programs/uart_tx.s   # the assembler
 
 Pushing to GitHub runs the same tests, and the Tiny Tapeout `gds` workflow builds the layout,
 runs the manufacturing prechecks and repeats the chip-level tests on the gate-level netlist. That
-takes about an hour, most of it one design-rule check; `make layout` skips that check and gives
-area and timing in minutes.
+takes several hours on GitHub's two-core machines, most of it routing the wires; `make layout`
+does the layout part on this machine.
 
 ### Tools
 

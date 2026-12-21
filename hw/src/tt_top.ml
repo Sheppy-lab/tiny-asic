@@ -62,7 +62,7 @@ module O_with_debug = struct
 end
 
 let create_with_debug
-  ?program_words
+  ?blocks
   scope
   ({ clk; rst_n; ena = _; ui_in; uio_in } : _ I.t)
   : _ O_with_debug.t
@@ -85,7 +85,7 @@ let create_with_debug
       }
   in
   let machine =
-    Machine.hierarchical ?program_words scope { clocking; pins = ui_in @: uio_in; host = spi.host }
+    Machine.hierarchical ?blocks scope { clocking; pins = ui_in @: uio_in; host = spi.host }
   in
   host_rdata <-- machine.host_rdata;
   let uo_out =
@@ -98,4 +98,4 @@ let create_with_debug
   }
 ;;
 
-let create ?program_words scope i = (create_with_debug ?program_words scope i).pins
+let create ?blocks scope i = (create_with_debug ?blocks scope i).pins

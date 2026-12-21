@@ -97,7 +97,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   in
   let%hw host_cfg = host_in ~base:0 ~size:Host.cfg_size in
   let%hw host_program =
-    host_in ~base:(Host.program ~addr:0) ~size:Params.program_words
+    host_in ~base:(Host.program ~addr:0) ~size:(1 lsl pc_bits)
   in
   let%hw host_thread_ctrl =
     host_in ~base:(Host.thread_ctrl ~thread:0) ~size:Params.num_threads

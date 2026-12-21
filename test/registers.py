@@ -48,6 +48,10 @@ FIFO_STATUS = 0x118
 SLOT = 0x120  # + slot
 PROGRAM = 0x400  # + address
 
+# The program memory (hw/spec/params.ml)
+PROGRAM_WORDS = 256
+PROGRAM_FLOP_WORDS = 16  # the first words, which are flip-flops
+
 # Writing THREAD_CTRL
 THREAD_RUN = 1 << 15
 THREAD_FLUSH = 1 << 14

@@ -11607,662 +11607,738 @@ module machine (
     wire [15:0] signal_select_297;
     wire [31:0] signal_select_298;
     wire [7:0] signal_select_299;
-    wire signal_not;
-    wire signal_select_300;
-    wire [31:0] signal_select_301;
-    reg [31:0] program_memory[0:63];
-    wire [9:0] signal_select_302;
-    wire [5:0] signal_select_303;
+    wire signal_and;
+    reg [31:0] program_flops[0:15];
+    wire [3:0] signal_select_300;
     wire [31:0] signal_mem_read_port;
+    wire [15:0] signal_const;
+    wire [7:0] signal_const_2;
+    wire signal_const_3;
+    wire [15:0] signal_const_8;
+    wire [15:0] signal_select_301;
+    wire signal_not;
+    wire [15:0] signal_inst;
+    wire [15:0] signal_wire;
+    wire [31:0] signal_select_302;
+    wire [15:0] signal_select_303;
+    wire signal_not_1;
+    wire signal_select_304;
+    wire vdd;
+    wire block_clock;
+    wire [15:0] signal_inst_1;
+    wire [15:0] signal_wire_1;
+    wire [31:0] block_word;
+    wire [3:0] signal_const_18;
+    wire [9:0] signal_select_305;
+    wire [7:0] address;
+    wire [3:0] signal_select_306;
+    wire in_flops;
+    wire [31:0] signal_mux;
     reg [31:0] signal_reg;
-    wire [31:0] signal_wire;
-    wire [31:0] signal_wire_1;
-    wire [11:0] signal_wire_2;
-    wire signal_wire_3;
-    wire signal_wire_4;
-    wire [15:0] signal_wire_5;
+    wire [31:0] signal_wire_2;
+    wire [31:0] signal_wire_3;
+    wire [11:0] signal_wire_4;
+    wire signal_wire_5;
     wire signal_wire_6;
-    wire signal_wire_7;
-    wire [2586:0] signal_inst;
-    wire [15:0] signal_select_304;
-    assign signal_select = signal_inst[2586:2584];
-    assign signal_select_1 = signal_inst[2583:2581];
-    assign signal_select_2 = signal_inst[2580:2578];
-    assign signal_select_3 = signal_inst[2577:2575];
-    assign signal_select_4 = signal_inst[2574:2572];
-    assign signal_select_5 = signal_inst[2571:2569];
-    assign signal_select_6 = signal_inst[2568:2566];
-    assign signal_select_7 = signal_inst[2565:2563];
-    assign signal_select_8 = signal_inst[2562:2560];
-    assign signal_select_9 = signal_inst[2559:2557];
-    assign signal_select_10 = signal_inst[2556:2554];
-    assign signal_select_11 = signal_inst[2553:2551];
-    assign signal_select_12 = signal_inst[2550:2548];
-    assign signal_select_13 = signal_inst[2547:2545];
-    assign signal_select_14 = signal_inst[2544:2542];
-    assign signal_select_15 = signal_inst[2541:2539];
-    assign signal_select_16 = signal_inst[2538:2538];
-    assign signal_select_17 = signal_inst[2537:2535];
-    assign signal_select_18 = signal_inst[2534:2534];
-    assign signal_select_19 = signal_inst[2533:2526];
-    assign signal_select_20 = signal_inst[2525:2518];
-    assign signal_select_21 = signal_inst[2517:2502];
-    assign signal_select_22 = signal_inst[2501:2486];
-    assign signal_select_23 = signal_inst[2485:2470];
-    assign signal_select_24 = signal_inst[2469:2469];
-    assign signal_select_25 = signal_inst[2468:2468];
-    assign signal_select_26 = signal_inst[2467:2467];
-    assign signal_select_27 = signal_inst[2466:2466];
-    assign signal_select_28 = signal_inst[2465:2450];
-    assign signal_select_29 = signal_inst[2449:2449];
-    assign signal_select_30 = signal_inst[2448:2448];
-    assign signal_select_31 = signal_inst[2447:2447];
-    assign signal_select_32 = signal_inst[2446:2431];
-    assign signal_select_33 = signal_inst[2430:2415];
-    assign signal_select_34 = signal_inst[2414:2412];
-    assign signal_select_35 = signal_inst[2411:2396];
-    assign signal_select_36 = signal_inst[2395:2380];
-    assign signal_select_37 = signal_inst[2379:2364];
-    assign signal_select_38 = signal_inst[2363:2348];
-    assign signal_select_39 = signal_inst[2347:2338];
-    assign signal_select_40 = signal_inst[2337:2337];
-    assign signal_select_41 = signal_inst[2336:2336];
-    assign signal_select_42 = signal_inst[2335:2335];
-    assign signal_select_43 = signal_inst[2334:2334];
-    assign signal_select_44 = signal_inst[2333:2331];
-    assign signal_select_45 = signal_inst[2330:2330];
-    assign signal_select_46 = signal_inst[2329:2322];
-    assign signal_select_47 = signal_inst[2321:2314];
-    assign signal_select_48 = signal_inst[2313:2298];
-    assign signal_select_49 = signal_inst[2297:2282];
-    assign signal_select_50 = signal_inst[2281:2266];
-    assign signal_select_51 = signal_inst[2265:2265];
-    assign signal_select_52 = signal_inst[2264:2264];
-    assign signal_select_53 = signal_inst[2263:2263];
-    assign signal_select_54 = signal_inst[2262:2262];
-    assign signal_select_55 = signal_inst[2261:2246];
-    assign signal_select_56 = signal_inst[2245:2245];
-    assign signal_select_57 = signal_inst[2244:2244];
-    assign signal_select_58 = signal_inst[2243:2243];
-    assign signal_select_59 = signal_inst[2242:2227];
-    assign signal_select_60 = signal_inst[2226:2211];
-    assign signal_select_61 = signal_inst[2210:2208];
-    assign signal_select_62 = signal_inst[2207:2192];
-    assign signal_select_63 = signal_inst[2191:2176];
-    assign signal_select_64 = signal_inst[2175:2160];
-    assign signal_select_65 = signal_inst[2159:2144];
-    assign signal_select_66 = signal_inst[2143:2134];
-    assign signal_select_67 = signal_inst[2133:2133];
-    assign signal_select_68 = signal_inst[2132:2132];
-    assign signal_select_69 = signal_inst[2131:2131];
-    assign signal_select_70 = signal_inst[2130:2130];
-    assign signal_select_71 = signal_inst[2129:2127];
-    assign signal_select_72 = signal_inst[2126:2126];
-    assign signal_select_73 = signal_inst[2125:2118];
-    assign signal_select_74 = signal_inst[2117:2110];
-    assign signal_select_75 = signal_inst[2109:2094];
-    assign signal_select_76 = signal_inst[2093:2078];
-    assign signal_select_77 = signal_inst[2077:2062];
-    assign signal_select_78 = signal_inst[2061:2061];
-    assign signal_select_79 = signal_inst[2060:2060];
-    assign signal_select_80 = signal_inst[2059:2059];
-    assign signal_select_81 = signal_inst[2058:2058];
-    assign signal_select_82 = signal_inst[2057:2042];
-    assign signal_select_83 = signal_inst[2041:2041];
-    assign signal_select_84 = signal_inst[2040:2040];
-    assign signal_select_85 = signal_inst[2039:2039];
-    assign signal_select_86 = signal_inst[2038:2023];
-    assign signal_select_87 = signal_inst[2022:2007];
-    assign signal_select_88 = signal_inst[2006:2004];
-    assign signal_select_89 = signal_inst[2003:1988];
-    assign signal_select_90 = signal_inst[1987:1972];
-    assign signal_select_91 = signal_inst[1971:1956];
-    assign signal_select_92 = signal_inst[1955:1940];
-    assign signal_select_93 = signal_inst[1939:1930];
-    assign signal_select_94 = signal_inst[1929:1929];
-    assign signal_select_95 = signal_inst[1928:1928];
-    assign signal_select_96 = signal_inst[1927:1927];
-    assign signal_select_97 = signal_inst[1926:1926];
-    assign signal_select_98 = signal_inst[1925:1923];
-    assign signal_select_99 = signal_inst[1922:1922];
-    assign signal_select_100 = signal_inst[1921:1914];
-    assign signal_select_101 = signal_inst[1913:1906];
-    assign signal_select_102 = signal_inst[1905:1890];
-    assign signal_select_103 = signal_inst[1889:1874];
-    assign signal_select_104 = signal_inst[1873:1858];
-    assign signal_select_105 = signal_inst[1857:1857];
-    assign signal_select_106 = signal_inst[1856:1856];
-    assign signal_select_107 = signal_inst[1855:1855];
-    assign signal_select_108 = signal_inst[1854:1854];
-    assign signal_select_109 = signal_inst[1853:1838];
-    assign signal_select_110 = signal_inst[1837:1837];
-    assign signal_select_111 = signal_inst[1836:1836];
-    assign signal_select_112 = signal_inst[1835:1835];
-    assign signal_select_113 = signal_inst[1834:1819];
-    assign signal_select_114 = signal_inst[1818:1803];
-    assign signal_select_115 = signal_inst[1802:1800];
-    assign signal_select_116 = signal_inst[1799:1784];
-    assign signal_select_117 = signal_inst[1783:1768];
-    assign signal_select_118 = signal_inst[1767:1752];
-    assign signal_select_119 = signal_inst[1751:1736];
-    assign signal_select_120 = signal_inst[1735:1726];
-    assign signal_select_121 = signal_inst[1725:1725];
-    assign signal_select_122 = signal_inst[1724:1724];
-    assign signal_select_123 = signal_inst[1723:1723];
-    assign signal_select_124 = signal_inst[1722:1722];
-    assign signal_select_125 = signal_inst[1721:1719];
-    assign signal_select_126 = signal_inst[1718:1718];
-    assign signal_select_127 = signal_inst[1717:1710];
-    assign signal_select_128 = signal_inst[1709:1702];
-    assign signal_select_129 = signal_inst[1701:1686];
-    assign signal_select_130 = signal_inst[1685:1670];
-    assign signal_select_131 = signal_inst[1669:1654];
-    assign signal_select_132 = signal_inst[1653:1653];
-    assign signal_select_133 = signal_inst[1652:1652];
-    assign signal_select_134 = signal_inst[1651:1651];
-    assign signal_select_135 = signal_inst[1650:1650];
-    assign signal_select_136 = signal_inst[1649:1634];
-    assign signal_select_137 = signal_inst[1633:1633];
-    assign signal_select_138 = signal_inst[1632:1632];
-    assign signal_select_139 = signal_inst[1631:1631];
-    assign signal_select_140 = signal_inst[1630:1615];
-    assign signal_select_141 = signal_inst[1614:1599];
-    assign signal_select_142 = signal_inst[1598:1596];
-    assign signal_select_143 = signal_inst[1595:1580];
-    assign signal_select_144 = signal_inst[1579:1564];
-    assign signal_select_145 = signal_inst[1563:1548];
-    assign signal_select_146 = signal_inst[1547:1532];
-    assign signal_select_147 = signal_inst[1531:1522];
-    assign signal_select_148 = signal_inst[1521:1521];
-    assign signal_select_149 = signal_inst[1520:1520];
-    assign signal_select_150 = signal_inst[1519:1519];
-    assign signal_select_151 = signal_inst[1518:1518];
-    assign signal_select_152 = signal_inst[1517:1515];
-    assign signal_select_153 = signal_inst[1514:1514];
-    assign signal_select_154 = signal_inst[1513:1506];
-    assign signal_select_155 = signal_inst[1505:1498];
-    assign signal_select_156 = signal_inst[1497:1482];
-    assign signal_select_157 = signal_inst[1481:1466];
-    assign signal_select_158 = signal_inst[1465:1450];
-    assign signal_select_159 = signal_inst[1449:1449];
-    assign signal_select_160 = signal_inst[1448:1448];
-    assign signal_select_161 = signal_inst[1447:1447];
-    assign signal_select_162 = signal_inst[1446:1446];
-    assign signal_select_163 = signal_inst[1445:1430];
-    assign signal_select_164 = signal_inst[1429:1429];
-    assign signal_select_165 = signal_inst[1428:1428];
-    assign signal_select_166 = signal_inst[1427:1427];
-    assign signal_select_167 = signal_inst[1426:1411];
-    assign signal_select_168 = signal_inst[1410:1395];
-    assign signal_select_169 = signal_inst[1394:1392];
-    assign signal_select_170 = signal_inst[1391:1376];
-    assign signal_select_171 = signal_inst[1375:1360];
-    assign signal_select_172 = signal_inst[1359:1344];
-    assign signal_select_173 = signal_inst[1343:1328];
-    assign signal_select_174 = signal_inst[1327:1318];
-    assign signal_select_175 = signal_inst[1317:1317];
-    assign signal_select_176 = signal_inst[1316:1316];
-    assign signal_select_177 = signal_inst[1315:1315];
-    assign signal_select_178 = signal_inst[1314:1314];
-    assign signal_select_179 = signal_inst[1313:1311];
-    assign signal_select_180 = signal_inst[1310:1310];
-    assign signal_select_181 = signal_inst[1309:1302];
-    assign signal_select_182 = signal_inst[1301:1294];
-    assign signal_select_183 = signal_inst[1293:1278];
-    assign signal_select_184 = signal_inst[1277:1262];
-    assign signal_select_185 = signal_inst[1261:1246];
-    assign signal_select_186 = signal_inst[1245:1245];
-    assign signal_select_187 = signal_inst[1244:1244];
-    assign signal_select_188 = signal_inst[1243:1243];
-    assign signal_select_189 = signal_inst[1242:1242];
-    assign signal_select_190 = signal_inst[1241:1226];
-    assign signal_select_191 = signal_inst[1225:1225];
-    assign signal_select_192 = signal_inst[1224:1224];
-    assign signal_select_193 = signal_inst[1223:1223];
-    assign signal_select_194 = signal_inst[1222:1207];
-    assign signal_select_195 = signal_inst[1206:1191];
-    assign signal_select_196 = signal_inst[1190:1188];
-    assign signal_select_197 = signal_inst[1187:1172];
-    assign signal_select_198 = signal_inst[1171:1156];
-    assign signal_select_199 = signal_inst[1155:1140];
-    assign signal_select_200 = signal_inst[1139:1124];
-    assign signal_select_201 = signal_inst[1123:1114];
-    assign signal_select_202 = signal_inst[1113:1113];
-    assign signal_select_203 = signal_inst[1112:1112];
-    assign signal_select_204 = signal_inst[1111:1111];
-    assign signal_select_205 = signal_inst[1110:1110];
-    assign signal_select_206 = signal_inst[1109:1107];
-    assign signal_select_207 = signal_inst[1106:1106];
-    assign signal_select_208 = signal_inst[1105:1098];
-    assign signal_select_209 = signal_inst[1097:1090];
-    assign signal_select_210 = signal_inst[1089:1074];
-    assign signal_select_211 = signal_inst[1073:1058];
-    assign signal_select_212 = signal_inst[1057:1042];
-    assign signal_select_213 = signal_inst[1041:1041];
-    assign signal_select_214 = signal_inst[1040:1040];
-    assign signal_select_215 = signal_inst[1039:1039];
-    assign signal_select_216 = signal_inst[1038:1038];
-    assign signal_select_217 = signal_inst[1037:1022];
-    assign signal_select_218 = signal_inst[1021:1021];
-    assign signal_select_219 = signal_inst[1020:1020];
-    assign signal_select_220 = signal_inst[1019:1019];
-    assign signal_select_221 = signal_inst[1018:1003];
-    assign signal_select_222 = signal_inst[1002:987];
-    assign signal_select_223 = signal_inst[986:984];
-    assign signal_select_224 = signal_inst[983:968];
-    assign signal_select_225 = signal_inst[967:952];
-    assign signal_select_226 = signal_inst[951:936];
-    assign signal_select_227 = signal_inst[935:920];
-    assign signal_select_228 = signal_inst[919:910];
-    assign signal_select_229 = signal_inst[909:909];
-    assign signal_select_230 = signal_inst[908:908];
-    assign signal_select_231 = signal_inst[907:907];
-    assign signal_select_232 = signal_inst[906:891];
-    assign signal_select_233 = signal_inst[890:875];
-    assign signal_select_234 = signal_inst[874:859];
-    assign signal_select_235 = signal_inst[858:843];
-    assign signal_select_236 = signal_inst[842:827];
-    assign signal_select_237 = signal_inst[826:811];
-    assign signal_select_238 = signal_inst[810:795];
-    assign signal_select_239 = signal_inst[794:779];
-    assign signal_select_240 = signal_inst[778:763];
-    assign signal_select_241 = signal_inst[762:747];
-    assign signal_select_242 = signal_inst[746:731];
-    assign signal_select_243 = signal_inst[730:715];
-    assign signal_select_244 = signal_inst[714:699];
-    assign signal_select_245 = signal_inst[698:683];
-    assign signal_select_246 = signal_inst[682:667];
-    assign signal_select_247 = signal_inst[666:651];
-    assign signal_select_248 = signal_inst[650:635];
-    assign signal_select_249 = signal_inst[634:619];
-    assign signal_select_250 = signal_inst[618:603];
-    assign signal_select_251 = signal_inst[602:587];
-    assign signal_select_252 = signal_inst[586:571];
-    assign signal_select_253 = signal_inst[570:555];
-    assign signal_select_254 = signal_inst[554:539];
-    assign signal_select_255 = signal_inst[538:523];
-    assign signal_select_256 = signal_inst[522:507];
-    assign signal_select_257 = signal_inst[506:491];
-    assign signal_select_258 = signal_inst[490:475];
-    assign signal_select_259 = signal_inst[474:459];
-    assign signal_select_260 = signal_inst[458:443];
-    assign signal_select_261 = signal_inst[442:427];
-    assign signal_select_262 = signal_inst[426:411];
-    assign signal_select_263 = signal_inst[410:395];
-    assign signal_select_264 = signal_inst[394:379];
-    assign signal_select_265 = signal_inst[378:363];
-    assign signal_select_266 = signal_inst[362:347];
-    assign signal_select_267 = signal_inst[346:331];
-    assign signal_select_268 = signal_inst[330:315];
-    assign signal_select_269 = signal_inst[314:299];
-    assign signal_select_270 = signal_inst[298:283];
-    assign signal_select_271 = signal_inst[282:267];
-    assign signal_select_272 = signal_inst[266:235];
-    assign signal_select_273 = signal_inst[234:232];
-    assign signal_select_274 = signal_inst[231:231];
-    assign signal_select_275 = signal_inst[230:228];
-    assign signal_select_276 = signal_inst[227:225];
-    assign signal_select_277 = signal_inst[224:222];
-    assign signal_select_278 = signal_inst[221:219];
-    assign signal_select_279 = signal_inst[218:216];
-    assign signal_select_280 = signal_inst[215:213];
-    assign signal_select_281 = signal_inst[212:210];
-    assign signal_select_282 = signal_inst[209:207];
-    assign signal_select_283 = signal_inst[206:204];
-    assign signal_select_284 = signal_inst[203:201];
-    assign signal_select_285 = signal_inst[200:198];
-    assign signal_select_286 = signal_inst[197:195];
-    assign signal_select_287 = signal_inst[194:192];
-    assign signal_select_288 = signal_inst[191:189];
-    assign signal_select_289 = signal_inst[188:186];
-    assign signal_select_290 = signal_inst[185:183];
-    assign signal_select_291 = signal_inst[182:179];
-    assign signal_select_292 = signal_inst[178:171];
-    assign signal_select_293 = signal_inst[170:163];
-    assign signal_select_294 = signal_inst[162:147];
-    assign signal_select_295 = signal_inst[146:131];
-    assign signal_select_296 = signal_inst[130:115];
-    assign signal_select_297 = signal_inst[114:99];
-    assign signal_select_298 = signal_inst[55:24];
-    assign signal_select_299 = signal_inst[23:16];
-    assign signal_not = ~ signal_select_300;
-    assign signal_select_300 = signal_inst[66:66];
-    assign signal_select_301 = signal_inst[98:67];
-    always @(posedge signal_wire_7) begin
-        if (signal_select_300)
-            program_memory[signal_select_303] <= signal_select_301;
+    wire [15:0] signal_wire_7;
+    wire signal_wire_8;
+    wire signal_wire_9;
+    wire [2586:0] signal_inst_2;
+    wire [15:0] signal_select_307;
+    assign signal_select = signal_inst_2[2586:2584];
+    assign signal_select_1 = signal_inst_2[2583:2581];
+    assign signal_select_2 = signal_inst_2[2580:2578];
+    assign signal_select_3 = signal_inst_2[2577:2575];
+    assign signal_select_4 = signal_inst_2[2574:2572];
+    assign signal_select_5 = signal_inst_2[2571:2569];
+    assign signal_select_6 = signal_inst_2[2568:2566];
+    assign signal_select_7 = signal_inst_2[2565:2563];
+    assign signal_select_8 = signal_inst_2[2562:2560];
+    assign signal_select_9 = signal_inst_2[2559:2557];
+    assign signal_select_10 = signal_inst_2[2556:2554];
+    assign signal_select_11 = signal_inst_2[2553:2551];
+    assign signal_select_12 = signal_inst_2[2550:2548];
+    assign signal_select_13 = signal_inst_2[2547:2545];
+    assign signal_select_14 = signal_inst_2[2544:2542];
+    assign signal_select_15 = signal_inst_2[2541:2539];
+    assign signal_select_16 = signal_inst_2[2538:2538];
+    assign signal_select_17 = signal_inst_2[2537:2535];
+    assign signal_select_18 = signal_inst_2[2534:2534];
+    assign signal_select_19 = signal_inst_2[2533:2526];
+    assign signal_select_20 = signal_inst_2[2525:2518];
+    assign signal_select_21 = signal_inst_2[2517:2502];
+    assign signal_select_22 = signal_inst_2[2501:2486];
+    assign signal_select_23 = signal_inst_2[2485:2470];
+    assign signal_select_24 = signal_inst_2[2469:2469];
+    assign signal_select_25 = signal_inst_2[2468:2468];
+    assign signal_select_26 = signal_inst_2[2467:2467];
+    assign signal_select_27 = signal_inst_2[2466:2466];
+    assign signal_select_28 = signal_inst_2[2465:2450];
+    assign signal_select_29 = signal_inst_2[2449:2449];
+    assign signal_select_30 = signal_inst_2[2448:2448];
+    assign signal_select_31 = signal_inst_2[2447:2447];
+    assign signal_select_32 = signal_inst_2[2446:2431];
+    assign signal_select_33 = signal_inst_2[2430:2415];
+    assign signal_select_34 = signal_inst_2[2414:2412];
+    assign signal_select_35 = signal_inst_2[2411:2396];
+    assign signal_select_36 = signal_inst_2[2395:2380];
+    assign signal_select_37 = signal_inst_2[2379:2364];
+    assign signal_select_38 = signal_inst_2[2363:2348];
+    assign signal_select_39 = signal_inst_2[2347:2338];
+    assign signal_select_40 = signal_inst_2[2337:2337];
+    assign signal_select_41 = signal_inst_2[2336:2336];
+    assign signal_select_42 = signal_inst_2[2335:2335];
+    assign signal_select_43 = signal_inst_2[2334:2334];
+    assign signal_select_44 = signal_inst_2[2333:2331];
+    assign signal_select_45 = signal_inst_2[2330:2330];
+    assign signal_select_46 = signal_inst_2[2329:2322];
+    assign signal_select_47 = signal_inst_2[2321:2314];
+    assign signal_select_48 = signal_inst_2[2313:2298];
+    assign signal_select_49 = signal_inst_2[2297:2282];
+    assign signal_select_50 = signal_inst_2[2281:2266];
+    assign signal_select_51 = signal_inst_2[2265:2265];
+    assign signal_select_52 = signal_inst_2[2264:2264];
+    assign signal_select_53 = signal_inst_2[2263:2263];
+    assign signal_select_54 = signal_inst_2[2262:2262];
+    assign signal_select_55 = signal_inst_2[2261:2246];
+    assign signal_select_56 = signal_inst_2[2245:2245];
+    assign signal_select_57 = signal_inst_2[2244:2244];
+    assign signal_select_58 = signal_inst_2[2243:2243];
+    assign signal_select_59 = signal_inst_2[2242:2227];
+    assign signal_select_60 = signal_inst_2[2226:2211];
+    assign signal_select_61 = signal_inst_2[2210:2208];
+    assign signal_select_62 = signal_inst_2[2207:2192];
+    assign signal_select_63 = signal_inst_2[2191:2176];
+    assign signal_select_64 = signal_inst_2[2175:2160];
+    assign signal_select_65 = signal_inst_2[2159:2144];
+    assign signal_select_66 = signal_inst_2[2143:2134];
+    assign signal_select_67 = signal_inst_2[2133:2133];
+    assign signal_select_68 = signal_inst_2[2132:2132];
+    assign signal_select_69 = signal_inst_2[2131:2131];
+    assign signal_select_70 = signal_inst_2[2130:2130];
+    assign signal_select_71 = signal_inst_2[2129:2127];
+    assign signal_select_72 = signal_inst_2[2126:2126];
+    assign signal_select_73 = signal_inst_2[2125:2118];
+    assign signal_select_74 = signal_inst_2[2117:2110];
+    assign signal_select_75 = signal_inst_2[2109:2094];
+    assign signal_select_76 = signal_inst_2[2093:2078];
+    assign signal_select_77 = signal_inst_2[2077:2062];
+    assign signal_select_78 = signal_inst_2[2061:2061];
+    assign signal_select_79 = signal_inst_2[2060:2060];
+    assign signal_select_80 = signal_inst_2[2059:2059];
+    assign signal_select_81 = signal_inst_2[2058:2058];
+    assign signal_select_82 = signal_inst_2[2057:2042];
+    assign signal_select_83 = signal_inst_2[2041:2041];
+    assign signal_select_84 = signal_inst_2[2040:2040];
+    assign signal_select_85 = signal_inst_2[2039:2039];
+    assign signal_select_86 = signal_inst_2[2038:2023];
+    assign signal_select_87 = signal_inst_2[2022:2007];
+    assign signal_select_88 = signal_inst_2[2006:2004];
+    assign signal_select_89 = signal_inst_2[2003:1988];
+    assign signal_select_90 = signal_inst_2[1987:1972];
+    assign signal_select_91 = signal_inst_2[1971:1956];
+    assign signal_select_92 = signal_inst_2[1955:1940];
+    assign signal_select_93 = signal_inst_2[1939:1930];
+    assign signal_select_94 = signal_inst_2[1929:1929];
+    assign signal_select_95 = signal_inst_2[1928:1928];
+    assign signal_select_96 = signal_inst_2[1927:1927];
+    assign signal_select_97 = signal_inst_2[1926:1926];
+    assign signal_select_98 = signal_inst_2[1925:1923];
+    assign signal_select_99 = signal_inst_2[1922:1922];
+    assign signal_select_100 = signal_inst_2[1921:1914];
+    assign signal_select_101 = signal_inst_2[1913:1906];
+    assign signal_select_102 = signal_inst_2[1905:1890];
+    assign signal_select_103 = signal_inst_2[1889:1874];
+    assign signal_select_104 = signal_inst_2[1873:1858];
+    assign signal_select_105 = signal_inst_2[1857:1857];
+    assign signal_select_106 = signal_inst_2[1856:1856];
+    assign signal_select_107 = signal_inst_2[1855:1855];
+    assign signal_select_108 = signal_inst_2[1854:1854];
+    assign signal_select_109 = signal_inst_2[1853:1838];
+    assign signal_select_110 = signal_inst_2[1837:1837];
+    assign signal_select_111 = signal_inst_2[1836:1836];
+    assign signal_select_112 = signal_inst_2[1835:1835];
+    assign signal_select_113 = signal_inst_2[1834:1819];
+    assign signal_select_114 = signal_inst_2[1818:1803];
+    assign signal_select_115 = signal_inst_2[1802:1800];
+    assign signal_select_116 = signal_inst_2[1799:1784];
+    assign signal_select_117 = signal_inst_2[1783:1768];
+    assign signal_select_118 = signal_inst_2[1767:1752];
+    assign signal_select_119 = signal_inst_2[1751:1736];
+    assign signal_select_120 = signal_inst_2[1735:1726];
+    assign signal_select_121 = signal_inst_2[1725:1725];
+    assign signal_select_122 = signal_inst_2[1724:1724];
+    assign signal_select_123 = signal_inst_2[1723:1723];
+    assign signal_select_124 = signal_inst_2[1722:1722];
+    assign signal_select_125 = signal_inst_2[1721:1719];
+    assign signal_select_126 = signal_inst_2[1718:1718];
+    assign signal_select_127 = signal_inst_2[1717:1710];
+    assign signal_select_128 = signal_inst_2[1709:1702];
+    assign signal_select_129 = signal_inst_2[1701:1686];
+    assign signal_select_130 = signal_inst_2[1685:1670];
+    assign signal_select_131 = signal_inst_2[1669:1654];
+    assign signal_select_132 = signal_inst_2[1653:1653];
+    assign signal_select_133 = signal_inst_2[1652:1652];
+    assign signal_select_134 = signal_inst_2[1651:1651];
+    assign signal_select_135 = signal_inst_2[1650:1650];
+    assign signal_select_136 = signal_inst_2[1649:1634];
+    assign signal_select_137 = signal_inst_2[1633:1633];
+    assign signal_select_138 = signal_inst_2[1632:1632];
+    assign signal_select_139 = signal_inst_2[1631:1631];
+    assign signal_select_140 = signal_inst_2[1630:1615];
+    assign signal_select_141 = signal_inst_2[1614:1599];
+    assign signal_select_142 = signal_inst_2[1598:1596];
+    assign signal_select_143 = signal_inst_2[1595:1580];
+    assign signal_select_144 = signal_inst_2[1579:1564];
+    assign signal_select_145 = signal_inst_2[1563:1548];
+    assign signal_select_146 = signal_inst_2[1547:1532];
+    assign signal_select_147 = signal_inst_2[1531:1522];
+    assign signal_select_148 = signal_inst_2[1521:1521];
+    assign signal_select_149 = signal_inst_2[1520:1520];
+    assign signal_select_150 = signal_inst_2[1519:1519];
+    assign signal_select_151 = signal_inst_2[1518:1518];
+    assign signal_select_152 = signal_inst_2[1517:1515];
+    assign signal_select_153 = signal_inst_2[1514:1514];
+    assign signal_select_154 = signal_inst_2[1513:1506];
+    assign signal_select_155 = signal_inst_2[1505:1498];
+    assign signal_select_156 = signal_inst_2[1497:1482];
+    assign signal_select_157 = signal_inst_2[1481:1466];
+    assign signal_select_158 = signal_inst_2[1465:1450];
+    assign signal_select_159 = signal_inst_2[1449:1449];
+    assign signal_select_160 = signal_inst_2[1448:1448];
+    assign signal_select_161 = signal_inst_2[1447:1447];
+    assign signal_select_162 = signal_inst_2[1446:1446];
+    assign signal_select_163 = signal_inst_2[1445:1430];
+    assign signal_select_164 = signal_inst_2[1429:1429];
+    assign signal_select_165 = signal_inst_2[1428:1428];
+    assign signal_select_166 = signal_inst_2[1427:1427];
+    assign signal_select_167 = signal_inst_2[1426:1411];
+    assign signal_select_168 = signal_inst_2[1410:1395];
+    assign signal_select_169 = signal_inst_2[1394:1392];
+    assign signal_select_170 = signal_inst_2[1391:1376];
+    assign signal_select_171 = signal_inst_2[1375:1360];
+    assign signal_select_172 = signal_inst_2[1359:1344];
+    assign signal_select_173 = signal_inst_2[1343:1328];
+    assign signal_select_174 = signal_inst_2[1327:1318];
+    assign signal_select_175 = signal_inst_2[1317:1317];
+    assign signal_select_176 = signal_inst_2[1316:1316];
+    assign signal_select_177 = signal_inst_2[1315:1315];
+    assign signal_select_178 = signal_inst_2[1314:1314];
+    assign signal_select_179 = signal_inst_2[1313:1311];
+    assign signal_select_180 = signal_inst_2[1310:1310];
+    assign signal_select_181 = signal_inst_2[1309:1302];
+    assign signal_select_182 = signal_inst_2[1301:1294];
+    assign signal_select_183 = signal_inst_2[1293:1278];
+    assign signal_select_184 = signal_inst_2[1277:1262];
+    assign signal_select_185 = signal_inst_2[1261:1246];
+    assign signal_select_186 = signal_inst_2[1245:1245];
+    assign signal_select_187 = signal_inst_2[1244:1244];
+    assign signal_select_188 = signal_inst_2[1243:1243];
+    assign signal_select_189 = signal_inst_2[1242:1242];
+    assign signal_select_190 = signal_inst_2[1241:1226];
+    assign signal_select_191 = signal_inst_2[1225:1225];
+    assign signal_select_192 = signal_inst_2[1224:1224];
+    assign signal_select_193 = signal_inst_2[1223:1223];
+    assign signal_select_194 = signal_inst_2[1222:1207];
+    assign signal_select_195 = signal_inst_2[1206:1191];
+    assign signal_select_196 = signal_inst_2[1190:1188];
+    assign signal_select_197 = signal_inst_2[1187:1172];
+    assign signal_select_198 = signal_inst_2[1171:1156];
+    assign signal_select_199 = signal_inst_2[1155:1140];
+    assign signal_select_200 = signal_inst_2[1139:1124];
+    assign signal_select_201 = signal_inst_2[1123:1114];
+    assign signal_select_202 = signal_inst_2[1113:1113];
+    assign signal_select_203 = signal_inst_2[1112:1112];
+    assign signal_select_204 = signal_inst_2[1111:1111];
+    assign signal_select_205 = signal_inst_2[1110:1110];
+    assign signal_select_206 = signal_inst_2[1109:1107];
+    assign signal_select_207 = signal_inst_2[1106:1106];
+    assign signal_select_208 = signal_inst_2[1105:1098];
+    assign signal_select_209 = signal_inst_2[1097:1090];
+    assign signal_select_210 = signal_inst_2[1089:1074];
+    assign signal_select_211 = signal_inst_2[1073:1058];
+    assign signal_select_212 = signal_inst_2[1057:1042];
+    assign signal_select_213 = signal_inst_2[1041:1041];
+    assign signal_select_214 = signal_inst_2[1040:1040];
+    assign signal_select_215 = signal_inst_2[1039:1039];
+    assign signal_select_216 = signal_inst_2[1038:1038];
+    assign signal_select_217 = signal_inst_2[1037:1022];
+    assign signal_select_218 = signal_inst_2[1021:1021];
+    assign signal_select_219 = signal_inst_2[1020:1020];
+    assign signal_select_220 = signal_inst_2[1019:1019];
+    assign signal_select_221 = signal_inst_2[1018:1003];
+    assign signal_select_222 = signal_inst_2[1002:987];
+    assign signal_select_223 = signal_inst_2[986:984];
+    assign signal_select_224 = signal_inst_2[983:968];
+    assign signal_select_225 = signal_inst_2[967:952];
+    assign signal_select_226 = signal_inst_2[951:936];
+    assign signal_select_227 = signal_inst_2[935:920];
+    assign signal_select_228 = signal_inst_2[919:910];
+    assign signal_select_229 = signal_inst_2[909:909];
+    assign signal_select_230 = signal_inst_2[908:908];
+    assign signal_select_231 = signal_inst_2[907:907];
+    assign signal_select_232 = signal_inst_2[906:891];
+    assign signal_select_233 = signal_inst_2[890:875];
+    assign signal_select_234 = signal_inst_2[874:859];
+    assign signal_select_235 = signal_inst_2[858:843];
+    assign signal_select_236 = signal_inst_2[842:827];
+    assign signal_select_237 = signal_inst_2[826:811];
+    assign signal_select_238 = signal_inst_2[810:795];
+    assign signal_select_239 = signal_inst_2[794:779];
+    assign signal_select_240 = signal_inst_2[778:763];
+    assign signal_select_241 = signal_inst_2[762:747];
+    assign signal_select_242 = signal_inst_2[746:731];
+    assign signal_select_243 = signal_inst_2[730:715];
+    assign signal_select_244 = signal_inst_2[714:699];
+    assign signal_select_245 = signal_inst_2[698:683];
+    assign signal_select_246 = signal_inst_2[682:667];
+    assign signal_select_247 = signal_inst_2[666:651];
+    assign signal_select_248 = signal_inst_2[650:635];
+    assign signal_select_249 = signal_inst_2[634:619];
+    assign signal_select_250 = signal_inst_2[618:603];
+    assign signal_select_251 = signal_inst_2[602:587];
+    assign signal_select_252 = signal_inst_2[586:571];
+    assign signal_select_253 = signal_inst_2[570:555];
+    assign signal_select_254 = signal_inst_2[554:539];
+    assign signal_select_255 = signal_inst_2[538:523];
+    assign signal_select_256 = signal_inst_2[522:507];
+    assign signal_select_257 = signal_inst_2[506:491];
+    assign signal_select_258 = signal_inst_2[490:475];
+    assign signal_select_259 = signal_inst_2[474:459];
+    assign signal_select_260 = signal_inst_2[458:443];
+    assign signal_select_261 = signal_inst_2[442:427];
+    assign signal_select_262 = signal_inst_2[426:411];
+    assign signal_select_263 = signal_inst_2[410:395];
+    assign signal_select_264 = signal_inst_2[394:379];
+    assign signal_select_265 = signal_inst_2[378:363];
+    assign signal_select_266 = signal_inst_2[362:347];
+    assign signal_select_267 = signal_inst_2[346:331];
+    assign signal_select_268 = signal_inst_2[330:315];
+    assign signal_select_269 = signal_inst_2[314:299];
+    assign signal_select_270 = signal_inst_2[298:283];
+    assign signal_select_271 = signal_inst_2[282:267];
+    assign signal_select_272 = signal_inst_2[266:235];
+    assign signal_select_273 = signal_inst_2[234:232];
+    assign signal_select_274 = signal_inst_2[231:231];
+    assign signal_select_275 = signal_inst_2[230:228];
+    assign signal_select_276 = signal_inst_2[227:225];
+    assign signal_select_277 = signal_inst_2[224:222];
+    assign signal_select_278 = signal_inst_2[221:219];
+    assign signal_select_279 = signal_inst_2[218:216];
+    assign signal_select_280 = signal_inst_2[215:213];
+    assign signal_select_281 = signal_inst_2[212:210];
+    assign signal_select_282 = signal_inst_2[209:207];
+    assign signal_select_283 = signal_inst_2[206:204];
+    assign signal_select_284 = signal_inst_2[203:201];
+    assign signal_select_285 = signal_inst_2[200:198];
+    assign signal_select_286 = signal_inst_2[197:195];
+    assign signal_select_287 = signal_inst_2[194:192];
+    assign signal_select_288 = signal_inst_2[191:189];
+    assign signal_select_289 = signal_inst_2[188:186];
+    assign signal_select_290 = signal_inst_2[185:183];
+    assign signal_select_291 = signal_inst_2[182:179];
+    assign signal_select_292 = signal_inst_2[178:171];
+    assign signal_select_293 = signal_inst_2[170:163];
+    assign signal_select_294 = signal_inst_2[162:147];
+    assign signal_select_295 = signal_inst_2[146:131];
+    assign signal_select_296 = signal_inst_2[130:115];
+    assign signal_select_297 = signal_inst_2[114:99];
+    assign signal_select_298 = signal_inst_2[55:24];
+    assign signal_select_299 = signal_inst_2[23:16];
+    assign signal_and = signal_select_304 & in_flops;
+    always @(posedge signal_wire_9) begin
+        if (signal_and)
+            program_flops[signal_select_300] <= signal_select_302;
     end
-    assign signal_select_302 = signal_inst[65:56];
-    assign signal_select_303 = signal_select_302[5:0];
-    assign signal_mem_read_port = program_memory[signal_select_303];
-    always @(posedge signal_wire_7) begin
-        if (signal_not)
-            signal_reg <= signal_mem_read_port;
+    assign signal_select_300 = address[3:0];
+    assign signal_mem_read_port = program_flops[signal_select_300];
+    assign signal_const = 16'b0000000000000000;
+    assign signal_const_2 = 8'b00000000;
+    assign signal_const_3 = 1'b0;
+    assign signal_const_8 = 16'b1111111111111111;
+    assign signal_select_301 = signal_select_302[15:0];
+    assign signal_not = ~ signal_select_304;
+    RM_IHPSG13_1P_256x16_c2_bm_bist
+        program_block_0
+        ( .A_CLK(block_clock),
+          .A_MEN(vdd),
+          .A_WEN(signal_select_304),
+          .A_REN(signal_not),
+          .A_ADDR(address),
+          .A_DIN(signal_select_301),
+          .A_DLY(vdd),
+          .A_BM(signal_const_8),
+          .A_BIST_CLK(signal_const_3),
+          .A_BIST_EN(signal_const_3),
+          .A_BIST_MEN(signal_const_3),
+          .A_BIST_WEN(signal_const_3),
+          .A_BIST_REN(signal_const_3),
+          .A_BIST_ADDR(signal_const_2),
+          .A_BIST_DIN(signal_const),
+          .A_BIST_BM(signal_const),
+          .A_DOUT(signal_inst[15:0]) );
+    assign signal_wire = signal_inst;
+    assign signal_select_302 = signal_inst_2[98:67];
+    assign signal_select_303 = signal_select_302[31:16];
+    assign signal_not_1 = ~ signal_select_304;
+    assign signal_select_304 = signal_inst_2[66:66];
+    assign vdd = 1'b1;
+    assign block_clock = ~ signal_wire_9;
+    RM_IHPSG13_1P_256x16_c2_bm_bist
+        program_block_1
+        ( .A_CLK(block_clock),
+          .A_MEN(vdd),
+          .A_WEN(signal_select_304),
+          .A_REN(signal_not_1),
+          .A_ADDR(address),
+          .A_DIN(signal_select_303),
+          .A_DLY(vdd),
+          .A_BM(signal_const_8),
+          .A_BIST_CLK(signal_const_3),
+          .A_BIST_EN(signal_const_3),
+          .A_BIST_MEN(signal_const_3),
+          .A_BIST_WEN(signal_const_3),
+          .A_BIST_REN(signal_const_3),
+          .A_BIST_ADDR(signal_const_2),
+          .A_BIST_DIN(signal_const),
+          .A_BIST_BM(signal_const),
+          .A_DOUT(signal_inst_1[15:0]) );
+    assign signal_wire_1 = signal_inst_1;
+    assign block_word = { signal_wire_1,
+                          signal_wire };
+    assign signal_const_18 = 4'b0000;
+    assign signal_select_305 = signal_inst_2[65:56];
+    assign address = signal_select_305[7:0];
+    assign signal_select_306 = address[7:4];
+    assign in_flops = signal_select_306 == signal_const_18;
+    assign signal_mux = in_flops ? signal_mem_read_port : block_word;
+    always @(posedge signal_wire_9) begin
+        signal_reg <= signal_mux;
     end
-    assign signal_wire = signal_reg;
-    assign signal_wire_1 = host$wdata;
-    assign signal_wire_2 = host$addr;
-    assign signal_wire_3 = host$write;
-    assign signal_wire_4 = host$valid;
-    assign signal_wire_5 = pins;
-    assign signal_wire_6 = reset;
-    assign signal_wire_7 = clock;
+    assign signal_wire_2 = signal_reg;
+    assign signal_wire_3 = host$wdata;
+    assign signal_wire_4 = host$addr;
+    assign signal_wire_5 = host$write;
+    assign signal_wire_6 = host$valid;
+    assign signal_wire_7 = pins;
+    assign signal_wire_8 = reset;
+    assign signal_wire_9 = clock;
     engine
         engine
-        ( .clock(signal_wire_7),
-          .reset(signal_wire_6),
-          .pins(signal_wire_5),
-          .host$valid(signal_wire_4),
-          .host$write(signal_wire_3),
-          .host$addr(signal_wire_2),
-          .host$wdata(signal_wire_1),
-          .program_rdata(signal_wire),
-          .pin_out(signal_inst[15:0]),
-          .pin_oe(signal_inst[23:16]),
-          .host_rdata(signal_inst[55:24]),
-          .program$addr(signal_inst[65:56]),
-          .program$write(signal_inst[66:66]),
-          .program$wdata(signal_inst[98:67]),
-          .state$sync0(signal_inst[114:99]),
-          .state$pin_in(signal_inst[130:115]),
-          .state$prev_in(signal_inst[146:131]),
-          .state$pin_out(signal_inst[162:147]),
-          .state$pin_oe(signal_inst[170:163]),
-          .state$open_drain(signal_inst[178:171]),
-          .state$slot(signal_inst[182:179]),
-          .state$slot_table_0(signal_inst[185:183]),
-          .state$slot_table_1(signal_inst[188:186]),
-          .state$slot_table_2(signal_inst[191:189]),
-          .state$slot_table_3(signal_inst[194:192]),
-          .state$slot_table_4(signal_inst[197:195]),
-          .state$slot_table_5(signal_inst[200:198]),
-          .state$slot_table_6(signal_inst[203:201]),
-          .state$slot_table_7(signal_inst[206:204]),
-          .state$slot_table_8(signal_inst[209:207]),
-          .state$slot_table_9(signal_inst[212:210]),
-          .state$slot_table_10(signal_inst[215:213]),
-          .state$slot_table_11(signal_inst[218:216]),
-          .state$slot_table_12(signal_inst[221:219]),
-          .state$slot_table_13(signal_inst[224:222]),
-          .state$slot_table_14(signal_inst[227:225]),
-          .state$slot_table_15(signal_inst[230:228]),
-          .state$ex_valid(signal_inst[231:231]),
-          .state$ex_thread(signal_inst[234:232]),
-          .state$ex_instr(signal_inst[266:235]),
-          .state$clocks$limit_0(signal_inst[282:267]),
-          .state$clocks$ctrl_0(signal_inst[298:283]),
-          .state$clocks$phase_0(signal_inst[314:299]),
-          .state$clocks$count_0(signal_inst[330:315]),
-          .state$clocks$capture_0(signal_inst[346:331]),
-          .state$clocks$limit_1(signal_inst[362:347]),
-          .state$clocks$ctrl_1(signal_inst[378:363]),
-          .state$clocks$phase_1(signal_inst[394:379]),
-          .state$clocks$count_1(signal_inst[410:395]),
-          .state$clocks$capture_1(signal_inst[426:411]),
-          .state$clocks$limit_2(signal_inst[442:427]),
-          .state$clocks$ctrl_2(signal_inst[458:443]),
-          .state$clocks$phase_2(signal_inst[474:459]),
-          .state$clocks$count_2(signal_inst[490:475]),
-          .state$clocks$capture_2(signal_inst[506:491]),
-          .state$clocks$limit_3(signal_inst[522:507]),
-          .state$clocks$ctrl_3(signal_inst[538:523]),
-          .state$clocks$phase_3(signal_inst[554:539]),
-          .state$clocks$count_3(signal_inst[570:555]),
-          .state$clocks$capture_3(signal_inst[586:571]),
-          .state$clocks$limit_4(signal_inst[602:587]),
-          .state$clocks$ctrl_4(signal_inst[618:603]),
-          .state$clocks$phase_4(signal_inst[634:619]),
-          .state$clocks$count_4(signal_inst[650:635]),
-          .state$clocks$capture_4(signal_inst[666:651]),
-          .state$clocks$limit_5(signal_inst[682:667]),
-          .state$clocks$ctrl_5(signal_inst[698:683]),
-          .state$clocks$phase_5(signal_inst[714:699]),
-          .state$clocks$count_5(signal_inst[730:715]),
-          .state$clocks$capture_5(signal_inst[746:731]),
-          .state$clocks$limit_6(signal_inst[762:747]),
-          .state$clocks$ctrl_6(signal_inst[778:763]),
-          .state$clocks$phase_6(signal_inst[794:779]),
-          .state$clocks$count_6(signal_inst[810:795]),
-          .state$clocks$capture_6(signal_inst[826:811]),
-          .state$clocks$limit_7(signal_inst[842:827]),
-          .state$clocks$ctrl_7(signal_inst[858:843]),
-          .state$clocks$phase_7(signal_inst[874:859]),
-          .state$clocks$count_7(signal_inst[890:875]),
-          .state$clocks$capture_7(signal_inst[906:891]),
-          .state$threads$enabled_0(signal_inst[907:907]),
-          .state$threads$halted_0(signal_inst[908:908]),
-          .state$threads$fault_0(signal_inst[909:909]),
-          .state$threads$pc_0(signal_inst[919:910]),
-          .state$threads$regs_0_0(signal_inst[935:920]),
-          .state$threads$regs_1_0(signal_inst[951:936]),
-          .state$threads$regs_2_0(signal_inst[967:952]),
-          .state$threads$regs_3_0(signal_inst[983:968]),
-          .state$threads$clock_0(signal_inst[986:984]),
-          .state$threads$elapsed_0(signal_inst[1002:987]),
-          .state$threads$target_0(signal_inst[1018:1003]),
-          .state$threads$armed_0(signal_inst[1019:1019]),
-          .state$threads$sealed_0(signal_inst[1020:1020]),
-          .state$threads$next_valid_0(signal_inst[1021:1021]),
-          .state$threads$next_dur_0(signal_inst[1037:1022]),
-          .state$threads$fresh_0(signal_inst[1038:1038]),
-          .state$threads$relaxed_0(signal_inst[1039:1039]),
-          .state$threads$overrun_0(signal_inst[1040:1040]),
-          .state$threads$ev_0(signal_inst[1041:1041]),
-          .state$threads$snapshot_0(signal_inst[1057:1042]),
-          .state$threads$staged$value_0(signal_inst[1073:1058]),
-          .state$threads$staged$mask_0(signal_inst[1089:1074]),
-          .state$threads$staged$oe_0(signal_inst[1097:1090]),
-          .state$threads$staged$oe_mask_0(signal_inst[1105:1098]),
-          .state$threads$staged$clock_valid_0(signal_inst[1106:1106]),
-          .state$threads$staged$clock_0(signal_inst[1109:1107]),
-          .state$threads$staged$restart_0(signal_inst[1110:1110]),
-          .state$threads$enabled_1(signal_inst[1111:1111]),
-          .state$threads$halted_1(signal_inst[1112:1112]),
-          .state$threads$fault_1(signal_inst[1113:1113]),
-          .state$threads$pc_1(signal_inst[1123:1114]),
-          .state$threads$regs_0_1(signal_inst[1139:1124]),
-          .state$threads$regs_1_1(signal_inst[1155:1140]),
-          .state$threads$regs_2_1(signal_inst[1171:1156]),
-          .state$threads$regs_3_1(signal_inst[1187:1172]),
-          .state$threads$clock_1(signal_inst[1190:1188]),
-          .state$threads$elapsed_1(signal_inst[1206:1191]),
-          .state$threads$target_1(signal_inst[1222:1207]),
-          .state$threads$armed_1(signal_inst[1223:1223]),
-          .state$threads$sealed_1(signal_inst[1224:1224]),
-          .state$threads$next_valid_1(signal_inst[1225:1225]),
-          .state$threads$next_dur_1(signal_inst[1241:1226]),
-          .state$threads$fresh_1(signal_inst[1242:1242]),
-          .state$threads$relaxed_1(signal_inst[1243:1243]),
-          .state$threads$overrun_1(signal_inst[1244:1244]),
-          .state$threads$ev_1(signal_inst[1245:1245]),
-          .state$threads$snapshot_1(signal_inst[1261:1246]),
-          .state$threads$staged$value_1(signal_inst[1277:1262]),
-          .state$threads$staged$mask_1(signal_inst[1293:1278]),
-          .state$threads$staged$oe_1(signal_inst[1301:1294]),
-          .state$threads$staged$oe_mask_1(signal_inst[1309:1302]),
-          .state$threads$staged$clock_valid_1(signal_inst[1310:1310]),
-          .state$threads$staged$clock_1(signal_inst[1313:1311]),
-          .state$threads$staged$restart_1(signal_inst[1314:1314]),
-          .state$threads$enabled_2(signal_inst[1315:1315]),
-          .state$threads$halted_2(signal_inst[1316:1316]),
-          .state$threads$fault_2(signal_inst[1317:1317]),
-          .state$threads$pc_2(signal_inst[1327:1318]),
-          .state$threads$regs_0_2(signal_inst[1343:1328]),
-          .state$threads$regs_1_2(signal_inst[1359:1344]),
-          .state$threads$regs_2_2(signal_inst[1375:1360]),
-          .state$threads$regs_3_2(signal_inst[1391:1376]),
-          .state$threads$clock_2(signal_inst[1394:1392]),
-          .state$threads$elapsed_2(signal_inst[1410:1395]),
-          .state$threads$target_2(signal_inst[1426:1411]),
-          .state$threads$armed_2(signal_inst[1427:1427]),
-          .state$threads$sealed_2(signal_inst[1428:1428]),
-          .state$threads$next_valid_2(signal_inst[1429:1429]),
-          .state$threads$next_dur_2(signal_inst[1445:1430]),
-          .state$threads$fresh_2(signal_inst[1446:1446]),
-          .state$threads$relaxed_2(signal_inst[1447:1447]),
-          .state$threads$overrun_2(signal_inst[1448:1448]),
-          .state$threads$ev_2(signal_inst[1449:1449]),
-          .state$threads$snapshot_2(signal_inst[1465:1450]),
-          .state$threads$staged$value_2(signal_inst[1481:1466]),
-          .state$threads$staged$mask_2(signal_inst[1497:1482]),
-          .state$threads$staged$oe_2(signal_inst[1505:1498]),
-          .state$threads$staged$oe_mask_2(signal_inst[1513:1506]),
-          .state$threads$staged$clock_valid_2(signal_inst[1514:1514]),
-          .state$threads$staged$clock_2(signal_inst[1517:1515]),
-          .state$threads$staged$restart_2(signal_inst[1518:1518]),
-          .state$threads$enabled_3(signal_inst[1519:1519]),
-          .state$threads$halted_3(signal_inst[1520:1520]),
-          .state$threads$fault_3(signal_inst[1521:1521]),
-          .state$threads$pc_3(signal_inst[1531:1522]),
-          .state$threads$regs_0_3(signal_inst[1547:1532]),
-          .state$threads$regs_1_3(signal_inst[1563:1548]),
-          .state$threads$regs_2_3(signal_inst[1579:1564]),
-          .state$threads$regs_3_3(signal_inst[1595:1580]),
-          .state$threads$clock_3(signal_inst[1598:1596]),
-          .state$threads$elapsed_3(signal_inst[1614:1599]),
-          .state$threads$target_3(signal_inst[1630:1615]),
-          .state$threads$armed_3(signal_inst[1631:1631]),
-          .state$threads$sealed_3(signal_inst[1632:1632]),
-          .state$threads$next_valid_3(signal_inst[1633:1633]),
-          .state$threads$next_dur_3(signal_inst[1649:1634]),
-          .state$threads$fresh_3(signal_inst[1650:1650]),
-          .state$threads$relaxed_3(signal_inst[1651:1651]),
-          .state$threads$overrun_3(signal_inst[1652:1652]),
-          .state$threads$ev_3(signal_inst[1653:1653]),
-          .state$threads$snapshot_3(signal_inst[1669:1654]),
-          .state$threads$staged$value_3(signal_inst[1685:1670]),
-          .state$threads$staged$mask_3(signal_inst[1701:1686]),
-          .state$threads$staged$oe_3(signal_inst[1709:1702]),
-          .state$threads$staged$oe_mask_3(signal_inst[1717:1710]),
-          .state$threads$staged$clock_valid_3(signal_inst[1718:1718]),
-          .state$threads$staged$clock_3(signal_inst[1721:1719]),
-          .state$threads$staged$restart_3(signal_inst[1722:1722]),
-          .state$threads$enabled_4(signal_inst[1723:1723]),
-          .state$threads$halted_4(signal_inst[1724:1724]),
-          .state$threads$fault_4(signal_inst[1725:1725]),
-          .state$threads$pc_4(signal_inst[1735:1726]),
-          .state$threads$regs_0_4(signal_inst[1751:1736]),
-          .state$threads$regs_1_4(signal_inst[1767:1752]),
-          .state$threads$regs_2_4(signal_inst[1783:1768]),
-          .state$threads$regs_3_4(signal_inst[1799:1784]),
-          .state$threads$clock_4(signal_inst[1802:1800]),
-          .state$threads$elapsed_4(signal_inst[1818:1803]),
-          .state$threads$target_4(signal_inst[1834:1819]),
-          .state$threads$armed_4(signal_inst[1835:1835]),
-          .state$threads$sealed_4(signal_inst[1836:1836]),
-          .state$threads$next_valid_4(signal_inst[1837:1837]),
-          .state$threads$next_dur_4(signal_inst[1853:1838]),
-          .state$threads$fresh_4(signal_inst[1854:1854]),
-          .state$threads$relaxed_4(signal_inst[1855:1855]),
-          .state$threads$overrun_4(signal_inst[1856:1856]),
-          .state$threads$ev_4(signal_inst[1857:1857]),
-          .state$threads$snapshot_4(signal_inst[1873:1858]),
-          .state$threads$staged$value_4(signal_inst[1889:1874]),
-          .state$threads$staged$mask_4(signal_inst[1905:1890]),
-          .state$threads$staged$oe_4(signal_inst[1913:1906]),
-          .state$threads$staged$oe_mask_4(signal_inst[1921:1914]),
-          .state$threads$staged$clock_valid_4(signal_inst[1922:1922]),
-          .state$threads$staged$clock_4(signal_inst[1925:1923]),
-          .state$threads$staged$restart_4(signal_inst[1926:1926]),
-          .state$threads$enabled_5(signal_inst[1927:1927]),
-          .state$threads$halted_5(signal_inst[1928:1928]),
-          .state$threads$fault_5(signal_inst[1929:1929]),
-          .state$threads$pc_5(signal_inst[1939:1930]),
-          .state$threads$regs_0_5(signal_inst[1955:1940]),
-          .state$threads$regs_1_5(signal_inst[1971:1956]),
-          .state$threads$regs_2_5(signal_inst[1987:1972]),
-          .state$threads$regs_3_5(signal_inst[2003:1988]),
-          .state$threads$clock_5(signal_inst[2006:2004]),
-          .state$threads$elapsed_5(signal_inst[2022:2007]),
-          .state$threads$target_5(signal_inst[2038:2023]),
-          .state$threads$armed_5(signal_inst[2039:2039]),
-          .state$threads$sealed_5(signal_inst[2040:2040]),
-          .state$threads$next_valid_5(signal_inst[2041:2041]),
-          .state$threads$next_dur_5(signal_inst[2057:2042]),
-          .state$threads$fresh_5(signal_inst[2058:2058]),
-          .state$threads$relaxed_5(signal_inst[2059:2059]),
-          .state$threads$overrun_5(signal_inst[2060:2060]),
-          .state$threads$ev_5(signal_inst[2061:2061]),
-          .state$threads$snapshot_5(signal_inst[2077:2062]),
-          .state$threads$staged$value_5(signal_inst[2093:2078]),
-          .state$threads$staged$mask_5(signal_inst[2109:2094]),
-          .state$threads$staged$oe_5(signal_inst[2117:2110]),
-          .state$threads$staged$oe_mask_5(signal_inst[2125:2118]),
-          .state$threads$staged$clock_valid_5(signal_inst[2126:2126]),
-          .state$threads$staged$clock_5(signal_inst[2129:2127]),
-          .state$threads$staged$restart_5(signal_inst[2130:2130]),
-          .state$threads$enabled_6(signal_inst[2131:2131]),
-          .state$threads$halted_6(signal_inst[2132:2132]),
-          .state$threads$fault_6(signal_inst[2133:2133]),
-          .state$threads$pc_6(signal_inst[2143:2134]),
-          .state$threads$regs_0_6(signal_inst[2159:2144]),
-          .state$threads$regs_1_6(signal_inst[2175:2160]),
-          .state$threads$regs_2_6(signal_inst[2191:2176]),
-          .state$threads$regs_3_6(signal_inst[2207:2192]),
-          .state$threads$clock_6(signal_inst[2210:2208]),
-          .state$threads$elapsed_6(signal_inst[2226:2211]),
-          .state$threads$target_6(signal_inst[2242:2227]),
-          .state$threads$armed_6(signal_inst[2243:2243]),
-          .state$threads$sealed_6(signal_inst[2244:2244]),
-          .state$threads$next_valid_6(signal_inst[2245:2245]),
-          .state$threads$next_dur_6(signal_inst[2261:2246]),
-          .state$threads$fresh_6(signal_inst[2262:2262]),
-          .state$threads$relaxed_6(signal_inst[2263:2263]),
-          .state$threads$overrun_6(signal_inst[2264:2264]),
-          .state$threads$ev_6(signal_inst[2265:2265]),
-          .state$threads$snapshot_6(signal_inst[2281:2266]),
-          .state$threads$staged$value_6(signal_inst[2297:2282]),
-          .state$threads$staged$mask_6(signal_inst[2313:2298]),
-          .state$threads$staged$oe_6(signal_inst[2321:2314]),
-          .state$threads$staged$oe_mask_6(signal_inst[2329:2322]),
-          .state$threads$staged$clock_valid_6(signal_inst[2330:2330]),
-          .state$threads$staged$clock_6(signal_inst[2333:2331]),
-          .state$threads$staged$restart_6(signal_inst[2334:2334]),
-          .state$threads$enabled_7(signal_inst[2335:2335]),
-          .state$threads$halted_7(signal_inst[2336:2336]),
-          .state$threads$fault_7(signal_inst[2337:2337]),
-          .state$threads$pc_7(signal_inst[2347:2338]),
-          .state$threads$regs_0_7(signal_inst[2363:2348]),
-          .state$threads$regs_1_7(signal_inst[2379:2364]),
-          .state$threads$regs_2_7(signal_inst[2395:2380]),
-          .state$threads$regs_3_7(signal_inst[2411:2396]),
-          .state$threads$clock_7(signal_inst[2414:2412]),
-          .state$threads$elapsed_7(signal_inst[2430:2415]),
-          .state$threads$target_7(signal_inst[2446:2431]),
-          .state$threads$armed_7(signal_inst[2447:2447]),
-          .state$threads$sealed_7(signal_inst[2448:2448]),
-          .state$threads$next_valid_7(signal_inst[2449:2449]),
-          .state$threads$next_dur_7(signal_inst[2465:2450]),
-          .state$threads$fresh_7(signal_inst[2466:2466]),
-          .state$threads$relaxed_7(signal_inst[2467:2467]),
-          .state$threads$overrun_7(signal_inst[2468:2468]),
-          .state$threads$ev_7(signal_inst[2469:2469]),
-          .state$threads$snapshot_7(signal_inst[2485:2470]),
-          .state$threads$staged$value_7(signal_inst[2501:2486]),
-          .state$threads$staged$mask_7(signal_inst[2517:2502]),
-          .state$threads$staged$oe_7(signal_inst[2525:2518]),
-          .state$threads$staged$oe_mask_7(signal_inst[2533:2526]),
-          .state$threads$staged$clock_valid_7(signal_inst[2534:2534]),
-          .state$threads$staged$clock_7(signal_inst[2537:2535]),
-          .state$threads$staged$restart_7(signal_inst[2538:2538]),
-          .state$to_thread_count_0(signal_inst[2541:2539]),
-          .state$to_thread_count_1(signal_inst[2544:2542]),
-          .state$to_thread_count_2(signal_inst[2547:2545]),
-          .state$to_thread_count_3(signal_inst[2550:2548]),
-          .state$to_thread_count_4(signal_inst[2553:2551]),
-          .state$to_thread_count_5(signal_inst[2556:2554]),
-          .state$to_thread_count_6(signal_inst[2559:2557]),
-          .state$to_thread_count_7(signal_inst[2562:2560]),
-          .state$to_host_count_0(signal_inst[2565:2563]),
-          .state$to_host_count_1(signal_inst[2568:2566]),
-          .state$to_host_count_2(signal_inst[2571:2569]),
-          .state$to_host_count_3(signal_inst[2574:2572]),
-          .state$to_host_count_4(signal_inst[2577:2575]),
-          .state$to_host_count_5(signal_inst[2580:2578]),
-          .state$to_host_count_6(signal_inst[2583:2581]),
-          .state$to_host_count_7(signal_inst[2586:2584]) );
-    assign signal_select_304 = signal_inst[15:0];
-    assign pin_out = signal_select_304;
+        ( .clock(signal_wire_9),
+          .reset(signal_wire_8),
+          .pins(signal_wire_7),
+          .host$valid(signal_wire_6),
+          .host$write(signal_wire_5),
+          .host$addr(signal_wire_4),
+          .host$wdata(signal_wire_3),
+          .program_rdata(signal_wire_2),
+          .pin_out(signal_inst_2[15:0]),
+          .pin_oe(signal_inst_2[23:16]),
+          .host_rdata(signal_inst_2[55:24]),
+          .program$addr(signal_inst_2[65:56]),
+          .program$write(signal_inst_2[66:66]),
+          .program$wdata(signal_inst_2[98:67]),
+          .state$sync0(signal_inst_2[114:99]),
+          .state$pin_in(signal_inst_2[130:115]),
+          .state$prev_in(signal_inst_2[146:131]),
+          .state$pin_out(signal_inst_2[162:147]),
+          .state$pin_oe(signal_inst_2[170:163]),
+          .state$open_drain(signal_inst_2[178:171]),
+          .state$slot(signal_inst_2[182:179]),
+          .state$slot_table_0(signal_inst_2[185:183]),
+          .state$slot_table_1(signal_inst_2[188:186]),
+          .state$slot_table_2(signal_inst_2[191:189]),
+          .state$slot_table_3(signal_inst_2[194:192]),
+          .state$slot_table_4(signal_inst_2[197:195]),
+          .state$slot_table_5(signal_inst_2[200:198]),
+          .state$slot_table_6(signal_inst_2[203:201]),
+          .state$slot_table_7(signal_inst_2[206:204]),
+          .state$slot_table_8(signal_inst_2[209:207]),
+          .state$slot_table_9(signal_inst_2[212:210]),
+          .state$slot_table_10(signal_inst_2[215:213]),
+          .state$slot_table_11(signal_inst_2[218:216]),
+          .state$slot_table_12(signal_inst_2[221:219]),
+          .state$slot_table_13(signal_inst_2[224:222]),
+          .state$slot_table_14(signal_inst_2[227:225]),
+          .state$slot_table_15(signal_inst_2[230:228]),
+          .state$ex_valid(signal_inst_2[231:231]),
+          .state$ex_thread(signal_inst_2[234:232]),
+          .state$ex_instr(signal_inst_2[266:235]),
+          .state$clocks$limit_0(signal_inst_2[282:267]),
+          .state$clocks$ctrl_0(signal_inst_2[298:283]),
+          .state$clocks$phase_0(signal_inst_2[314:299]),
+          .state$clocks$count_0(signal_inst_2[330:315]),
+          .state$clocks$capture_0(signal_inst_2[346:331]),
+          .state$clocks$limit_1(signal_inst_2[362:347]),
+          .state$clocks$ctrl_1(signal_inst_2[378:363]),
+          .state$clocks$phase_1(signal_inst_2[394:379]),
+          .state$clocks$count_1(signal_inst_2[410:395]),
+          .state$clocks$capture_1(signal_inst_2[426:411]),
+          .state$clocks$limit_2(signal_inst_2[442:427]),
+          .state$clocks$ctrl_2(signal_inst_2[458:443]),
+          .state$clocks$phase_2(signal_inst_2[474:459]),
+          .state$clocks$count_2(signal_inst_2[490:475]),
+          .state$clocks$capture_2(signal_inst_2[506:491]),
+          .state$clocks$limit_3(signal_inst_2[522:507]),
+          .state$clocks$ctrl_3(signal_inst_2[538:523]),
+          .state$clocks$phase_3(signal_inst_2[554:539]),
+          .state$clocks$count_3(signal_inst_2[570:555]),
+          .state$clocks$capture_3(signal_inst_2[586:571]),
+          .state$clocks$limit_4(signal_inst_2[602:587]),
+          .state$clocks$ctrl_4(signal_inst_2[618:603]),
+          .state$clocks$phase_4(signal_inst_2[634:619]),
+          .state$clocks$count_4(signal_inst_2[650:635]),
+          .state$clocks$capture_4(signal_inst_2[666:651]),
+          .state$clocks$limit_5(signal_inst_2[682:667]),
+          .state$clocks$ctrl_5(signal_inst_2[698:683]),
+          .state$clocks$phase_5(signal_inst_2[714:699]),
+          .state$clocks$count_5(signal_inst_2[730:715]),
+          .state$clocks$capture_5(signal_inst_2[746:731]),
+          .state$clocks$limit_6(signal_inst_2[762:747]),
+          .state$clocks$ctrl_6(signal_inst_2[778:763]),
+          .state$clocks$phase_6(signal_inst_2[794:779]),
+          .state$clocks$count_6(signal_inst_2[810:795]),
+          .state$clocks$capture_6(signal_inst_2[826:811]),
+          .state$clocks$limit_7(signal_inst_2[842:827]),
+          .state$clocks$ctrl_7(signal_inst_2[858:843]),
+          .state$clocks$phase_7(signal_inst_2[874:859]),
+          .state$clocks$count_7(signal_inst_2[890:875]),
+          .state$clocks$capture_7(signal_inst_2[906:891]),
+          .state$threads$enabled_0(signal_inst_2[907:907]),
+          .state$threads$halted_0(signal_inst_2[908:908]),
+          .state$threads$fault_0(signal_inst_2[909:909]),
+          .state$threads$pc_0(signal_inst_2[919:910]),
+          .state$threads$regs_0_0(signal_inst_2[935:920]),
+          .state$threads$regs_1_0(signal_inst_2[951:936]),
+          .state$threads$regs_2_0(signal_inst_2[967:952]),
+          .state$threads$regs_3_0(signal_inst_2[983:968]),
+          .state$threads$clock_0(signal_inst_2[986:984]),
+          .state$threads$elapsed_0(signal_inst_2[1002:987]),
+          .state$threads$target_0(signal_inst_2[1018:1003]),
+          .state$threads$armed_0(signal_inst_2[1019:1019]),
+          .state$threads$sealed_0(signal_inst_2[1020:1020]),
+          .state$threads$next_valid_0(signal_inst_2[1021:1021]),
+          .state$threads$next_dur_0(signal_inst_2[1037:1022]),
+          .state$threads$fresh_0(signal_inst_2[1038:1038]),
+          .state$threads$relaxed_0(signal_inst_2[1039:1039]),
+          .state$threads$overrun_0(signal_inst_2[1040:1040]),
+          .state$threads$ev_0(signal_inst_2[1041:1041]),
+          .state$threads$snapshot_0(signal_inst_2[1057:1042]),
+          .state$threads$staged$value_0(signal_inst_2[1073:1058]),
+          .state$threads$staged$mask_0(signal_inst_2[1089:1074]),
+          .state$threads$staged$oe_0(signal_inst_2[1097:1090]),
+          .state$threads$staged$oe_mask_0(signal_inst_2[1105:1098]),
+          .state$threads$staged$clock_valid_0(signal_inst_2[1106:1106]),
+          .state$threads$staged$clock_0(signal_inst_2[1109:1107]),
+          .state$threads$staged$restart_0(signal_inst_2[1110:1110]),
+          .state$threads$enabled_1(signal_inst_2[1111:1111]),
+          .state$threads$halted_1(signal_inst_2[1112:1112]),
+          .state$threads$fault_1(signal_inst_2[1113:1113]),
+          .state$threads$pc_1(signal_inst_2[1123:1114]),
+          .state$threads$regs_0_1(signal_inst_2[1139:1124]),
+          .state$threads$regs_1_1(signal_inst_2[1155:1140]),
+          .state$threads$regs_2_1(signal_inst_2[1171:1156]),
+          .state$threads$regs_3_1(signal_inst_2[1187:1172]),
+          .state$threads$clock_1(signal_inst_2[1190:1188]),
+          .state$threads$elapsed_1(signal_inst_2[1206:1191]),
+          .state$threads$target_1(signal_inst_2[1222:1207]),
+          .state$threads$armed_1(signal_inst_2[1223:1223]),
+          .state$threads$sealed_1(signal_inst_2[1224:1224]),
+          .state$threads$next_valid_1(signal_inst_2[1225:1225]),
+          .state$threads$next_dur_1(signal_inst_2[1241:1226]),
+          .state$threads$fresh_1(signal_inst_2[1242:1242]),
+          .state$threads$relaxed_1(signal_inst_2[1243:1243]),
+          .state$threads$overrun_1(signal_inst_2[1244:1244]),
+          .state$threads$ev_1(signal_inst_2[1245:1245]),
+          .state$threads$snapshot_1(signal_inst_2[1261:1246]),
+          .state$threads$staged$value_1(signal_inst_2[1277:1262]),
+          .state$threads$staged$mask_1(signal_inst_2[1293:1278]),
+          .state$threads$staged$oe_1(signal_inst_2[1301:1294]),
+          .state$threads$staged$oe_mask_1(signal_inst_2[1309:1302]),
+          .state$threads$staged$clock_valid_1(signal_inst_2[1310:1310]),
+          .state$threads$staged$clock_1(signal_inst_2[1313:1311]),
+          .state$threads$staged$restart_1(signal_inst_2[1314:1314]),
+          .state$threads$enabled_2(signal_inst_2[1315:1315]),
+          .state$threads$halted_2(signal_inst_2[1316:1316]),
+          .state$threads$fault_2(signal_inst_2[1317:1317]),
+          .state$threads$pc_2(signal_inst_2[1327:1318]),
+          .state$threads$regs_0_2(signal_inst_2[1343:1328]),
+          .state$threads$regs_1_2(signal_inst_2[1359:1344]),
+          .state$threads$regs_2_2(signal_inst_2[1375:1360]),
+          .state$threads$regs_3_2(signal_inst_2[1391:1376]),
+          .state$threads$clock_2(signal_inst_2[1394:1392]),
+          .state$threads$elapsed_2(signal_inst_2[1410:1395]),
+          .state$threads$target_2(signal_inst_2[1426:1411]),
+          .state$threads$armed_2(signal_inst_2[1427:1427]),
+          .state$threads$sealed_2(signal_inst_2[1428:1428]),
+          .state$threads$next_valid_2(signal_inst_2[1429:1429]),
+          .state$threads$next_dur_2(signal_inst_2[1445:1430]),
+          .state$threads$fresh_2(signal_inst_2[1446:1446]),
+          .state$threads$relaxed_2(signal_inst_2[1447:1447]),
+          .state$threads$overrun_2(signal_inst_2[1448:1448]),
+          .state$threads$ev_2(signal_inst_2[1449:1449]),
+          .state$threads$snapshot_2(signal_inst_2[1465:1450]),
+          .state$threads$staged$value_2(signal_inst_2[1481:1466]),
+          .state$threads$staged$mask_2(signal_inst_2[1497:1482]),
+          .state$threads$staged$oe_2(signal_inst_2[1505:1498]),
+          .state$threads$staged$oe_mask_2(signal_inst_2[1513:1506]),
+          .state$threads$staged$clock_valid_2(signal_inst_2[1514:1514]),
+          .state$threads$staged$clock_2(signal_inst_2[1517:1515]),
+          .state$threads$staged$restart_2(signal_inst_2[1518:1518]),
+          .state$threads$enabled_3(signal_inst_2[1519:1519]),
+          .state$threads$halted_3(signal_inst_2[1520:1520]),
+          .state$threads$fault_3(signal_inst_2[1521:1521]),
+          .state$threads$pc_3(signal_inst_2[1531:1522]),
+          .state$threads$regs_0_3(signal_inst_2[1547:1532]),
+          .state$threads$regs_1_3(signal_inst_2[1563:1548]),
+          .state$threads$regs_2_3(signal_inst_2[1579:1564]),
+          .state$threads$regs_3_3(signal_inst_2[1595:1580]),
+          .state$threads$clock_3(signal_inst_2[1598:1596]),
+          .state$threads$elapsed_3(signal_inst_2[1614:1599]),
+          .state$threads$target_3(signal_inst_2[1630:1615]),
+          .state$threads$armed_3(signal_inst_2[1631:1631]),
+          .state$threads$sealed_3(signal_inst_2[1632:1632]),
+          .state$threads$next_valid_3(signal_inst_2[1633:1633]),
+          .state$threads$next_dur_3(signal_inst_2[1649:1634]),
+          .state$threads$fresh_3(signal_inst_2[1650:1650]),
+          .state$threads$relaxed_3(signal_inst_2[1651:1651]),
+          .state$threads$overrun_3(signal_inst_2[1652:1652]),
+          .state$threads$ev_3(signal_inst_2[1653:1653]),
+          .state$threads$snapshot_3(signal_inst_2[1669:1654]),
+          .state$threads$staged$value_3(signal_inst_2[1685:1670]),
+          .state$threads$staged$mask_3(signal_inst_2[1701:1686]),
+          .state$threads$staged$oe_3(signal_inst_2[1709:1702]),
+          .state$threads$staged$oe_mask_3(signal_inst_2[1717:1710]),
+          .state$threads$staged$clock_valid_3(signal_inst_2[1718:1718]),
+          .state$threads$staged$clock_3(signal_inst_2[1721:1719]),
+          .state$threads$staged$restart_3(signal_inst_2[1722:1722]),
+          .state$threads$enabled_4(signal_inst_2[1723:1723]),
+          .state$threads$halted_4(signal_inst_2[1724:1724]),
+          .state$threads$fault_4(signal_inst_2[1725:1725]),
+          .state$threads$pc_4(signal_inst_2[1735:1726]),
+          .state$threads$regs_0_4(signal_inst_2[1751:1736]),
+          .state$threads$regs_1_4(signal_inst_2[1767:1752]),
+          .state$threads$regs_2_4(signal_inst_2[1783:1768]),
+          .state$threads$regs_3_4(signal_inst_2[1799:1784]),
+          .state$threads$clock_4(signal_inst_2[1802:1800]),
+          .state$threads$elapsed_4(signal_inst_2[1818:1803]),
+          .state$threads$target_4(signal_inst_2[1834:1819]),
+          .state$threads$armed_4(signal_inst_2[1835:1835]),
+          .state$threads$sealed_4(signal_inst_2[1836:1836]),
+          .state$threads$next_valid_4(signal_inst_2[1837:1837]),
+          .state$threads$next_dur_4(signal_inst_2[1853:1838]),
+          .state$threads$fresh_4(signal_inst_2[1854:1854]),
+          .state$threads$relaxed_4(signal_inst_2[1855:1855]),
+          .state$threads$overrun_4(signal_inst_2[1856:1856]),
+          .state$threads$ev_4(signal_inst_2[1857:1857]),
+          .state$threads$snapshot_4(signal_inst_2[1873:1858]),
+          .state$threads$staged$value_4(signal_inst_2[1889:1874]),
+          .state$threads$staged$mask_4(signal_inst_2[1905:1890]),
+          .state$threads$staged$oe_4(signal_inst_2[1913:1906]),
+          .state$threads$staged$oe_mask_4(signal_inst_2[1921:1914]),
+          .state$threads$staged$clock_valid_4(signal_inst_2[1922:1922]),
+          .state$threads$staged$clock_4(signal_inst_2[1925:1923]),
+          .state$threads$staged$restart_4(signal_inst_2[1926:1926]),
+          .state$threads$enabled_5(signal_inst_2[1927:1927]),
+          .state$threads$halted_5(signal_inst_2[1928:1928]),
+          .state$threads$fault_5(signal_inst_2[1929:1929]),
+          .state$threads$pc_5(signal_inst_2[1939:1930]),
+          .state$threads$regs_0_5(signal_inst_2[1955:1940]),
+          .state$threads$regs_1_5(signal_inst_2[1971:1956]),
+          .state$threads$regs_2_5(signal_inst_2[1987:1972]),
+          .state$threads$regs_3_5(signal_inst_2[2003:1988]),
+          .state$threads$clock_5(signal_inst_2[2006:2004]),
+          .state$threads$elapsed_5(signal_inst_2[2022:2007]),
+          .state$threads$target_5(signal_inst_2[2038:2023]),
+          .state$threads$armed_5(signal_inst_2[2039:2039]),
+          .state$threads$sealed_5(signal_inst_2[2040:2040]),
+          .state$threads$next_valid_5(signal_inst_2[2041:2041]),
+          .state$threads$next_dur_5(signal_inst_2[2057:2042]),
+          .state$threads$fresh_5(signal_inst_2[2058:2058]),
+          .state$threads$relaxed_5(signal_inst_2[2059:2059]),
+          .state$threads$overrun_5(signal_inst_2[2060:2060]),
+          .state$threads$ev_5(signal_inst_2[2061:2061]),
+          .state$threads$snapshot_5(signal_inst_2[2077:2062]),
+          .state$threads$staged$value_5(signal_inst_2[2093:2078]),
+          .state$threads$staged$mask_5(signal_inst_2[2109:2094]),
+          .state$threads$staged$oe_5(signal_inst_2[2117:2110]),
+          .state$threads$staged$oe_mask_5(signal_inst_2[2125:2118]),
+          .state$threads$staged$clock_valid_5(signal_inst_2[2126:2126]),
+          .state$threads$staged$clock_5(signal_inst_2[2129:2127]),
+          .state$threads$staged$restart_5(signal_inst_2[2130:2130]),
+          .state$threads$enabled_6(signal_inst_2[2131:2131]),
+          .state$threads$halted_6(signal_inst_2[2132:2132]),
+          .state$threads$fault_6(signal_inst_2[2133:2133]),
+          .state$threads$pc_6(signal_inst_2[2143:2134]),
+          .state$threads$regs_0_6(signal_inst_2[2159:2144]),
+          .state$threads$regs_1_6(signal_inst_2[2175:2160]),
+          .state$threads$regs_2_6(signal_inst_2[2191:2176]),
+          .state$threads$regs_3_6(signal_inst_2[2207:2192]),
+          .state$threads$clock_6(signal_inst_2[2210:2208]),
+          .state$threads$elapsed_6(signal_inst_2[2226:2211]),
+          .state$threads$target_6(signal_inst_2[2242:2227]),
+          .state$threads$armed_6(signal_inst_2[2243:2243]),
+          .state$threads$sealed_6(signal_inst_2[2244:2244]),
+          .state$threads$next_valid_6(signal_inst_2[2245:2245]),
+          .state$threads$next_dur_6(signal_inst_2[2261:2246]),
+          .state$threads$fresh_6(signal_inst_2[2262:2262]),
+          .state$threads$relaxed_6(signal_inst_2[2263:2263]),
+          .state$threads$overrun_6(signal_inst_2[2264:2264]),
+          .state$threads$ev_6(signal_inst_2[2265:2265]),
+          .state$threads$snapshot_6(signal_inst_2[2281:2266]),
+          .state$threads$staged$value_6(signal_inst_2[2297:2282]),
+          .state$threads$staged$mask_6(signal_inst_2[2313:2298]),
+          .state$threads$staged$oe_6(signal_inst_2[2321:2314]),
+          .state$threads$staged$oe_mask_6(signal_inst_2[2329:2322]),
+          .state$threads$staged$clock_valid_6(signal_inst_2[2330:2330]),
+          .state$threads$staged$clock_6(signal_inst_2[2333:2331]),
+          .state$threads$staged$restart_6(signal_inst_2[2334:2334]),
+          .state$threads$enabled_7(signal_inst_2[2335:2335]),
+          .state$threads$halted_7(signal_inst_2[2336:2336]),
+          .state$threads$fault_7(signal_inst_2[2337:2337]),
+          .state$threads$pc_7(signal_inst_2[2347:2338]),
+          .state$threads$regs_0_7(signal_inst_2[2363:2348]),
+          .state$threads$regs_1_7(signal_inst_2[2379:2364]),
+          .state$threads$regs_2_7(signal_inst_2[2395:2380]),
+          .state$threads$regs_3_7(signal_inst_2[2411:2396]),
+          .state$threads$clock_7(signal_inst_2[2414:2412]),
+          .state$threads$elapsed_7(signal_inst_2[2430:2415]),
+          .state$threads$target_7(signal_inst_2[2446:2431]),
+          .state$threads$armed_7(signal_inst_2[2447:2447]),
+          .state$threads$sealed_7(signal_inst_2[2448:2448]),
+          .state$threads$next_valid_7(signal_inst_2[2449:2449]),
+          .state$threads$next_dur_7(signal_inst_2[2465:2450]),
+          .state$threads$fresh_7(signal_inst_2[2466:2466]),
+          .state$threads$relaxed_7(signal_inst_2[2467:2467]),
+          .state$threads$overrun_7(signal_inst_2[2468:2468]),
+          .state$threads$ev_7(signal_inst_2[2469:2469]),
+          .state$threads$snapshot_7(signal_inst_2[2485:2470]),
+          .state$threads$staged$value_7(signal_inst_2[2501:2486]),
+          .state$threads$staged$mask_7(signal_inst_2[2517:2502]),
+          .state$threads$staged$oe_7(signal_inst_2[2525:2518]),
+          .state$threads$staged$oe_mask_7(signal_inst_2[2533:2526]),
+          .state$threads$staged$clock_valid_7(signal_inst_2[2534:2534]),
+          .state$threads$staged$clock_7(signal_inst_2[2537:2535]),
+          .state$threads$staged$restart_7(signal_inst_2[2538:2538]),
+          .state$to_thread_count_0(signal_inst_2[2541:2539]),
+          .state$to_thread_count_1(signal_inst_2[2544:2542]),
+          .state$to_thread_count_2(signal_inst_2[2547:2545]),
+          .state$to_thread_count_3(signal_inst_2[2550:2548]),
+          .state$to_thread_count_4(signal_inst_2[2553:2551]),
+          .state$to_thread_count_5(signal_inst_2[2556:2554]),
+          .state$to_thread_count_6(signal_inst_2[2559:2557]),
+          .state$to_thread_count_7(signal_inst_2[2562:2560]),
+          .state$to_host_count_0(signal_inst_2[2565:2563]),
+          .state$to_host_count_1(signal_inst_2[2568:2566]),
+          .state$to_host_count_2(signal_inst_2[2571:2569]),
+          .state$to_host_count_3(signal_inst_2[2574:2572]),
+          .state$to_host_count_4(signal_inst_2[2577:2575]),
+          .state$to_host_count_5(signal_inst_2[2580:2578]),
+          .state$to_host_count_6(signal_inst_2[2583:2581]),
+          .state$to_host_count_7(signal_inst_2[2586:2584]) );
+    assign signal_select_307 = signal_inst_2[15:0];
+    assign pin_out = signal_select_307;
     assign pin_oe = signal_select_299;
     assign host_rdata = signal_select_298;
     assign state$sync0 = signal_select_297;

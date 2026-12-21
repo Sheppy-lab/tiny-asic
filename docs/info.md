@@ -27,8 +27,9 @@ suit protocols is how it treats time:
 A host (for example the demo board's microcontroller) loads programs, sets up the clock objects,
 starts threads and exchanges data with them through small FIFOs, all over SPI.
 
-This version has a program memory of 64 words built from flip-flops, in place of the memory macro
-the finished design will use.
+The program memory holds 256 instructions, in two of IHP's 256 x 16-bit memory blocks. The first
+16 are kept in flip-flops as well and are read from there, so a program that fits in them does not
+depend on the blocks.
 
 The hardware is written in [Hardcaml](https://github.com/janestreet/hardcaml) (see `hw/`), which
 generates the Verilog in `src/project.v`. The instruction set, the host's registers and the SPI

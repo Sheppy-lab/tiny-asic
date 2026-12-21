@@ -1,13 +1,15 @@
 name: gds
 
-# Building the layout takes most of an hour, so only do it when something that goes into
-# the layout has changed.
+# Building the layout takes hours, so only do it when something that goes into the layout
+# has changed.
 on:
   push:
     paths:
       - "src/**"
       - "test/**"
       - "info.yaml"
+      - "librelane_plugin_sram_pdn.py"
+      - "odb_stripes.py"
   workflow_dispatch:
 
 jobs:

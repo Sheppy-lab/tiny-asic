@@ -10,7 +10,7 @@
    0x110+t      thread t's FIFOs: write sends it a word, read takes a word it sent
    0x118        which FIFOs can be read and written, for all threads at once
    0x120+s      entry s of the schedule: the thread that fetches in slot s
-   0x400+a      word a of the program memory
+   0x400+a      word a of the program memory, which repeats every 256 words
    v}
 
    In the cycle of a host access:

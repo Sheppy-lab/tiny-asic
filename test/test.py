@@ -6,6 +6,7 @@ using the registers of hw/spec/host.ml. Their addresses and bits come from regis
 which `make generated` writes from those files.
 """
 
+import os
 from pathlib import Path
 
 import cocotb
@@ -22,6 +23,8 @@ from registers import (
     FIFO,
     FIFO_VALID,
     PROGRAM,
+    PROGRAM_FLOP_WORDS,
+    PROGRAM_WORDS,
     SPI_CS_N_PIN,
     SPI_INCREMENT,
     SPI_MISO_PIN,
@@ -41,6 +44,11 @@ from registers import (
 
 CLOCK_NS = 1e9 / CLOCK_HZ
 UART_TX = 4  # uo_out, where the example program transmits
+
+# `make BLOCKS=dead` simulates a chip whose memory blocks give nothing but unknown
+# values. Programs in the first PROGRAM_FLOP_WORDS words, which are flip-flops, must
+# still run; tests that need the blocks are skipped.
+BLOCKS_DEAD = os.environ.get("BLOCKS") == "dead"
 
 
 def program(name):
@@ -193,13 +201,13 @@ async def test_uart_transmit(dut):
     assert not status & (STATUS_HALTED | STATUS_FAULT | STATUS_OVERRUN)
 
 
-@cocotb.test()
-async def test_thread_to_host(dut):
-    """A thread counts down, sending each number to the host, then halts."""
+async def count_down(dut, at):
+    """A thread counts down from 5, sending each number to the host, then halts."""
     host = await start_chip(dut)
     # li x, 5 / loop: push x / djnz x, loop / halt
-    await host.load([0x10000A00, 0x78000000, 0x48000100, 0x90000000])
-    await host.start(2)
+    loop = at + 1
+    await host.load([0x10000A00, 0x78000000, 0x48000000 | (loop << 8), 0x90000000], at=at)
+    await host.start(2, pc=at)
     await ClockCycles(dut.clk, 200)
 
     words = await host.read(FIFO + 2, count=7)
@@ -209,3 +217,36 @@ async def test_thread_to_host(dut):
 
     status = await host.status(2)
     assert status & STATUS_HALTED and not status & STATUS_FAULT
+
+
+@cocotb.test()
+async def test_thread_to_host(dut):
+    """A program in the words that are flip-flops."""
+    assert 4 <= PROGRAM_FLOP_WORDS
+    await count_down(dut, at=0)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_program_across_stores(dut):
+    """A program whose first half is in flip-flops and whose second half is in the blocks."""
+    await count_down(dut, at=PROGRAM_FLOP_WORDS - 2)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_program_memory(dut):
+    """Words written all over the program memory read back, each from its own address."""
+    host = await start_chip(dut)
+    # Every address bit set alone, within the flip-flops and within the blocks.
+    flops = [0, 1, 2, 4, 8, PROGRAM_FLOP_WORDS - 1]
+    first = PROGRAM_FLOP_WORDS
+    blocks = [first, first + 1, first + 2, first + 4, first + 8, 32, 64, 128, PROGRAM_WORDS - 1]
+
+    def word(address):  # different at every address, in both halves of the word
+        return (0x9E3779B1 * (address + 1)) & 0xFFFFFFFF
+
+    for address in flops + blocks:
+        await host.write(PROGRAM + address, [word(address)])
+    for address in flops + blocks:
+        assert (await host.read(PROGRAM + address))[0] == word(address), f"word {address}"
+    # The memory repeats.
+    assert (await host.read(PROGRAM + PROGRAM_WORDS + first))[0] == word(first)

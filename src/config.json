@@ -63,6 +63,58 @@
   "//": "https://tinytapeout.com/faq/#how-can-i-map-an-additional-external-clock-to-one-of-the-gpios",
   "CLOCK_PORT": "clk",
 
+  "//": "======== The program memory's two IHP memory blocks (RM_IHPSG13_1P_256x16_c2_bm_bist) ========",
+  "//": "Everything in this section follows Tiny Tapeout's example of this block on this process,",
+  "//": "https://github.com/TinyTapeout/ttihp-cmos5l-sram-example, whose README explains it.",
+
+  "//": "Run the Project.ExtendPowerStripes step (librelane_plugin_sram_pdn.py) after the power grid is made.",
+  "meta": {
+    "flow": "Classic",
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+  },
+
+  "//": "The blocks sit side by side on the bottom edge, flipped (FS) so that their pins, which are on",
+  "//": "one edge only, face up into the logic. Nothing can be routed across a block. Each x is",
+  "//": "3.36 + a multiple of 44.96, which puts the block's power columns right under the power stripes.",
+  "MACROS": {
+    "RM_IHPSG13_1P_256x16_c2_bm_bist": {
+      "instances": {
+        "machine.program_block_0": { "location": [632.80, 3.78], "orientation": "FS" },
+        "machine.program_block_1": { "location": [902.56, 3.78], "orientation": "FS" }
+      },
+      "gds": ["pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x16_c2_bm_bist.gds"],
+      "lef": ["pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x16_c2_bm_bist.lef"],
+      "lib": {
+        "*_typ_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_typ_1p20V_25C.lib"],
+        "*_fast_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_fast_1p32V_m55C.lib"],
+        "*_slow_*": ["pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x16_c2_bm_bist_slow_1p08V_125C.lib"]
+      }
+    }
+  },
+
+  "//": "A block has two supply rails (VDD!, VDDARRAY!) and one ground rail (VSS!).",
+  "PDN_MACRO_CONNECTIONS": [
+    "machine.program_block_0 VPWR VGND VDD! VSS!",
+    "machine.program_block_0 VPWR VGND VDDARRAY! VSS!",
+    "machine.program_block_1 VPWR VGND VDD! VSS!",
+    "machine.program_block_1 VPWR VGND VDDARRAY! VSS!"
+  ],
+
+  "//": "The power grid generator cannot connect the blocks; ExtendPowerStripes does, with extra",
+  "//": "stripes over the blocks' cell arrays. The generator checks the connections before they",
+  "//": "are made, so it must not treat what it finds as an error.",
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+
+  "//": "Magic's design-rule check reports many errors inside the block. Tiny Tapeout's precheck",
+  "//": "runs the full KLayout rule deck on the finished layout instead.",
+  "RUN_MAGIC_DRC": 0,
+
+  "//": "Magic sees the power stripes that cross a block as overlapping it; in the layout they are",
+  "//": "what powers it.",
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",
@@ -90,8 +142,13 @@
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
 
-  "PDN_VPITCH": 50.0,
+  "//": "Power stripes spaced to match the memory blocks' power columns: 44.96 = 4 x the 11.24 um",
+  "//": "column pitch, 2.1 + 3.52 = 5.62 um from VPWR to VGND as in the block, and the first VPWR",
+  "//": "stripe centred 9.03 um from the left edge.",
+  "PDN_VPITCH": 44.96,
   "PDN_VWIDTH": 2.1,
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
 
   "//": "Clock",
   "RUN_CTS": 1,

@@ -487,7 +487,11 @@ let thread_of addr ~base =
 ;;
 
 let is_cfg addr = in_range addr ~base:0 ~size:Host.cfg_size
-let is_program addr = in_range addr ~base:(Host.program ~addr:0) ~size:Params.program_words
+let is_program addr = in_range addr ~base:(Host.program ~addr:0) ~size:(Params.pc_mask + 1)
+
+(** The word of the program memory that a program address or a host address names: the
+    memory repeats every [Params.program_words]. *)
+let program_word addr = addr land (Params.program_words - 1)
 
 let thread_status (th : Thread.t) : Host.Thread_status.t =
   { enabled = th.enabled
@@ -506,7 +510,7 @@ let host_read t ~addr =
   if is_cfg addr
   then cfg_read t ~addr
   else if is_program addr
-  then t.program.(addr - Host.program ~addr:0)
+  then t.program.(program_word addr)
   else if addr = Host.fifo_status
   then
     Array.foldi t.to_host ~init:0 ~f:(fun thread acc fifo ->
@@ -542,7 +546,7 @@ let host_write t ~addr ~data =
   if is_cfg addr
   then cfg_write t ~addr data
   else if is_program addr
-  then t.program.(addr - Host.program ~addr:0) <- data land 0xFFFF_FFFF
+  then t.program.(program_word addr) <- data land 0xFFFF_FFFF
   else if in_range addr ~base:(Host.slot ~index:0) ~size:Params.num_slots
   then t.slot_table.(addr - Host.slot ~index:0) <- data land (Params.num_threads - 1)
   else (
@@ -657,7 +661,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
     then note "fetch: skipped, the host is using the program memory"
     else if not ex_valid
     then note "fetch: skipped, the thread is executing";
-  let ex_instr = t.program.(fetching.pc) in
+  let ex_instr = t.program.(program_word fetching.pc) in
   (* Pins: when two threads change the same pin in the same cycle, the lower-numbered
      thread wins. *)
   let restart = Array.create ~len:Params.num_clocks false in
