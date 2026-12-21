@@ -88,34 +88,25 @@ let create () =
   let scope = Scope.create ~flatten_design:true () in
   let sim = Sim.create (Tt_top.create_with_debug scope) in
   let inputs = Cyclesim.inputs sim in
-  let before = Cyclesim.outputs ~clock_edge:Before sim in
-  (* Reset, with the SPI link idle. The model starts when the chip's registers are
-     released. *)
+  (* Reset, with the SPI link idle. The simulator's reset puts every register at its
+     reset value at once. It does not model the reset signal itself, which on the chip
+     holds the registers there until two clock edges after [rst_n] rises: the tests of
+     the generated Verilog, in [test/], cover that. *)
   let ui_in = 1 lsl Tt_top.spi_cs_n_pin in
   inputs.ena := Bits.vdd;
   inputs.ui_in := Bits.of_unsigned_int ~width:8 ui_in;
-  inputs.rst_n := Bits.gnd;
-  Cyclesim.cycle ~n:4 sim;
   inputs.rst_n := Bits.vdd;
-  Cyclesim.cycle sim;
-  while to_int before.debug.clear = 1 do
-    Cyclesim.cycle sim
-  done;
-  let t =
-    { sim
-    ; inputs
-    ; before
-    ; after = Cyclesim.outputs ~clock_edge:After sim
-    ; model = Model.create ()
-    ; ui_in
-    ; uio_in = 0
-    ; accesses = []
-    ; uo_trace = Queue.create ()
-    }
-  in
-  (* The cycle that ended the loop above was the first with the registers released. *)
-  ignore (Model.step_host t.model ~pins:(ui_in lsl 8) ~host:None : int);
-  t
+  Cyclesim.reset sim;
+  { sim
+  ; inputs
+  ; before = Cyclesim.outputs ~clock_edge:Before sim
+  ; after = Cyclesim.outputs ~clock_edge:After sim
+  ; model = Model.create ()
+  ; ui_in
+  ; uio_in = 0
+  ; accesses = []
+  ; uo_trace = Queue.create ()
+  }
 ;;
 
 (* {1 The host's side of the SPI link} *)

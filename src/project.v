@@ -2,7 +2,7 @@
 
 module thread_unit (
     clock,
-    clear,
+    reset,
     ticks,
     ticks_from_edge,
     pin_in,
@@ -95,7 +95,7 @@ module thread_unit (
 );
 
     input clock;
-    input clear;
+    input reset;
     input [7:0] ticks;
     input [7:0] ticks_from_edge;
     input [15:0] pin_in;
@@ -255,6 +255,7 @@ module thread_unit (
     wire signal_mux_31;
     reg signal_reg_7;
     wire signal_wire_17;
+    wire signal_const_21;
     wire signal_mux_32;
     wire signal_wire_18;
     wire signal_mux_33;
@@ -273,7 +274,7 @@ module thread_unit (
     wire signal_mux_37;
     reg signal_reg_9;
     wire signal_wire_21;
-    wire [2:0] signal_const_23;
+    wire [2:0] signal_const_24;
     wire [2:0] signal_mux_38;
     wire [2:0] signal_wire_22;
     wire [2:0] signal_mux_39;
@@ -304,10 +305,10 @@ module thread_unit (
     wire [15:0] signal_mux_53;
     reg [15:0] signal_reg_13;
     wire [15:0] signal_wire_30;
-    wire [15:0] signal_const_35;
+    wire [15:0] signal_const_36;
     wire [15:0] signal_mux_54;
     wire [15:0] signal_wire_31;
-    wire [15:0] signal_const_39;
+    wire [15:0] signal_const_40;
     wire signal_eq;
     wire signal_not_2;
     wire signal_or_1;
@@ -388,7 +389,7 @@ module thread_unit (
     wire [15:0] signal_mux_84;
     reg [15:0] signal_reg_22;
     wire [15:0] signal_wire_48;
-    wire [9:0] signal_const_54;
+    wire [9:0] signal_const_55;
     wire [9:0] signal_wire_49;
     wire [9:0] signal_mux_85;
     wire [9:0] signal_wire_50;
@@ -427,7 +428,7 @@ module thread_unit (
     assign signal_mux_1 = commit_0 ? signal_const : signal_wire_1;
     assign signal_mux_2 = signal_wire_60 ? signal_wire : signal_mux_1;
     assign signal_mux_3 = signal_wire_61 ? signal_mux : signal_mux_2;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg <= signal_const;
         else
@@ -440,7 +441,7 @@ module thread_unit (
     assign signal_mux_5 = commit_0 ? signal_const_3 : signal_wire_3;
     assign signal_mux_6 = signal_wire_60 ? signal_wire_2 : signal_mux_5;
     assign signal_mux_7 = signal_wire_61 ? signal_mux_4 : signal_mux_6;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_1 <= signal_const_3;
         else
@@ -452,7 +453,7 @@ module thread_unit (
     assign signal_mux_9 = commit_0 ? signal_const_3 : signal_wire_5;
     assign signal_mux_10 = signal_wire_60 ? signal_wire_4 : signal_mux_9;
     assign signal_mux_11 = signal_wire_61 ? signal_mux_8 : signal_mux_10;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_2 <= signal_const_3;
         else
@@ -465,7 +466,7 @@ module thread_unit (
     assign signal_mux_13 = commit_0 ? signal_const_9 : signal_wire_7;
     assign signal_mux_14 = signal_wire_60 ? signal_wire_6 : signal_mux_13;
     assign signal_mux_15 = signal_wire_61 ? signal_mux_12 : signal_mux_14;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_3 <= signal_const_9;
         else
@@ -477,7 +478,7 @@ module thread_unit (
     assign signal_mux_17 = commit_0 ? signal_const_9 : signal_wire_9;
     assign signal_mux_18 = signal_wire_60 ? signal_wire_8 : signal_mux_17;
     assign signal_mux_19 = signal_wire_61 ? signal_mux_16 : signal_mux_18;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_4 <= signal_const_9;
         else
@@ -490,7 +491,7 @@ module thread_unit (
     assign signal_mux_21 = deadline ? signal_wire_11 : signal_wire_12;
     assign signal_mux_22 = signal_wire_60 ? signal_wire_10 : signal_mux_21;
     assign signal_mux_23 = signal_wire_61 ? signal_mux_20 : signal_mux_22;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_5 <= signal_const_9;
         else
@@ -531,7 +532,7 @@ module thread_unit (
     assign signal_mux_26 = deadline ? signal_mux_25 : signal_wire_15;
     assign signal_mux_27 = signal_wire_60 ? signal_wire_13 : signal_mux_26;
     assign signal_mux_28 = signal_wire_61 ? signal_mux_24 : signal_mux_27;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_6 <= signal_const;
         else
@@ -542,13 +543,14 @@ module thread_unit (
     assign signal_wire_16 = executed$overrun;
     assign signal_mux_30 = signal_wire_60 ? signal_wire_16 : signal_wire_17;
     assign signal_mux_31 = signal_wire_61 ? signal_mux_29 : signal_mux_30;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_7 <= signal_const;
         else
             signal_reg_7 <= signal_mux_31;
     end
     assign signal_wire_17 = signal_reg_7;
+    assign signal_const_21 = 1'b1;
     assign signal_mux_32 = signal_wire_58 ? vdd : signal_mux_36;
     assign signal_wire_18 = executed$fresh;
     assign signal_mux_33 = signal_wire_58 ? signal_const : signal_mux_34;
@@ -557,7 +559,7 @@ module thread_unit (
     assign signal_and = signal_wire_20 & signal_not;
     assign signal_mux_34 = signal_wire_60 ? signal_wire_19 : signal_and;
     assign signal_mux_35 = signal_wire_61 ? signal_mux_33 : signal_mux_34;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_8 <= signal_const;
         else
@@ -570,24 +572,24 @@ module thread_unit (
     assign signal_or = signal_wire_21 | signal_and_2;
     assign signal_mux_36 = signal_wire_60 ? signal_wire_18 : signal_or;
     assign signal_mux_37 = signal_wire_61 ? signal_mux_32 : signal_mux_36;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
-            signal_reg_9 <= vdd;
+            signal_reg_9 <= signal_const_21;
         else
             signal_reg_9 <= signal_mux_37;
     end
     assign signal_wire_21 = signal_reg_9;
-    assign signal_const_23 = 3'b000;
-    assign signal_mux_38 = signal_wire_58 ? signal_const_23 : signal_mux_71;
+    assign signal_const_24 = 3'b000;
+    assign signal_mux_38 = signal_wire_58 ? signal_const_24 : signal_mux_71;
     assign signal_wire_22 = executed$clock;
-    assign signal_mux_39 = signal_wire_58 ? signal_const_23 : signal_mux_41;
+    assign signal_mux_39 = signal_wire_58 ? signal_const_24 : signal_mux_41;
     assign signal_wire_23 = executed$staged$clock;
-    assign signal_mux_40 = commit_0 ? signal_const_23 : signal_wire_24;
+    assign signal_mux_40 = commit_0 ? signal_const_24 : signal_wire_24;
     assign signal_mux_41 = signal_wire_60 ? signal_wire_23 : signal_mux_40;
     assign signal_mux_42 = signal_wire_61 ? signal_mux_39 : signal_mux_41;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
-            signal_reg_10 <= signal_const_23;
+            signal_reg_10 <= signal_const_24;
         else
             signal_reg_10 <= signal_mux_42;
     end
@@ -597,7 +599,7 @@ module thread_unit (
     assign signal_mux_44 = commit_0 ? signal_const : signal_wire_26;
     assign signal_mux_45 = signal_wire_60 ? signal_wire_25 : signal_mux_44;
     assign signal_mux_46 = signal_wire_61 ? signal_mux_43 : signal_mux_45;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_11 <= signal_const;
         else
@@ -610,7 +612,7 @@ module thread_unit (
     assign signal_wire_28 = executed$next_dur;
     assign signal_mux_49 = signal_wire_60 ? signal_wire_28 : signal_wire_29;
     assign signal_mux_50 = signal_wire_61 ? signal_mux_48 : signal_mux_49;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_12 <= signal_const_9;
         else
@@ -621,18 +623,18 @@ module thread_unit (
     assign signal_mux_51 = signal_and_3 ? signal_wire_29 : signal_wire_30;
     assign signal_mux_52 = signal_wire_60 ? signal_wire_27 : signal_mux_51;
     assign signal_mux_53 = signal_wire_61 ? signal_mux_47 : signal_mux_52;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_13 <= signal_const_9;
         else
             signal_reg_13 <= signal_mux_53;
     end
     assign signal_wire_30 = signal_reg_13;
-    assign signal_const_35 = 16'b0000000000000001;
+    assign signal_const_36 = 16'b0000000000000001;
     assign signal_mux_54 = signal_wire_58 ? signal_const_9 : signal_mux_57;
     assign signal_wire_31 = executed$elapsed;
-    assign signal_const_39 = 16'b1111111111111111;
-    assign signal_eq = signal_wire_32 == signal_const_39;
+    assign signal_const_40 = 16'b1111111111111111;
+    assign signal_eq = signal_wire_32 == signal_const_40;
     assign signal_not_2 = ~ signal_eq;
     assign signal_or_1 = signal_wire_39 | signal_not_2;
     assign signal_and_4 = tick & signal_or_1;
@@ -640,14 +642,14 @@ module thread_unit (
     assign signal_mux_56 = deadline ? signal_const_9 : signal_mux_55;
     assign signal_mux_57 = signal_wire_60 ? signal_wire_31 : signal_mux_56;
     assign signal_mux_58 = signal_wire_61 ? signal_mux_54 : signal_mux_57;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_14 <= signal_const_9;
         else
             signal_reg_14 <= signal_mux_58;
     end
     assign signal_wire_32 = signal_reg_14;
-    assign signal_add = signal_wire_32 + signal_const_35;
+    assign signal_add = signal_wire_32 + signal_const_36;
     assign signal_eq_1 = signal_add == signal_wire_30;
     assign signal_select_8 = signal_wire_33[7:7];
     assign signal_select_9 = signal_wire_33[6:6];
@@ -687,7 +689,7 @@ module thread_unit (
     assign signal_and_5 = signal_wire_36 & signal_not_3;
     assign signal_mux_62 = signal_wire_60 ? signal_wire_35 : signal_and_5;
     assign signal_mux_63 = signal_wire_61 ? signal_mux_61 : signal_mux_62;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_15 <= signal_const;
         else
@@ -700,7 +702,7 @@ module thread_unit (
     assign signal_and_6 = signal_wire_38 & signal_not_4;
     assign signal_mux_65 = signal_wire_60 ? signal_wire_37 : signal_and_6;
     assign signal_mux_66 = signal_wire_61 ? signal_mux_64 : signal_mux_65;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_16 <= signal_const;
         else
@@ -711,7 +713,7 @@ module thread_unit (
     assign signal_mux_67 = deadline ? signal_and_7 : signal_wire_39;
     assign signal_mux_68 = signal_wire_60 ? signal_wire_34 : signal_mux_67;
     assign signal_mux_69 = signal_wire_61 ? signal_mux_60 : signal_mux_68;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_17 <= signal_const;
         else
@@ -725,9 +727,9 @@ module thread_unit (
     assign signal_mux_70 = signal_and_9 ? signal_wire_24 : signal_wire_40;
     assign signal_mux_71 = signal_wire_60 ? signal_wire_22 : signal_mux_70;
     assign signal_mux_72 = signal_wire_61 ? signal_mux_38 : signal_mux_71;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
-            signal_reg_18 <= signal_const_23;
+            signal_reg_18 <= signal_const_24;
         else
             signal_reg_18 <= signal_mux_72;
     end
@@ -736,7 +738,7 @@ module thread_unit (
     assign signal_wire_41 = executed$regs_3;
     assign signal_mux_74 = signal_wire_60 ? signal_wire_41 : signal_wire_42;
     assign signal_mux_75 = signal_wire_61 ? signal_mux_73 : signal_mux_74;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_19 <= signal_const_9;
         else
@@ -747,7 +749,7 @@ module thread_unit (
     assign signal_wire_43 = executed$regs_2;
     assign signal_mux_77 = signal_wire_60 ? signal_wire_43 : signal_wire_44;
     assign signal_mux_78 = signal_wire_61 ? signal_mux_76 : signal_mux_77;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_20 <= signal_const_9;
         else
@@ -758,7 +760,7 @@ module thread_unit (
     assign signal_wire_45 = executed$regs_1;
     assign signal_mux_80 = signal_wire_60 ? signal_wire_45 : signal_wire_46;
     assign signal_mux_81 = signal_wire_61 ? signal_mux_79 : signal_mux_80;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_21 <= signal_const_9;
         else
@@ -769,22 +771,22 @@ module thread_unit (
     assign signal_wire_47 = executed$regs_0;
     assign signal_mux_83 = signal_wire_60 ? signal_wire_47 : signal_wire_48;
     assign signal_mux_84 = signal_wire_61 ? signal_mux_82 : signal_mux_83;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_22 <= signal_const_9;
         else
             signal_reg_22 <= signal_mux_84;
     end
     assign signal_wire_48 = signal_reg_22;
-    assign signal_const_54 = 10'b0000000000;
+    assign signal_const_55 = 10'b0000000000;
     assign signal_wire_49 = host_pc;
     assign signal_mux_85 = signal_wire_58 ? signal_wire_49 : signal_mux_86;
     assign signal_wire_50 = executed$pc;
     assign signal_mux_86 = signal_wire_60 ? signal_wire_50 : signal_wire_51;
     assign signal_mux_87 = signal_wire_61 ? signal_mux_85 : signal_mux_86;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
-            signal_reg_23 <= signal_const_54;
+            signal_reg_23 <= signal_const_55;
         else
             signal_reg_23 <= signal_mux_87;
     end
@@ -793,7 +795,7 @@ module thread_unit (
     assign signal_wire_52 = executed$fault;
     assign signal_mux_89 = signal_wire_60 ? signal_wire_52 : signal_wire_53;
     assign signal_mux_90 = signal_wire_61 ? signal_mux_88 : signal_mux_89;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_24 <= signal_const;
         else
@@ -804,14 +806,14 @@ module thread_unit (
     assign signal_wire_54 = executed$halted;
     assign signal_mux_92 = signal_wire_60 ? signal_wire_54 : signal_wire_55;
     assign signal_mux_93 = signal_wire_61 ? signal_mux_91 : signal_mux_92;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_25 <= signal_const;
         else
             signal_reg_25 <= signal_mux_93;
     end
     assign signal_wire_55 = signal_reg_25;
-    assign signal_wire_56 = clear;
+    assign signal_wire_56 = reset;
     assign signal_wire_57 = clock;
     assign vdd = 1'b1;
     assign gnd = 1'b0;
@@ -822,7 +824,7 @@ module thread_unit (
     assign signal_mux_95 = signal_wire_60 ? signal_wire_59 : signal_wire_62;
     assign signal_wire_61 = host_write;
     assign signal_mux_96 = signal_wire_61 ? signal_mux_94 : signal_mux_95;
-    always @(posedge signal_wire_57) begin
+    always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
             signal_reg_26 <= signal_const;
         else
@@ -888,7 +890,7 @@ module thread_unit (
 endmodule
 module clock_unit (
     clock,
-    clear,
+    reset,
     pin_in,
     rise,
     fall,
@@ -906,7 +908,7 @@ module clock_unit (
 );
 
     input clock;
-    input clear;
+    input reset;
     input [15:0] pin_in;
     input [15:0] rise;
     input [15:0] fall;
@@ -1042,7 +1044,7 @@ module clock_unit (
     wire signal_or_4;
     assign signal_or = edge_tick | resync;
     assign signal_const = 16'b0000000000000000;
-    always @(posedge signal_wire_7) begin
+    always @(posedge signal_wire_7 or posedge signal_wire_6) begin
         if (signal_wire_6)
             capture <= signal_const;
         else
@@ -1052,7 +1054,7 @@ module clock_unit (
     assign signal_const_1 = 2'b00;
     assign signal_eq = signal_wire_4 == signal_const_1;
     assign signal_and = signal_wire_5 & signal_eq;
-    always @(posedge signal_wire_7) begin
+    always @(posedge signal_wire_7 or posedge signal_wire_6) begin
         if (signal_wire_6)
             limit <= signal_const;
         else
@@ -1062,7 +1064,7 @@ module clock_unit (
     assign signal_const_5 = 2'b10;
     assign signal_eq_1 = signal_wire_4 == signal_const_5;
     assign signal_and_1 = signal_wire_5 & signal_eq_1;
-    always @(posedge signal_wire_7) begin
+    always @(posedge signal_wire_7 or posedge signal_wire_6) begin
         if (signal_wire_6)
             phase <= signal_const;
         else
@@ -1088,7 +1090,7 @@ module clock_unit (
     assign signal_wire = restart;
     assign signal_or_1 = signal_wire | edge_tick;
     assign signal_mux_3 = signal_or_1 ? signal_const : signal_mux_2;
-    always @(posedge signal_wire_7) begin
+    always @(posedge signal_wire_7 or posedge signal_wire_6) begin
         if (signal_wire_6)
             signal_reg <= signal_const;
         else
@@ -1277,10 +1279,10 @@ module clock_unit (
     assign signal_eq_6 = signal_wire_4 == signal_const_9;
     assign signal_wire_5 = write;
     assign signal_and_8 = signal_wire_5 & signal_eq_6;
-    assign signal_wire_6 = clear;
+    assign signal_wire_6 = reset;
     assign signal_wire_7 = clock;
     assign signal_wire_8 = write_data;
-    always @(posedge signal_wire_7) begin
+    always @(posedge signal_wire_7 or posedge signal_wire_6) begin
         if (signal_wire_6)
             ctrl <= signal_const;
         else
@@ -4114,7 +4116,7 @@ module execute (
 endmodule
 module word_fifo (
     clock,
-    clear,
+    reset,
     flush,
     push,
     push_data,
@@ -4126,7 +4128,7 @@ module word_fifo (
 );
 
     input clock;
-    input clear;
+    input reset;
     input flush;
     input push;
     input [15:0] push_data;
@@ -4186,7 +4188,7 @@ module word_fifo (
     assign signal_eq = signal_add == signal_const;
     assign signal_and = push_0 & signal_eq;
     assign signal_const_1 = 16'b0000000000000000;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg <= signal_const_1;
         else
@@ -4196,7 +4198,7 @@ module word_fifo (
     assign signal_const_2 = 2'b10;
     assign signal_eq_1 = signal_add == signal_const_2;
     assign signal_and_1 = push_0 & signal_eq_1;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg_1 <= signal_const_1;
         else
@@ -4206,7 +4208,7 @@ module word_fifo (
     assign signal_const_4 = 2'b01;
     assign signal_eq_2 = signal_add == signal_const_4;
     assign signal_and_2 = push_0 & signal_eq_2;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg_2 <= signal_const_1;
         else
@@ -4219,7 +4221,7 @@ module word_fifo (
     assign signal_eq_3 = signal_add == signal_const_6;
     assign signal_and_3 = push_0 & signal_eq_3;
     assign signal_wire = push_data;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg_3 <= signal_const_1;
         else
@@ -4228,7 +4230,7 @@ module word_fifo (
     end
     assign signal_add_1 = read_index + signal_const_4;
     assign signal_const_11 = 3'b000;
-    assign signal_wire_1 = clear;
+    assign signal_wire_1 = reset;
     assign signal_wire_2 = clock;
     assign signal_cat = { signal_const_6,
                           pop_0 };
@@ -4242,7 +4244,7 @@ module word_fifo (
     assign signal_add_2 = count_0 + signal_cat_1;
     assign signal_sub = signal_add_2 - signal_cat;
     assign signal_mux = signal_wire_5 ? signal_const_11 : signal_sub;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg_4 <= signal_const_11;
         else
@@ -4256,7 +4258,7 @@ module word_fifo (
     assign signal_mux_1 = pop_0 ? signal_add_1 : read_index;
     assign signal_wire_5 = flush;
     assign signal_mux_2 = signal_wire_5 ? signal_const_6 : signal_mux_1;
-    always @(posedge signal_wire_2) begin
+    always @(posedge signal_wire_2 or posedge signal_wire_1) begin
         if (signal_wire_1)
             signal_reg_5 <= signal_const_6;
         else
@@ -4283,7 +4285,7 @@ module word_fifo (
 endmodule
 module engine (
     clock,
-    clear,
+    reset,
     pins,
     host$valid,
     host$write,
@@ -4597,7 +4599,7 @@ module engine (
 );
 
     input clock;
-    input clear;
+    input reset;
     input [15:0] pins;
     input host$valid;
     input host$write;
@@ -6906,7 +6908,7 @@ module engine (
     assign signal_not_17 = ~ signal_wire_42;
     assign signal_and_7 = signal_wire_44 & signal_not_17;
     assign signal_mux_7 = signal_and_7 ? signal_or_3 : signal_const;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             rdata <= signal_const;
         else
@@ -6915,7 +6917,7 @@ module engine (
     assign signal_const_9 = 1'b0;
     assign signal_not_18 = ~ signal_wire_42;
     assign signal_and_8 = host_program & signal_not_18;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             read_program <= signal_const_9;
         else
@@ -7348,7 +7350,7 @@ module engine (
     word_fifo
         to_host_7
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_257),
           .push(signal_and_223),
           .push_data(signal_wire_4),
@@ -7367,7 +7369,7 @@ module engine (
     word_fifo
         to_host_6
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_263),
           .push(signal_and_227),
           .push_data(signal_wire_4),
@@ -7386,7 +7388,7 @@ module engine (
     word_fifo
         to_host_5
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_269),
           .push(signal_and_231),
           .push_data(signal_wire_4),
@@ -7405,7 +7407,7 @@ module engine (
     word_fifo
         to_host_4
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_275),
           .push(signal_and_235),
           .push_data(signal_wire_4),
@@ -7424,7 +7426,7 @@ module engine (
     word_fifo
         to_host_3
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_281),
           .push(signal_and_239),
           .push_data(signal_wire_4),
@@ -7443,7 +7445,7 @@ module engine (
     word_fifo
         to_host_2
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_287),
           .push(signal_and_243),
           .push_data(signal_wire_4),
@@ -7462,7 +7464,7 @@ module engine (
     word_fifo
         to_host_1
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_293),
           .push(signal_and_247),
           .push_data(signal_wire_4),
@@ -7485,7 +7487,7 @@ module engine (
     word_fifo
         to_host_0
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_299),
           .push(signal_and_251),
           .push_data(signal_wire_4),
@@ -7555,7 +7557,7 @@ module engine (
     word_fifo
         to_thread_7
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_257),
           .push(signal_and_255),
           .push_data(signal_select_467),
@@ -7577,7 +7579,7 @@ module engine (
     word_fifo
         to_thread_6
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_263),
           .push(signal_and_261),
           .push_data(signal_select_467),
@@ -7599,7 +7601,7 @@ module engine (
     word_fifo
         to_thread_5
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_269),
           .push(signal_and_267),
           .push_data(signal_select_467),
@@ -7621,7 +7623,7 @@ module engine (
     word_fifo
         to_thread_4
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_275),
           .push(signal_and_273),
           .push_data(signal_select_467),
@@ -7643,7 +7645,7 @@ module engine (
     word_fifo
         to_thread_3
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_281),
           .push(signal_and_279),
           .push_data(signal_select_467),
@@ -7665,7 +7667,7 @@ module engine (
     word_fifo
         to_thread_2
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_287),
           .push(signal_and_285),
           .push_data(signal_select_467),
@@ -7687,7 +7689,7 @@ module engine (
     word_fifo
         to_thread_1
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_293),
           .push(signal_and_291),
           .push_data(signal_select_467),
@@ -7715,7 +7717,7 @@ module engine (
     word_fifo
         to_thread_0
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .flush(signal_and_299),
           .push(signal_and_297),
           .push_data(signal_select_467),
@@ -7859,7 +7861,7 @@ module engine (
     assign signal_eq_96 = cfg_addr == signal_const_107;
     assign signal_and_300 = cfg_write & signal_eq_96;
     assign signal_select_174 = cfg_wdata[7:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             open_drain <= signal_const_104;
         else
@@ -7963,7 +7965,7 @@ module engine (
     assign signal_or_75 = signal_select_184 | signal_and_330;
     assign signal_mux_83 = signal_or_75 ? signal_or_62 : signal_mux_82;
     assign signal_mux_84 = signal_or_83 ? signal_or_61 : signal_mux_83;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg <= signal_const_104;
         else
@@ -8776,7 +8778,7 @@ module engine (
     thread_unit
         thread_7
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_64),
           .ticks_from_edge(signal_cat_63),
           .pin_in(pin_in),
@@ -8892,7 +8894,7 @@ module engine (
     thread_unit
         thread_6
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_66),
           .ticks_from_edge(signal_cat_65),
           .pin_in(pin_in),
@@ -9008,7 +9010,7 @@ module engine (
     thread_unit
         thread_5
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_68),
           .ticks_from_edge(signal_cat_67),
           .pin_in(pin_in),
@@ -9124,7 +9126,7 @@ module engine (
     thread_unit
         thread_4
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_70),
           .ticks_from_edge(signal_cat_69),
           .pin_in(pin_in),
@@ -9240,7 +9242,7 @@ module engine (
     thread_unit
         thread_3
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_72),
           .ticks_from_edge(signal_cat_71),
           .pin_in(pin_in),
@@ -9421,7 +9423,7 @@ module engine (
     clock_unit
         clock_0
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9445,7 +9447,7 @@ module engine (
     clock_unit
         clock_1
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9469,7 +9471,7 @@ module engine (
     clock_unit
         clock_2
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9493,7 +9495,7 @@ module engine (
     clock_unit
         clock_3
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9517,7 +9519,7 @@ module engine (
     clock_unit
         clock_4
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9551,7 +9553,7 @@ module engine (
     clock_unit
         clock_5
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9578,7 +9580,7 @@ module engine (
     thread_unit
         thread_2
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_74),
           .ticks_from_edge(signal_cat_73),
           .pin_in(pin_in),
@@ -9693,7 +9695,7 @@ module engine (
     assign signal_and_361 = signal_and_360 & signal_not_47;
     assign signal_and_362 = signal_and_361 & signal_not_46;
     assign fetch = signal_and_362 & signal_not_45;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_1 <= signal_const_9;
         else
@@ -9716,7 +9718,7 @@ module engine (
     clock_unit
         clock_6
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -9743,7 +9745,7 @@ module engine (
     thread_unit
         thread_1
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_75),
           .ticks_from_edge(signal_cat_62),
           .pin_in(pin_in),
@@ -9841,7 +9843,7 @@ module engine (
     assign signal_and_369 = host_slot & signal_wire_42;
     assign signal_and_370 = signal_and_369 & signal_eq_130;
     assign signal_select_482 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_2 <= signal_const_14;
         else
@@ -9854,7 +9856,7 @@ module engine (
     assign signal_and_371 = host_slot & signal_wire_42;
     assign signal_and_372 = signal_and_371 & signal_eq_131;
     assign signal_select_484 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_3 <= signal_const_63;
         else
@@ -9867,7 +9869,7 @@ module engine (
     assign signal_and_373 = host_slot & signal_wire_42;
     assign signal_and_374 = signal_and_373 & signal_eq_132;
     assign signal_select_486 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_4 <= signal_const_55;
         else
@@ -9880,7 +9882,7 @@ module engine (
     assign signal_and_375 = host_slot & signal_wire_42;
     assign signal_and_376 = signal_and_375 & signal_eq_133;
     assign signal_select_488 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_5 <= signal_const_47;
         else
@@ -9893,7 +9895,7 @@ module engine (
     assign signal_and_377 = host_slot & signal_wire_42;
     assign signal_and_378 = signal_and_377 & signal_eq_134;
     assign signal_select_490 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_6 <= signal_const_39;
         else
@@ -9906,7 +9908,7 @@ module engine (
     assign signal_and_379 = host_slot & signal_wire_42;
     assign signal_and_380 = signal_and_379 & signal_eq_135;
     assign signal_select_492 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_7 <= signal_const_31;
         else
@@ -9919,7 +9921,7 @@ module engine (
     assign signal_and_381 = host_slot & signal_wire_42;
     assign signal_and_382 = signal_and_381 & signal_eq_136;
     assign signal_select_494 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_8 <= signal_const_23;
         else
@@ -9932,7 +9934,7 @@ module engine (
     assign signal_and_383 = host_slot & signal_wire_42;
     assign signal_and_384 = signal_and_383 & signal_eq_137;
     assign signal_select_496 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_9 <= signal_const_11;
         else
@@ -9945,7 +9947,7 @@ module engine (
     assign signal_and_385 = host_slot & signal_wire_42;
     assign signal_and_386 = signal_and_385 & signal_eq_138;
     assign signal_select_498 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_10 <= signal_const_14;
         else
@@ -9958,7 +9960,7 @@ module engine (
     assign signal_and_387 = host_slot & signal_wire_42;
     assign signal_and_388 = signal_and_387 & signal_eq_139;
     assign signal_select_500 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_11 <= signal_const_63;
         else
@@ -9971,7 +9973,7 @@ module engine (
     assign signal_and_389 = host_slot & signal_wire_42;
     assign signal_and_390 = signal_and_389 & signal_eq_140;
     assign signal_select_502 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_12 <= signal_const_55;
         else
@@ -9984,7 +9986,7 @@ module engine (
     assign signal_and_391 = host_slot & signal_wire_42;
     assign signal_and_392 = signal_and_391 & signal_eq_141;
     assign signal_select_504 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_13 <= signal_const_47;
         else
@@ -9997,7 +9999,7 @@ module engine (
     assign signal_and_393 = host_slot & signal_wire_42;
     assign signal_and_394 = signal_and_393 & signal_eq_142;
     assign signal_select_506 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_14 <= signal_const_39;
         else
@@ -10010,7 +10012,7 @@ module engine (
     assign signal_and_395 = host_slot & signal_wire_42;
     assign signal_and_396 = signal_and_395 & signal_eq_143;
     assign signal_select_508 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_15 <= signal_const_31;
         else
@@ -10023,7 +10025,7 @@ module engine (
     assign signal_and_397 = host_slot & signal_wire_42;
     assign signal_and_398 = signal_and_397 & signal_eq_144;
     assign signal_select_510 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_16 <= signal_const_23;
         else
@@ -10043,7 +10045,7 @@ module engine (
     assign signal_and_400 = signal_and_399 & signal_eq_145;
     assign signal_wire_45 = host$wdata;
     assign signal_select_513 = signal_wire_45[2:0];
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_17 <= signal_const_11;
         else
@@ -10052,7 +10054,7 @@ module engine (
     end
     assign signal_add = slot + signal_const_173;
     assign signal_wire_46 = signal_add;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             slot <= signal_const_143;
         else
@@ -10094,7 +10096,7 @@ module engine (
             fetch_thread <= signal_reg_2;
         endcase
     end
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_18 <= signal_const_11;
         else
@@ -10226,7 +10228,7 @@ module engine (
     assign signal_select_515 = signal_wire_48[7:7];
     assign signal_not_49 = ~ pin_in;
     assign signal_and_404 = signal_not_49 & prev_in;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             prev_in <= signal_const_3;
         else
@@ -10235,13 +10237,13 @@ module engine (
     assign signal_not_50 = ~ prev_in;
     assign signal_and_405 = pin_in & signal_not_50;
     assign signal_wire_49 = pins;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             sync0 <= signal_const_3;
         else
             sync0 <= signal_wire_49;
     end
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             pin_in <= signal_const_3;
         else
@@ -10250,7 +10252,7 @@ module engine (
     clock_unit
         clock_7
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
@@ -10274,12 +10276,12 @@ module engine (
                              signal_select_460,
                              signal_select_457,
                              signal_select_454 };
-    assign signal_wire_50 = clear;
+    assign signal_wire_50 = reset;
     assign signal_wire_51 = clock;
     thread_unit
         thread_0
         ( .clock(signal_wire_51),
-          .clear(signal_wire_50),
+          .reset(signal_wire_50),
           .ticks(signal_cat_77),
           .ticks_from_edge(signal_cat_60),
           .pin_in(pin_in),
@@ -10372,7 +10374,7 @@ module engine (
     assign signal_select_517 = signal_inst_32[408:408];
     assign signal_or_83 = signal_select_517 | signal_and_26;
     assign signal_mux_115 = signal_or_83 ? signal_or_4 : signal_mux_31;
-    always @(posedge signal_wire_51) begin
+    always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_19 <= signal_const_3;
         else
@@ -10687,7 +10689,7 @@ module engine (
 endmodule
 module machine (
     clock,
-    clear,
+    reset,
     pins,
     host$valid,
     host$write,
@@ -10997,7 +10999,7 @@ module machine (
 );
 
     input clock;
-    input clear;
+    input reset;
     input [15:0] pins;
     input host$valid;
     input host$write;
@@ -11943,12 +11945,12 @@ module machine (
     assign signal_wire_3 = host$write;
     assign signal_wire_4 = host$valid;
     assign signal_wire_5 = pins;
-    assign signal_wire_6 = clear;
+    assign signal_wire_6 = reset;
     assign signal_wire_7 = clock;
     engine
         engine
         ( .clock(signal_wire_7),
-          .clear(signal_wire_6),
+          .reset(signal_wire_6),
           .pins(signal_wire_5),
           .host$valid(signal_wire_4),
           .host$write(signal_wire_3),
@@ -12565,7 +12567,7 @@ module machine (
 endmodule
 module spi_host (
     clock,
-    clear,
+    reset,
     cs_n,
     sck,
     mosi,
@@ -12579,7 +12581,7 @@ module spi_host (
 );
 
     input clock;
-    input clear;
+    input reset;
     input cs_n;
     input sck;
     input mosi;
@@ -12643,8 +12645,10 @@ module spi_host (
     wire [4:0] signal_const_13;
     wire signal_eq;
     wire signal_mux_16;
+    wire vdd;
     wire signal_mux_17;
     reg signal_cases_6;
+    wire gnd;
     wire signal_mux_18;
     wire signal_wire_6;
     reg host_valid;
@@ -12658,7 +12662,7 @@ module spi_host (
     wire [1:0] signal_const_14;
     wire [1:0] signal_mux_21;
     wire [1:0] signal_mux_22;
-    wire [1:0] signal_const_27;
+    wire [1:0] signal_const_29;
     wire [1:0] signal_const_21;
     wire signal_select_6;
     wire [1:0] signal_mux_23;
@@ -12686,7 +12690,7 @@ module spi_host (
     reg narrow;
     wire signal_mux_29;
     wire [4:0] signal_mux_30;
-    wire [4:0] signal_const_29;
+    wire [4:0] signal_const_31;
     wire [4:0] signal_add_1;
     wire [4:0] signal_mux_31;
     reg [4:0] signal_cases_8;
@@ -12699,14 +12703,13 @@ module spi_host (
     reg [1:0] signal_cases_9;
     reg signal_reg_1;
     wire signal_not_1;
-    wire gnd;
     wire signal_wire_12;
     reg signal_reg_2;
     reg sck_0;
     wire signal_and_1;
     wire rise;
     wire [1:0] signal_mux_35;
-    wire vdd;
+    wire signal_const_36;
     wire signal_wire_13;
     wire signal_wire_14;
     wire signal_wire_15;
@@ -12718,7 +12721,7 @@ module spi_host (
     wire [1:0] signal_wire_16;
     (* fsm_encoding="one_hot" *)
     reg [1:0] phase;
-    wire [1:0] signal_const_32;
+    wire [1:0] signal_const_38;
     wire signal_eq_5;
     wire signal_and_2;
     reg signal_reg_5;
@@ -12739,7 +12742,7 @@ module spi_host (
     end
     assign signal_mux_2 = rise ? signal_cases : host_wdata;
     assign signal_wire = signal_mux_2;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             host_wdata <= signal_const;
         else
@@ -12761,7 +12764,7 @@ module spi_host (
     end
     assign signal_mux_6 = rise ? signal_cases_1 : increment;
     assign signal_wire_1 = signal_mux_6;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             increment <= signal_const_4;
         else
@@ -12788,7 +12791,7 @@ module spi_host (
     end
     assign signal_mux_9 = rise ? signal_cases_2 : addr;
     assign signal_wire_2 = signal_mux_9;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             addr <= signal_const_2;
         else
@@ -12807,7 +12810,7 @@ module spi_host (
     end
     assign signal_mux_11 = rise ? signal_cases_3 : host_addr;
     assign signal_wire_3 = signal_mux_11;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             host_addr <= signal_const_2;
         else
@@ -12843,7 +12846,7 @@ module spi_host (
     end
     assign signal_mux_15 = rise ? signal_cases_5 : host_write;
     assign signal_wire_5 = signal_mux_15;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             host_write <= signal_const_4;
         else
@@ -12853,6 +12856,7 @@ module spi_host (
     assign signal_const_13 = 5'b00000;
     assign signal_eq = count == signal_const_13;
     assign signal_mux_16 = signal_eq ? vdd : gnd;
+    assign vdd = 1'b1;
     assign signal_mux_17 = signal_mux_29 ? vdd : gnd;
     always @* begin
         case (phase)
@@ -12864,16 +12868,17 @@ module spi_host (
             signal_cases_6 <= gnd;
         endcase
     end
+    assign gnd = 1'b0;
     assign signal_mux_18 = rise ? signal_cases_6 : gnd;
     assign signal_wire_6 = signal_mux_18;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             host_valid <= signal_const_4;
         else
             host_valid <= signal_wire_6;
     end
     assign signal_and = host_valid & signal_not;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             read_done <= signal_const_4;
         else
@@ -12882,7 +12887,7 @@ module spi_host (
     assign signal_mux_19 = read_done ? signal_mux_12 : shift_out;
     assign signal_mux_20 = rise ? signal_cases_4 : signal_mux_19;
     assign signal_wire_7 = signal_mux_20;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             shift_out <= signal_const;
         else
@@ -12891,11 +12896,11 @@ module spi_host (
     assign signal_select_5 = shift_out[31:31];
     assign signal_const_14 = 2'b00;
     assign signal_mux_21 = signal_mux_29 ? signal_const_21 : phase;
-    assign signal_mux_22 = signal_eq_1 ? signal_const_32 : phase;
-    assign signal_const_27 = 2'b01;
+    assign signal_mux_22 = signal_eq_1 ? signal_const_38 : phase;
+    assign signal_const_29 = 2'b01;
     assign signal_const_21 = 2'b10;
     assign signal_select_6 = signal_cat_4[15:15];
-    assign signal_mux_23 = signal_select_6 ? signal_const_27 : signal_const_21;
+    assign signal_mux_23 = signal_select_6 ? signal_const_29 : signal_const_21;
     assign signal_const_15 = 5'b01111;
     assign signal_mux_24 = signal_mux_29 ? signal_const_13 : signal_add_1;
     assign signal_const_20 = 5'b00111;
@@ -12905,21 +12910,21 @@ module spi_host (
     assign signal_const_24 = 5'b11111;
     assign signal_eq_3 = count == signal_const_24;
     assign signal_wire_8 = mosi;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            signal_reg <= gnd;
+            signal_reg <= signal_const_4;
         else
             signal_reg <= signal_wire_8;
     end
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            mosi_0 <= gnd;
+            mosi_0 <= signal_const_4;
         else
             mosi_0 <= signal_reg;
     end
     assign signal_mux_26 = rise ? signal_cat_4 : shift_in;
     assign signal_wire_9 = signal_mux_26;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             shift_in <= signal_const;
         else
@@ -12940,7 +12945,7 @@ module spi_host (
     end
     assign signal_mux_28 = rise ? signal_cases_7 : narrow;
     assign signal_wire_10 = signal_mux_28;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             narrow <= signal_const_4;
         else
@@ -12948,8 +12953,8 @@ module spi_host (
     end
     assign signal_mux_29 = narrow ? signal_eq_2 : signal_eq_3;
     assign signal_mux_30 = signal_mux_29 ? signal_const_13 : signal_add_1;
-    assign signal_const_29 = 5'b00001;
-    assign signal_add_1 = count + signal_const_29;
+    assign signal_const_31 = 5'b00001;
+    assign signal_add_1 = count + signal_const_31;
     assign signal_mux_31 = signal_eq_4 ? signal_const_13 : signal_add_1;
     always @* begin
         case (phase)
@@ -12968,7 +12973,7 @@ module spi_host (
     assign signal_mux_32 = rise ? signal_cases_8 : count;
     assign signal_mux_33 = signal_not_2 ? signal_const_13 : signal_mux_32;
     assign signal_wire_11 = signal_mux_33;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             count <= signal_const_13;
         else
@@ -12988,43 +12993,42 @@ module spi_host (
             signal_cases_9 <= phase;
         endcase
     end
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             signal_reg_1 <= signal_const_4;
         else
             signal_reg_1 <= sck_0;
     end
     assign signal_not_1 = ~ signal_reg_1;
-    assign gnd = 1'b0;
     assign signal_wire_12 = sck;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            signal_reg_2 <= gnd;
+            signal_reg_2 <= signal_const_4;
         else
             signal_reg_2 <= signal_wire_12;
     end
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            sck_0 <= gnd;
+            sck_0 <= signal_const_4;
         else
             sck_0 <= signal_reg_2;
     end
     assign signal_and_1 = active_0 & sck_0;
     assign rise = signal_and_1 & signal_not_1;
     assign signal_mux_35 = rise ? signal_cases_9 : phase;
-    assign vdd = 1'b1;
-    assign signal_wire_13 = clear;
+    assign signal_const_36 = 1'b1;
+    assign signal_wire_13 = reset;
     assign signal_wire_14 = clock;
     assign signal_wire_15 = cs_n;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            signal_reg_3 <= vdd;
+            signal_reg_3 <= signal_const_36;
         else
             signal_reg_3 <= signal_wire_15;
     end
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
-            signal_reg_4 <= vdd;
+            signal_reg_4 <= signal_const_36;
         else
             signal_reg_4 <= signal_reg_3;
     end
@@ -13032,16 +13036,16 @@ module spi_host (
     assign signal_not_2 = ~ active_0;
     assign signal_mux_36 = signal_not_2 ? signal_const_14 : signal_mux_35;
     assign signal_wire_16 = signal_mux_36;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             phase <= signal_const_14;
         else
             phase <= signal_wire_16;
     end
-    assign signal_const_32 = 2'b11;
-    assign signal_eq_5 = signal_const_32 == phase;
+    assign signal_const_38 = 2'b11;
+    assign signal_eq_5 = signal_const_38 == phase;
     assign signal_and_2 = signal_eq_5 & signal_select_5;
-    always @(posedge signal_wire_14) begin
+    always @(posedge signal_wire_14 or posedge signal_wire_13) begin
         if (signal_wire_13)
             signal_reg_5 <= signal_const_4;
         else
@@ -13100,10 +13104,13 @@ module tt_um_sheppylab_protocol_emulator (
     wire [7:0] signal_wire_1;
     wire [7:0] signal_wire_2;
     wire [15:0] signal_cat;
+    wire signal_const;
     wire signal_wire_3;
     wire signal_not;
+    wire vdd;
     reg signal_reg;
-    reg clear;
+    reg released;
+    wire reset;
     wire signal_wire_4;
     wire [2543:0] signal_inst_1;
     wire [15:0] signal_select_19;
@@ -13133,7 +13140,7 @@ module tt_um_sheppylab_protocol_emulator (
     spi_host
         spi_host
         ( .clock(signal_wire_4),
-          .clear(clear),
+          .reset(reset),
           .cs_n(signal_select_17),
           .sck(signal_select_16),
           .mosi(signal_select_15),
@@ -13149,19 +13156,28 @@ module tt_um_sheppylab_protocol_emulator (
     assign signal_wire_2 = ui_in;
     assign signal_cat = { signal_wire_2,
                           signal_wire_1 };
+    assign signal_const = 1'b0;
     assign signal_wire_3 = rst_n;
     assign signal_not = ~ signal_wire_3;
-    always @(posedge signal_wire_4) begin
-        signal_reg <= signal_not;
+    assign vdd = 1'b1;
+    always @(posedge signal_wire_4 or posedge signal_not) begin
+        if (signal_not)
+            signal_reg <= signal_const;
+        else
+            signal_reg <= vdd;
     end
-    always @(posedge signal_wire_4) begin
-        clear <= signal_reg;
+    always @(posedge signal_wire_4 or posedge signal_not) begin
+        if (signal_not)
+            released <= signal_const;
+        else
+            released <= signal_reg;
     end
+    assign reset = ~ released;
     assign signal_wire_4 = clk;
     machine
         machine
         ( .clock(signal_wire_4),
-          .clear(clear),
+          .reset(reset),
           .pins(signal_cat),
           .host$valid(signal_select_18),
           .host$write(signal_select_13),

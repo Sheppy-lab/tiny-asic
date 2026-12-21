@@ -75,7 +75,7 @@ let create
   let next =
     Thread.Of_signal.mux2 host_write (Thread.Of_signal.mux2 host_run started stopped) stepped
   in
-  Thread.Of_signal.assign q (Thread.Of_signal.reg spec ~clear_to:(Thread.reset ()) next);
+  Thread.Of_signal.assign q (Thread.Of_signal.reg spec ~reset_to:Thread.reset_value next);
   { state = q; after_deadline; commit }
 ;;
 

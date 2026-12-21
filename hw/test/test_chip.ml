@@ -106,5 +106,5 @@ let%expect_test "SPI link: random transactions at random speeds" =
              if narrow then rdata land 0xFFFF else rdata)))
   done;
   printf "%d transactions, %d cycles\n" transactions (Model.cycle t.model);
-  [%expect {| 300 transactions, 277924 cycles |}]
+  [%expect {| 300 transactions, 277923 cycles |}]
 ;;

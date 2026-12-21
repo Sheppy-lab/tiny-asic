@@ -11,7 +11,7 @@ open Spec
 
 module I = struct
   type 'a t =
-    { clocking : 'a Clocking.t
+    { clocking : 'a State.Clocking.t
     ; cs_n : 'a
     ; sck : 'a
     ; mosi : 'a
@@ -40,10 +40,10 @@ module Phase = struct
 end
 
 let create scope ({ clocking; cs_n; sck; mosi; rdata } : _ I.t) : _ O.t =
-  let spec = Clocking.to_spec clocking in
+  let spec = State.Clocking.to_spec clocking in
   (* Two flip-flops bring each input into the chip's clock domain. *)
-  let synchronise ?(idle = gnd) pin = reg spec ~clear_to:idle (reg spec ~clear_to:idle pin) in
-  let%hw active = ~:(synchronise ~idle:vdd cs_n) in
+  let synchronise ?(idle = Bits.gnd) pin = reg spec ~reset_to:idle (reg spec ~reset_to:idle pin) in
+  let%hw active = ~:(synchronise ~idle:Bits.vdd cs_n) in
   let%hw sck = synchronise sck in
   let%hw mosi = synchronise mosi in
   let%hw rise = active &: sck &: ~:(reg spec sck) in

@@ -266,7 +266,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     List.init Params.num_slots ~f:(fun index ->
       reg
         spec
-        ~clear_to:(of_unsigned_int ~width:thread_index_bits (index % Params.num_threads))
+        ~reset_to:(Bits.of_unsigned_int ~width:thread_index_bits (index % Params.num_threads))
         ~enable:(host_slot &: host.write &: (host.addr.:[slot_index_bits - 1, 0] ==:. index))
         host.wdata.:[thread_index_bits - 1, 0])
   in

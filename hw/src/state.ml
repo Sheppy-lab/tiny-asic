@@ -16,6 +16,19 @@ let slot_index_bits = Int.ceil_log2 Params.num_slots
 let fifo_count_bits = Int.ceil_log2 (Params.fifo_depth + 1)
 let instruction_bits = 32
 
+(** The chip's clock and reset. Every register is reset through its flip-flop's own reset
+    pin: [reset] takes hold at once, with or without a clock. [Tt_top] makes sure it ends
+    in step with the clock. *)
+module Clocking = struct
+  type 'a t =
+    { clock : 'a
+    ; reset : 'a
+    }
+  [@@deriving hardcaml]
+
+  let to_spec { clock; reset } = Signal.Reg_spec.create ~clock ~reset ()
+end
+
 (** Changes a thread has staged, to be applied together on its deadline. *)
 module Staged = struct
   type 'a t =
@@ -56,8 +69,10 @@ module Thread = struct
     }
   [@@deriving hardcaml]
 
-  (** A thread that has just been reset. *)
+  (** A thread that has just been reset: as signals, and as the registers' reset values. *)
   let reset () = { (Of_signal.zero ()) with fresh = Signal.vdd }
+
+  let reset_value = { (map port_widths ~f:Bits.zero) with fresh = Bits.vdd }
 end
 
 module Clock = struct

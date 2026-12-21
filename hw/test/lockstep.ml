@@ -25,9 +25,9 @@ let create () =
   let scope = Scope.create ~flatten_design:true () in
   let sim = Sim.create (Machine.create scope) in
   let inputs = Cyclesim.inputs sim in
-  inputs.clocking.clear := Bits.vdd;
-  Cyclesim.cycle sim;
-  inputs.clocking.clear := Bits.gnd;
+  (* Puts every register at its reset value, as the reset signal does on the chip. *)
+  Cyclesim.reset sim;
+  inputs.clocking.reset := Bits.gnd;
   { sim
   ; inputs
   ; outputs = Cyclesim.outputs ~clock_edge:After sim

@@ -45,7 +45,7 @@ end
 (** What the tests look at inside the chip. *)
 module Debug = struct
   type 'a t =
-    { clear : 'a
+    { reset : 'a
     ; host : 'a Engine.Host_bus.t
     ; host_rdata : 'a [@bits Host.data_bits]
     ; state : 'a Engine.All_state.t
@@ -67,10 +67,12 @@ let create_with_debug
   ({ clk; rst_n; ena = _; ui_in; uio_in } : _ I.t)
   : _ O_with_debug.t
   =
-  (* [rst_n] comes from a pad and is not synchronous to [clk]. Two flip-flops turn it into
-     a clean, active-high synchronous clear. *)
-  let%hw clear = pipeline (Reg_spec.create ~clock:clk ()) ~n:2 ~:rst_n in
-  let clocking = { Clocking.clock = clk; clear } in
+  (* [rst_n] comes from a pad and is not synchronous to [clk]. The chip's reset starts the
+     moment [rst_n] goes low, clock or no clock, and ends two clock edges after [rst_n]
+     goes high, so that every register leaves reset on the same edge. *)
+  let%hw released = pipeline (Reg_spec.create ~clock:clk ~reset:(~:rst_n) ()) ~n:2 vdd in
+  let%hw reset = ~:released in
+  let clocking = { State.Clocking.clock = clk; reset } in
   let host_rdata = wire Host.data_bits in
   let spi =
     Spi_host.hierarchical
@@ -92,7 +94,7 @@ let create_with_debug
     |> concat_lsb
   in
   { pins = { uo_out; uio_out = machine.pin_out.:[7, 0]; uio_oe = machine.pin_oe }
-  ; debug = { clear; host = spi.host; host_rdata; state = machine.state }
+  ; debug = { reset; host = spi.host; host_rdata; state = machine.state }
   }
 ;;
 

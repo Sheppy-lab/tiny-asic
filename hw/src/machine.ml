@@ -33,7 +33,7 @@ let create ?(program_words = Params.program_words) scope ({ clocking; pins; host
   assert (Int.is_pow2 program_words && program_words <= Params.program_words);
   let program_rdata = wire instruction_bits in
   let engine = Engine.hierarchical scope { clocking; pins; host; program_rdata } in
-  let clock = Clocking.clock clocking in
+  let clock = clocking.clock in
   let address = engine.program.addr.:[Int.ceil_log2 program_words - 1, 0] in
   let read =
     Ram.create
