@@ -23,6 +23,7 @@
 .def LOW   c0                     ; quarter-bit ticks
 .def HIGH  c1                     ; quarter-bit ticks, counted only while SCL is high
 
+        use   LOW                 ; a thread starts out on c0, which may be someone else's
 next:   pull  y                   ; wait for the host, holding SCL low between bytes
         rebase
         and   x, y, 1

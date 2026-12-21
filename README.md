@@ -21,9 +21,9 @@ bit-level hardware for multi-megabit protocols, more protocols, and the document
 | --- | --- |
 | `hw/spec/` | The definition of the machine, in plain OCaml: instruction set (`isa.ml`), configuration registers (`cfg.ml`), host registers (`host.ml`), SPI protocol (`spi.ml`), assembler (`asm.ml`) and a cycle-accurate reference model (`model.ml`). |
 | `hw/spec_test/` | Tests of the above. |
-| `hw/programs/` | Protocol programs in assembly: UART, SPI master, I2C master, WS2812 LEDs. |
+| `hw/programs/` | Protocol programs in assembly: UART, SPI master, I2C master, WS2812 LEDs. Each names its pins and clocks with `.def`; the assembler's `-def` option overrides them, so that several programs run side by side on different pins and clocks. |
 | `hw/src/` | The hardware, written in Hardcaml (OCaml). |
-| `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. |
+| `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. `test_together.ml` runs five of the programs at once: LEDs, UART both ways, SPI and I2C, each against a model of its device. |
 | `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
 | `hw/bin/` | Commands: the Verilog generator and the assembler. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |

@@ -34,7 +34,7 @@ let%expect_test "over SPI: load a program, read it back, run it, feed it" =
   print_s [%sexp (status : Host.Thread_status.t)];
   [%expect {|
     ((enabled true) (halted false) (fault false) (overrun false) (sealed false)
-     (armed false) (pc 1))
+     (armed false) (pc 2))
     |}]
 ;;
 

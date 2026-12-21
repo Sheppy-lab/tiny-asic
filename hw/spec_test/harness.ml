@@ -3,8 +3,8 @@
 open! Core
 open Spec
 
-let program ?origin name =
-  In_channel.read_all (Filename.concat "../programs" name) |> Asm.assemble_exn ?origin
+let program ?origin ?defs name =
+  In_channel.read_all (Filename.concat "../programs" name) |> Asm.assemble_exn ?origin ?defs
 ;;
 
 let load model (program : Asm.Program.t) =

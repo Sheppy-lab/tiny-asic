@@ -10,6 +10,8 @@
    - Pins: uio0-uio7 (bidirectional), uo0-uo7 (outputs), ui0-ui7 (inputs).
    - Numbers: decimal, 0x hex or 0b binary. A label can be used wherever an address can.
    - [.def NAME text] makes NAME stand for one operand, for example [.def TX uo4].
+     Whoever assembles the program can give definitions of their own, which win over the
+     program's: that is how two programs written for clock c0 run side by side.
    - [for N] or [for x]: the instruction lasts that many ticks of the thread's clock. *)
 
 open! Core
@@ -78,8 +80,12 @@ let indexed ~prefix ~count s =
      | Some _ | None -> None)
 ;;
 
-let assemble_exn ?(origin = 0) source =
+let assemble_exn ?(origin = 0) ?(defs = []) source =
   let aliases = Hashtbl.create (module String) in
+  List.iter defs ~f:(fun (name, value) ->
+    if not (is_identifier name) then fail "bad name %S" name;
+    Hashtbl.set aliases ~key:name ~data:value);
+  let given name = List.Assoc.mem defs name ~equal:String.equal in
   let labels = Hashtbl.create (module String) in
   (* First pass: find labels and definitions, and number the instructions. *)
   let lines =
@@ -99,7 +105,7 @@ let assemble_exn ?(origin = 0) source =
       | [] -> ()
       | [ ".def"; name; value ] ->
         if not (is_identifier name) then fail "bad name %S" name;
-        Hashtbl.set aliases ~key:name ~data:value
+        if not (given name) then Hashtbl.set aliases ~key:name ~data:value
       | ".def" :: _ -> fail ".def takes a name and one operand"
       | directive :: _ when String.is_prefix directive ~prefix:"." ->
         fail "unknown directive %S" directive
@@ -252,8 +258,8 @@ let assemble_exn ?(origin = 0) source =
   }
 ;;
 
-let assemble ?origin source =
-  match assemble_exn ?origin source with
+let assemble ?origin ?defs source =
+  match assemble_exn ?origin ?defs source with
   | program -> Ok program
   | exception Failure message -> Or_error.error_string message
 ;;

@@ -5,7 +5,8 @@
 .def TX   uo4
 .def BIT  c0
 
-        set   TX, 1      for 1    ; idle level
+        use   BIT
+        set   TX, 1      for 1    ; idle level, for at least one bit time
 next:   pull  osr                 ; wait for a byte from the host
         use   BIT, restart        ; the bit clock starts counting at the start bit
         rebase                    ; if we had to wait for the host, time restarts here

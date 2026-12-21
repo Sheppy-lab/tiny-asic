@@ -47,7 +47,7 @@ let%expect_test "UART: one thread transmits, another receives what it sent" =
   print_s [%sexp (Lockstep.status t ~thread:1 : Host.Thread_status.t)];
   [%expect {|
     ((enabled true) (halted false) (fault false) (overrun false) (sealed false)
-     (armed false) (pc 1))
+     (armed false) (pc 2))
     ((enabled true) (halted false) (fault false) (overrun false) (sealed true)
      (armed true) (pc 69))
     |}]

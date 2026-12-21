@@ -146,6 +146,9 @@ async def uart_receive_byte(dut, bit_ns):
 
 
 async def receive(dut, count, bit_ns):
+    # Every output is low from reset until a program sets it: wait for the idle level.
+    while level(dut, UART_TX) != "1":
+        await dut.uo_out.value_change
     return bytes([await uart_receive_byte(dut, bit_ns) for _ in range(count)])
 
 
