@@ -50,6 +50,7 @@ let block_name = "RM_IHPSG13_1P_256x16_c2_bm_bist"
 let block_words = 256
 let block_bits = 16
 let blocks_per_word = instruction_bits / block_bits
+let block_bits_per_word = blocks_per_word * block_bits
 
 (** One block, holding [block_bits] of every word. It writes when [write] is high and
     reads otherwise. *)
@@ -84,7 +85,7 @@ let block ~instance ~clock ~address ~write ~wdata =
 
 let () =
   assert (Params.program_words = block_words);
-  assert (blocks_per_word * block_bits = instruction_bits);
+  assert (block_bits_per_word = instruction_bits);
   assert (Int.is_pow2 Params.program_flop_words);
   assert (Params.program_flop_words < Params.program_words)
 ;;
@@ -117,20 +118,26 @@ let create ?(blocks = Blocks.Model) scope ({ clocking; pins; host } : _ I.t) : _
   let%hw block_word =
     match blocks with
     | Model ->
-      (* Written at the end of the cycle and read within it. That is the blocks'
-         behaviour as far as the register below can tell: in a cycle that writes, the
-         blocks give no word, and nothing uses what the register then holds. *)
-      (multiport_memory
-         ~name:"program_blocks"
-         block_words
-         ~write_ports:
-           [| { write_clock = clock
-              ; write_address = address
-              ; write_enable = write
-              ; write_data = wdata
-              }
-           |]
-         ~read_addresses:[| address |]).(0)
+      (* What the blocks give the register below, cycle for cycle, with one clock edge.
+         A block that writes does not read: its output stays what it last read. So the
+         tests fail if the engine ever uses the word of a cycle that wrote. *)
+      let read =
+        (multiport_memory
+           ~name:"program_blocks"
+           block_words
+           ~write_ports:
+             [| { write_clock = clock
+                ; write_address = address
+                ; write_enable = write
+                ; write_data = wdata
+                }
+             |]
+           ~read_addresses:[| address |]).(0)
+      in
+      let last_read = wire block_bits_per_word in
+      let output = mux2 write last_read read in
+      last_read <-- reg (Reg_spec.create ~clock ()) output;
+      output
     | Macros ->
       let%hw block_clock = ~:clock in
       List.init blocks_per_word ~f:(fun index ->
