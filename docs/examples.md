@@ -653,14 +653,14 @@ found every bit right and no thread late:
 | Program | Fastest | The thread's share of the slots |
 | --- | --- | --- |
 | UART transmitter | 1.35 Mbaud (37 cycles a bit), next to two other UARTs | A third |
-| SPI master | 3.6 MHz; 830 kHz | Every second slot; one in eight |
+| SPI master | 3.6 MHz; 830 kHz | Every slot; one in eight |
 | SPI memory chip | 1.4 MHz; 400 kHz | Every second slot; one in eight |
 | I2C memory chip | 1.5 MHz; 400 kHz | Every second slot; one in eight |
 | CAN, receiving and acknowledging | 1.25 Mbit/s; 250 kbit/s | Every second slot; one in eight |
 | CAN, sending | 625 kbit/s | Every second slot, the receiver on the others |
 | USB device | 1.5 Mbit/s, which is what low-speed USB is | Every second slot for the thread on the bus |
 | Addressable LEDs | 800 kbit/s, which is what they take | Every slot |
-| VGA | 8 pixels every 16 cycles | Every second slot |
+| VGA | 640 by 480 at 60 Hz, in blocks of 8 pixels | Every second slot |
 | Logic analyser | 6.25 million samples a second | Every second slot |
 | 1-Wire sensor | The answer is on the wire 3 cycles after the master's edge | One in eight |
 | A clock object driving a pin | 25 MHz | No thread at all |
