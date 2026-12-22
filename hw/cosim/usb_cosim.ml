@@ -3,8 +3,9 @@
    One side is ours: hw/programs/usb_device.s on the reference model of the chip, with the
    tests' model of the microcontroller (Spec_test.Usb_bench.Mcu). The other side is
    nand2mario's usb_hid_host (https://github.com/nand2mario/usb_hid_host, Apache-2.0),
-   unchanged, turned into a program by Verilator (hw/cosim/build_host.sh) and run next to
-   this one. The two meet only on the two wires, each side with its own clock.
+   unchanged, turned into a library by Verilator (build_host.sh) and loaded into this
+   program. The two meet only on the two wires, each side with its own clock. run.sh
+   builds everything and runs it in several settings.
 
    Prints what went over the wires and what the host made of the device, and exits with 0
    if the host set the device up as a keyboard and got every key that was typed. *)
@@ -13,15 +14,12 @@ open Spec
 open Spec_test
 open Usb
 
-(* {1 The host, a process of its own} *)
+(* {1 The host, a library that build_host.sh makes} *)
 
-module Host_process = struct
-  type t =
-    { to_host : Core_unix.File_descr.t
-    ; from_host : Core_unix.File_descr.t
-    ; process : Core.Pid.t
-    ; buf : Bytes.t
-    }
+module Their_host = struct
+  external open_library : string -> unit = "usb_host_open"
+  external tick_library : int -> int = "usb_host_tick" [@@noalloc]
+  external report_byte : int -> int = "usb_host_report" [@@noalloc]
 
   (** What the host shows after one tick of its clock. *)
   type out =
@@ -38,58 +36,19 @@ module Host_process = struct
     { pins = 0; drives = false; report = None; attached = false; gave_up = false; kind = 0; set_up = false }
   ;;
 
-  let start ~prog =
-    let to_child_r, to_child_w = Core_unix.pipe () in
-    let from_child_r, from_child_w = Core_unix.pipe () in
-    match Core_unix.fork () with
-    | `In_the_child ->
-      Core_unix.dup2 ~src:to_child_r ~dst:Core_unix.stdin ();
-      Core_unix.dup2 ~src:from_child_w ~dst:Core_unix.stdout ();
-      List.iter [ to_child_r; to_child_w; from_child_r; from_child_w ] ~f:Core_unix.close;
-      never_returns (Core_unix.exec ~prog ~argv:[ prog ] ())
-    | `In_the_parent process ->
-      Core_unix.close to_child_r;
-      Core_unix.close from_child_w;
-      { to_host = to_child_w; from_host = from_child_r; process; buf = Bytes.create 16 }
-  ;;
-
-  let read_exactly t ~pos ~len =
-    let got = ref 0 in
-    while !got < len do
-      let n = Core_unix.read t.from_host ~buf:t.buf ~pos:(pos + !got) ~len:(len - !got) in
-      if n = 0 then failwith "the host's process ended";
-      got := !got + n
-    done
-  ;;
+  let start ~library = open_library library
 
   (** One tick of the host's clock, with [pins] as it sees the two wires. *)
-  let tick t ~pins ~reset =
-    Bytes.set t.buf 0 (Char.of_int_exn (pins lor if reset then 0 else 4));
-    let (_ : int) = Core_unix.write t.to_host ~buf:t.buf ~pos:0 ~len:1 in
-    read_exactly t ~pos:0 ~len:2;
-    let a = Char.to_int (Bytes.get t.buf 0) in
-    let b = Char.to_int (Bytes.get t.buf 1) in
-    let report =
-      if a land 8 = 0
-      then None
-      else (
-        read_exactly t ~pos:2 ~len:7;
-        Some (List.init 7 ~f:(fun i -> Char.to_int (Bytes.get t.buf (2 + i)))))
-    in
+  let tick ~pins ~reset =
+    let a = tick_library (pins lor if reset then 0 else 4) in
     { pins = a land 3
     ; drives = a land 4 <> 0
-    ; report
+    ; report = (if a land 8 = 0 then None else Some (List.init 7 ~f:report_byte))
     ; attached = a land 16 <> 0
     ; gave_up = a land 32 <> 0
-    ; kind = b land 7
-    ; set_up = b land 8 <> 0
+    ; kind = (a lsr 8) land 7
+    ; set_up = a land 0x800 <> 0
     }
-  ;;
-
-  let stop t =
-    Core_unix.close t.to_host;
-    ignore (Core_unix.waitpid t.process : Core_unix.Exit_or_signal.t);
-    Core_unix.close t.from_host
   ;;
 end
 
@@ -400,8 +359,8 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
     (3e6 /. Float.of_int host_period)
     (1.5 *. Float.of_int (period host_mhz) /. Float.of_int host_period)
     (Float.of_int spi_cycles *. ms_per_cycle *. 1000.);
-  let host_process = Host_process.start ~prog:host in
-  let host_out = ref Host_process.quiet in
+  Their_host.start ~library:host;
+  let host_out = ref Their_host.quiet in
   let chip_time = ref (Model.cycle model * chip_period) in
   let host_time = ref !chip_time in
   let host_ticks = ref 0 in
@@ -455,7 +414,7 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
       chip_time := !chip_time + chip_period)
     else (
       let pins, (_ : int) = wire_levels () in
-      let out = Host_process.tick host_process ~pins ~reset:(!host_ticks < 16) in
+      let out = Their_host.tick ~pins ~reset:(!host_ticks < 16) in
       incr host_ticks;
       let now = Model.cycle model in
       Option.iter out.report ~f:(fun report ->
@@ -483,7 +442,6 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
       host_time := !host_time + host_period)
   done;
   Wires.finish wires;
-  Host_process.stop host_process;
   let status thread = Model.thread_status (Model.thread model thread) in
   let threads = List.map [ 0; 1; 2 ] ~f:status in
   let got = Queue.to_list seen in
@@ -524,14 +482,17 @@ let () =
     (Command.basic
        ~summary:"The USB device against a USB host that somebody else wrote"
        (let%map_open.Command host =
-          flag "host" (required string) ~doc:"FILE the host, built by hw/cosim/build_host.sh"
+          flag "host" (required string) ~doc:"FILE the host: a library made by build_host.sh"
         and hw = flag "hw" (optional_with_default "." string) ~doc:"DIR the hw directory"
         and chip_mhz =
           flag "chip-mhz" (optional_with_default 50 int) ~doc:"MHZ the chip's clock: 50 or 48"
         and host_mhz =
           flag "host-mhz" (optional_with_default 48 int) ~doc:"MHZ the host's clock: 48, or 12 for its minimal engine"
-        and host_ppm =
-          flag "host-ppm" (optional_with_default 0 int) ~doc:"PPM how much slower than that the host's clock runs"
+        and slower =
+          flag "host-slower-ppm" (optional_with_default 0 int)
+            ~doc:"PPM how much slower than that the host's clock runs"
+        and faster =
+          flag "host-faster-ppm" (optional_with_default 0 int) ~doc:"PPM or how much faster"
         and spi_cycles =
           flag "spi-cycles" (optional_with_default 200 int)
             ~doc:"N cycles of the chip's clock between two accesses by the microcontroller"
@@ -542,5 +503,5 @@ let () =
         fun () ->
           let host = Filename_unix.realpath host in
           let hw = Filename_unix.realpath hw in
-          run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~quiet ()))
+          run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm:(slower - faster) ~spi_cycles ~keys ~limit_ms ~quiet ()))
 ;;

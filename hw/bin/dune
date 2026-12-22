@@ -1,6 +1,6 @@
 (executables
- (names generate asm regmap usb_vectors usb_cosim)
- (libraries core core_unix core_unix.command_unix core_unix.filename_unix
-  hardcaml jane_rope protocol_emulator spec spec_test)
+ (names generate asm regmap usb_vectors)
+ (libraries core core_unix.command_unix hardcaml jane_rope protocol_emulator spec
+  spec_test)
  (preprocess
   (pps ppx_jane)))
