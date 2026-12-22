@@ -13,8 +13,8 @@ match it. Everything else is compared with it.
 
 | Level | What runs | Compared with | Tests |
 | --- | --- | --- | --- |
-| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 102, in `hw/spec_test/` |
-| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 21, in `hw/test/` |
+| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 103, in `hw/spec_test/` |
+| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 22, in `hw/test/` |
 | 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 10, in `test/test.py` |
 | 4. The layout | The netlist of placed and routed cells, through the pins | The same 9 tests | on GitHub, after each layout |
 
@@ -53,6 +53,7 @@ as data:
 | CAN node | A transmitter built from the standard, on a bus either side can pull low: frames of every length, a wrong CRC, a missing stuff bit, an extended frame, a clock 1.5 % off; every cycle in which the chip pulls the bus low is noted. For sending: a receiver built from the standard, an empty bus, and a second node that starts a frame in the same bit as the chip |
 | DALI lamp | A controller written from the standard, on a bus either side can pull low: levels, commands and questions, for this lamp, another lamp and every lamp; its clock 10 % fast and slow; frames of 24 bits, half a frame, a spike. The answers are read off the bus by the controller's clock, and the time the lamp's pin is on is measured |
 | Logic analyser | Eight pins that change at random and a trigger at a moment the test chooses; the ring is then compared, sample for sample, with what the pins were. The trigger is put at every moment of the sampler's loop, with three ways of sharing the slots: 1,148 captures |
+| Tune | A listener on the loudspeaker's pin that works out each note's pitch from the time between its edges, and its length |
 | Self-test | A chip with nothing wrong; then a pin held low, a pin held high, two pins joined, a clock one cycle out: the program must name the check that fails |
 
 **Checksums against published values** (`test_crc.ml`). The CRC objects compute nine
@@ -99,13 +100,13 @@ else.
 
 **Whole programs** (`test_lockstep.ml`, `test_together.ml`, `test_usb_hw.ml`,
 `test_memory_chips_hw.ml`, `test_selftest_hw.ml`, `test_can_hw.ml`, `test_dali_hw.ml`,
-`test_logic_analyser_hw.ml`). The example programs run on the hardware next to the
+`test_logic_analyser_hw.ml`, `test_tune_hw.ml`). The example programs run on the hardware next to the
 model, with the same models of the other side as at level 1: UART, SPI, I2C and the
 LEDs, then all of those at once on one chip, then the USB device being found by its
 PC, then the SPI and I2C memories, then the bridge with the SPI memory behind it:
 five threads at once, then the self-test, then the CAN node: listening at 1 Mbit/s,
-and sending against a node that goes first, then the DALI lamp and the logic
-analyser.
+and sending against a node that goes first, then the DALI lamp, the logic analyser
+and the tune.
 
 **The SPI link** (`test_chip.ml`). Random transactions at random clock speeds,
 including ones that are cut off in the middle.
@@ -165,7 +166,7 @@ will be repeated on the final design.
 
 The first three are defects in the rules, not in the circuit: hardware and model
 agreed, and both were wrong. Only writing real protocols finds those, which is why
-there are nineteen example programs and not three.
+there are twenty example programs and not three.
 
 ## The layout
 

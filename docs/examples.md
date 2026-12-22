@@ -25,6 +25,7 @@ every run.
 | [`can_node.s`](../hw/programs/can_node.s) | 223 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
 | [`dali_lamp.s`](../hw/programs/dali_lamp.s) | 71 | A lamp on a DALI lighting bus | Manchester code followed edge by edge; a wait for an edge with a timeout; a lamp dimmed by a second thread whose durations come from a register |
 | [`logic_analyser.s`](../hw/programs/logic_analyser.s) | 23 | A logic analyser with a trigger | Samples taken on a clock's tick exactly, into memory cells; a second thread that stops the first; no protocol at all |
+| [`tune.s`](../hw/programs/tune.s) | 31 | A tune on a loudspeaker | A clock object as the oscillator; the program rewrites its period while it runs |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
@@ -351,6 +352,36 @@ a sample every   8 cycles, 251 wanted after the trigger: all 256 samples are the
 A sample every 8 cycles is 6.25 million samples a second. The test also puts the
 trigger at every moment of the sampler's loop, with three ways of sharing the slots
 between the two threads: 1,148 captures, all of them right.
+
+## A tune
+
+A clock object can drive a pin by itself: the pin changes level on every tick. That
+makes it an oscillator, and a program that writes the clock's limit changes its pitch.
+`tune.s` plays the first line of the Ode to Joy that way, from a table of pitches and
+lengths in memory cells:
+
+```
+next:   ld    y, x+               ; its pitch
+        ld    isr, x+             ; its length
+        brz   isr, again
+        cfgw  NOTE.limit, y
+        li    y, ON
+        cfgw  NOTE.out, y
+        nop              for isr
+        jev   quiet               ; when the note is over
+```
+
+The thread counts the lengths in ticks of a second clock. The test listens to the pin
+and works out each note from the time between its edges:
+
+```
+ 659.2 Hz  E5, 0.0 cents off  for 380 ticks
+ 659.2 Hz  E5, 0.0 cents off  for 380 ticks
+ 698.5 Hz  F5, 0.0 cents off  for 380 ticks
+ 784.0 Hz  G5, 0.0 cents off  for 380 ticks
+```
+
+The lowest note a clock object can make is 381 Hz, since its limit is 16 bits.
 
 ## The chip tests itself
 

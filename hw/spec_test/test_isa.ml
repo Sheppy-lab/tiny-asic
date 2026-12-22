@@ -202,6 +202,7 @@ let%expect_test "the example programs give no warnings" =
     shift_out.s: 0
     spi_master.s: 0
     spi_memory.s: 0
+    tune.s: 0
     uart_rx.s: 0
     uart_rx_auto.s: 0
     uart_spi_bridge.s: 0
