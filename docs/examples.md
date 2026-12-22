@@ -1,0 +1,96 @@
+# Example programs
+
+Every program here is in `hw/programs/`, assembled into `test/programs/*.hex`, and has a
+test in `hw/spec_test/` that runs it on the reference model against a model of whatever
+is on the other end of the wires: a sensor, a monitor, a PC. The tests print what they
+saw, and the printout is part of the test, so the output quoted below is checked on
+every run.
+
+| Program | Words | What it is | What it shows of the machine |
+| --- | --- | --- | --- |
+| [`uart_tx.s`](../hw/programs/uart_tx.s) | 11 | UART transmitter | A duration on every instruction: bits exactly a bit time long |
+| [`uart_rx.s`](../hw/programs/uart_rx.s) | 11 | UART receiver | A clock that ticks on a pin's edge, a second restarted at that edge |
+| [`uart_rx_auto.s`](../hw/programs/uart_rx_auto.s) | 25 | UART receiver that finds the speed | A clock that measures; a program that sets its own clock; a clock that edges put right |
+| [`uart_tx_crc.s`](../hw/programs/uart_tx_crc.s) | 20 | Modbus-style frames with CRC-16 | A CRC object that follows the bits a thread sends; a subroutine |
+| [`spi_master.s`](../hw/programs/spi_master.s) | 18 | SPI master, mode 0 | Shifting a byte out and one in on the same clock |
+| [`i2c_master.s`](../hw/programs/i2c_master.s) | 30 | I2C master | Open-drain pins; a clock that stops while a pin is low gives clock stretching for free |
+| [`onewire_master.s`](../hw/programs/onewire_master.s) | 31 | 1-Wire master | Microsecond time slots on one open-drain pin; a CRC-8 from the same CRC object |
+| [`ws2812.s`](../hw/programs/ws2812.s) | 10 | Addressable LEDs | Three instructions for a bit at 800 kHz |
+| [`shift_out.s`](../hw/programs/shift_out.s) | 7 | Serial output | One program, three behaviours, by changing what its clock is |
+| [`vga.s`](../hw/programs/vga.s) | 85 | A picture on a VGA monitor | One thread drawing 640 by 480 at 60 Hz from a bitmap in memory cells |
+| [`usb_device.s`](../hw/programs/usb_device.s) | 222 | Low-speed USB device | Three threads; clock recovery, bit stuffing, CRC and answers on time. See [usb.md](usb.md) |
+| [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
+
+Five of them (LEDs, UART both ways, SPI, I2C) also run together, each on its own thread
+and clocks, on the hardware description: `hw/test/test_together.ml`.
+
+## A picture on a monitor
+
+`vga.s` is one thread and one clock. The clock ticks every 16 cycles, which is 8 pixels
+at 640 by 480, and a line of the picture is a row of instructions with durations: the
+sync pulse for 12 ticks, nothing for 6, picture for 80, nothing for 2. The text is a
+bitmap in memory cells, shifted out a bit to a tick; the colour bars are three bits to
+three pins at once.
+
+The test is a model of a monitor. It checks the length and spacing of every sync pulse
+over three frames and that nothing is drawn outside the picture, then prints what the
+colour pins drew, one character to a block of 8 pixels, with the number of lines that
+look the same:
+
+```
+ 32  ................................................................................
+ 16  .G...G.GGGGG.G.....G......GGG..............G...G..GGG..GGGG..G.....GGGG....G....
+ 32  .G...G.G.....G.....G.....G...G.............G...G.G...G.G...G.G.....G...G...G....
+ 16  .GGGGG.GGGG..G.....G.....G...G.............G.G.G.G...G.GGGG..G.....G...G...G....
+ 16  .G...G.G.....G.....G.....G...G...GG........G.G.G.G...G.G.G...G.....G...G...G....
+ 16  .G...G.G.....G.....G.....G...G...G.........GG.GG.G...G.G..G..G.....G...G........
+ 16  .G...G.GGGGG.GGGGG.GGGGG..GGG...G..........G...G..GGG..G...G.GGGGG.GGGG....G....
+ 32  ................................................................................
+304  WWWWWWWWWWYYYYYYYYYYCCCCCCCCCCGGGGGGGGGGMMMMMMMMMMRRRRRRRRRRBBBBBBBBBB..........
+```
+
+The pins are those of Tiny Tapeout's VGA adapter on the bidirectional port.
+
+## A receiver that finds the sender's speed
+
+`uart_rx_auto.s` is given no baud rate. One clock counts cycles and remembers its count
+at every edge of the line, so after the first start bit the program reads the bit time
+from that clock's capture register and writes it to the limit register of a second
+clock. Every later edge of the line sets that second clock to the middle of a bit, so
+the receiver follows a sender whose clock drifts.
+
+```
+9600 baud                 5208 cycles to a bit: found  5208, received "AT+HELLO\r"
+115200 baud                434 cycles to a bit: found   434, received "AT+HELLO\r"
+250000 baud                200 cycles to a bit: found   200, received "AT+HELLO\r"
+a speed of no standard     333 cycles to a bit: found   333, received "AT+HELLO\r"
+1200 baud                41667 cycles to a bit: found 41667, received "AT+HELLO\r"
+```
+
+## A sensor on one wire
+
+`onewire_master.s` resets a 1-Wire bus, writes and reads bytes in time slots of 66
+microseconds, and leaves the CRC-8 to a CRC object set up with the polynomial 0x8C. The
+test's sensor is modelled on the DS18B20 and notes any slot whose timing its data sheet
+would not allow.
+
+```
+serial number: 28 4a 91 07 d6 01 3c 49
+scratchpad: 91 01 4b 46 7f ff 0f 10 25
+temperature: 25.0625 degrees
+```
+
+## One program, any clock
+
+`shift_out.s` sends bits on ticks of a clock and says nothing about what a tick is. The
+test runs the same seven words three ways by changing only the clock's set-up: divided
+from the chip's clock it is a transmitter at a fixed rate; ticking on the edges of an
+input pin it is a device clocked by the other side; counting only while a pin is high
+it is a transmitter that can be paused.
+
+## A program for each thread, or one for many
+
+A thread has an offset for the clocks it names and one for its pins, set by the host. So
+one copy of `uart_tx.s` in memory runs as three transmitters on three pins at three
+speeds (`test_uart.ml`), and the programs above, all written for clock `c0` and up, run
+side by side.

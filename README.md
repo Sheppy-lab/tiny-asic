@@ -7,15 +7,21 @@ A reprogrammable chip for speaking serial protocols, designed in
 [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/)
 and fabricated through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm CMOS5L process.
 
-**Status:** early. The machine exists as hardware and runs its first protocol programs: eight
-threads sharing one processor, eight programmable clock objects, pin changes that land on exact
-clock cycles, and an SPI link to a host. It is tested cycle by cycle against a reference model.
-Programs live in a memory of 256 instructions, held in two of IHP's memory blocks; the first 16
-are kept in flip-flops as well, so that a small program runs even if the blocks do not work on the
-real chip. Still to come: faster bit-level hardware for multi-megabit protocols, more protocols,
-and the documentation.
+**Status:** the machine is complete enough to speak real protocols. Eight threads share one
+processor; eight programmable clock objects give them their time; pin changes land on exact clock
+cycles; two CRC objects, 512 memory cells and an SPI link to a host do the rest. Programs live in a
+memory of 256 instructions, held in two of IHP's memory blocks; the first 16 are kept in flip-flops
+as well, so that a small program runs even if the blocks do not work on the real chip. The hardware
+is tested cycle by cycle against a reference model.
+
+Twelve example programs run on it, each tested against a model of what is on the other end of
+the wires: UART (one that finds the sender's speed by itself), SPI, I2C, 1-Wire, addressable
+LEDs, a picture on a VGA monitor, and a low-speed USB device that a simulated PC finds and uses
+as a keyboard.
 
 - [Project datasheet](docs/info.md)
+- [Example programs](docs/examples.md)
+- [The USB device](docs/usb.md)
 
 ## Layout
 
@@ -23,22 +29,22 @@ and the documentation.
 | --- | --- |
 | `hw/spec/` | The definition of the machine, in plain OCaml: instruction set (`isa.ml`), configuration registers (`cfg.ml`), host registers (`host.ml`), SPI protocol (`spi.ml`), assembler (`asm.ml`) and a cycle-accurate reference model (`model.ml`). |
 | `hw/spec_test/` | Tests of the above. |
-| `hw/programs/` | Protocol programs in assembly: UART, SPI master, I2C master, WS2812 LEDs. Each names its pins and clocks with `.def`; the assembler's `-def` option overrides them, so that several programs run side by side on different pins and clocks. |
+| `hw/programs/` | Protocol programs in assembly; see [docs/examples.md](docs/examples.md). Each names its pins and clocks with `.def`; the assembler's `-def` option overrides them, and each thread has an offset for its pins and clocks, so that several programs, or several copies of one, run side by side. |
 | `hw/src/` | The hardware, written in Hardcaml (OCaml). |
 | `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. `test_together.ml` runs five of the programs at once: LEDs, UART both ways, SPI and I2C, each against a model of its device. |
 | `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
-| `hw/bin/` | Commands: the Verilog generator and the assembler. |
+| `hw/bin/` | Commands: the Verilog generator, the assembler, and the generators of the files the chip-level tests read. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
 | `src/sram_bb.v` | Declares IHP's memory block, which `project.v` uses twice. Its layout comes from the PDK. |
 | `src/config.json` | Settings for the Tiny Tapeout layout flow (LibreLane). |
 | `librelane_plugin_sram_pdn.py`, `odb_stripes.py`, `src/pdn_cfg.tcl` | The layout step that connects the memory blocks to power, from [Tiny Tapeout's example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example) of this block. |
-| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs and `test/registers.py` the register addresses, both generated. `test/sram_model/` holds IHP's simulation model of the memory block, and a stand-in for a block that does not work. |
+| `test/` | Chip-level tests: cocotb plays the host over SPI against the Verilog, before and after layout. `test/programs/` holds the assembled example programs, `test/registers.py` the register addresses and `test/usb_vectors.py` the packets of the USB test, all generated. `test/sram_model/` holds IHP's simulation model of the memory block, and a stand-in for a block that does not work. |
 | `info.yaml`, `docs/info.md` | Tiny Tapeout project description and datasheet. |
 
 ## Building and testing
 
 ```sh
-make generated  # regenerate src/project.v, test/programs/*.hex and test/registers.py from hw/
+make generated  # regenerate src/project.v and the files in test/ that come from hw/
 make test-hw    # OCaml tests: instruction set, reference model, hardware against the model
 make test-rtl   # chip-level cocotb tests on the generated Verilog
 make test-rtl-dead-blocks   # the same with the memory blocks giving nothing: small programs still run
