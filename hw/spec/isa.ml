@@ -243,6 +243,26 @@ module Op = struct
         }
     (** jump on whether [pull] (for [From_host]) or [push] (for [To_host]) would go
         ahead now, without waiting *)
+    | Jal of
+        { rd : Reg.t
+        ; target : int
+        } (** put the address of the next instruction in [rd], and jump: a call *)
+    | Jr of Reg.t (** jump to the address in a register: a return, or a jump table *)
+    | Load of
+        { rd : Reg.t
+        ; addr : Reg.t
+        ; increment : bool
+        }
+    (** read the memory cell whose number is in [addr] into [rd]. With [increment], [addr]
+        then goes up by one; if it is [rd] itself, the cell's value is what stays. The
+        value is in [rd] one cycle after the instruction runs, in time for the thread's
+        next instruction. The memory is the program memory ([Params.memory_cells]), and
+        the instruction takes the place of that cycle's fetch. *)
+    | Store of
+        { rs : Reg.t
+        ; addr : Reg.t
+        ; increment : bool
+        } (** write [rs] to the memory cell whose number is in [addr], likewise *)
     | Use of
         { clock : int
         ; restart : bool
@@ -274,6 +294,10 @@ module Op = struct
     | Br _
     | Djnz _
     | Jfifo _
+    | Jal _
+    | Jr _
+    | Load _
+    | Store _
     | Use _
     | Cfg_write _
     | Cfg_read _
@@ -315,6 +339,9 @@ module Layout = struct
   let br_rb = 21, 20
   let jump_level = 22, 22
   let fifo_to_host = 23, 23
+  let mem_reg = 23, 22
+  let mem_addr = 21, 20
+  let mem_increment = 19, 19
   let use_clock = 26, 24
   let use_restart = 23, 23
   let cfg_reg = 23, 22
@@ -343,6 +370,10 @@ module Opcode = struct
   let rebase = 17
   let halt = 18
   let jfifo = 19
+  let jal = 20
+  let jr = 21
+  let load = 22
+  let store = 23
   let illegal = 31
 end
 
@@ -376,7 +407,7 @@ let validate { op; dur } =
     | _ -> Ok ()
   in
   match op with
-  | Nop | Push _ | Pull _ | Rebase | Halt | Illegal -> Ok ()
+  | Nop | Push _ | Pull _ | Rebase | Halt | Illegal | Jr _ | Load _ | Store _ -> Ok ()
   | Li (_, v) -> check (in_range ~lo:0 ~hi:Params.word_mask v) "constant out of range"
   | Alu { operand = Imm i; _ } ->
     check (in_range ~lo:0 ~hi:Operand.max_imm i) "constant operand must be 0 to 1023"
@@ -389,7 +420,8 @@ let validate { op; dur } =
   | Br { target = a; _ }
   | Djnz { target = a; _ }
   | Jev { target = a; _ }
-  | Jfifo { target = a; _ } -> target a
+  | Jfifo { target = a; _ }
+  | Jal { target = a; _ } -> target a
   | Jpin { pin = p; target = a; _ } ->
     let%bind () = pin p in
     target a
@@ -461,6 +493,20 @@ let encode_exn ({ op; dur = duration } as t) =
     lor bool fifo_to_host (Fifo.equal fifo To_host)
     lor bool jump_level level
     lor put target a
+    lor dur_bits
+  | Jal { rd; target = a } -> op_ Opcode.jal lor reg mem_reg rd lor put target a lor dur_bits
+  | Jr rs -> op_ Opcode.jr lor reg mem_reg rs lor dur_bits
+  | Load { rd; addr; increment } ->
+    op_ Opcode.load
+    lor reg mem_reg rd
+    lor reg mem_addr addr
+    lor bool mem_increment increment
+    lor dur_bits
+  | Store { rs; addr; increment } ->
+    op_ Opcode.store
+    lor reg mem_reg rs
+    lor reg mem_addr addr
+    lor bool mem_increment increment
     lor dur_bits
   | Use { clock; restart } ->
     op_ Opcode.use lor put use_clock clock lor bool use_restart restart lor dur_bits
@@ -542,6 +588,15 @@ let decode word =
           }
     ; dur
     }
+  else if code = Opcode.jal
+  then { op = Jal { rd = reg mem_reg; target = get target word }; dur }
+  else if code = Opcode.jr
+  then { op = Jr (reg mem_reg); dur }
+  else if code = Opcode.load
+  then { op = Load { rd = reg mem_reg; addr = reg mem_addr; increment = bool mem_increment }; dur }
+  else if code = Opcode.store
+  then
+    { op = Store { rs = reg mem_reg; addr = reg mem_addr; increment = bool mem_increment }; dur }
   else if code = Opcode.use
   then { op = Use { clock = get use_clock word; restart = bool use_restart }; dur }
   else if code = Opcode.cfg_write
@@ -624,6 +679,12 @@ let to_string { op; dur } =
          | From_host -> "pull"
          | To_host -> "push")
         target
+    | Jal { rd; target } -> sprintf "jal %s, %d" (r rd) target
+    | Jr rs -> sprintf "jr %s" (r rs)
+    | Load { rd; addr; increment } ->
+      sprintf "ld %s, %s%s" (r rd) (r addr) (if increment then "+" else "")
+    | Store { rs; addr; increment } ->
+      sprintf "st %s, %s%s" (r rs) (r addr) (if increment then "+" else "")
     | Use { clock; restart } ->
       sprintf "use c%d%s" clock (if restart then ", restart" else "")
     | Cfg_write { addr; src } -> sprintf "cfgw 0x%02x, %s" addr (r src)

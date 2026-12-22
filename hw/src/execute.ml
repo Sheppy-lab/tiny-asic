@@ -17,6 +17,7 @@ module I = struct
     ; open_drain : 'a [@bits bidirectional_bits]
     ; cfg_rdata : 'a [@bits word_bits]
     ; cfg_busy : 'a (** the host is using the configuration space in this cycle *)
+    ; program_busy : 'a (** the host is using the program memory in this cycle *)
     ; deadline_now : 'a (** the thread's deadline is this very cycle *)
     ; pull_data : 'a [@bits word_bits] (** the next word from the host *)
     ; pull_empty : 'a
@@ -36,6 +37,12 @@ module O = struct
     ; push : 'a (** send [push_data] to the host *)
     ; push_data : 'a [@bits word_bits]
     ; pull : 'a (** take [pull_data] *)
+    ; uses_memory : 'a
+    (** the instruction reads or writes a memory cell, whether or not it can run in this
+        cycle: decoded from the instruction alone, because it steers the memory's address *)
+    ; memory_store : 'a (** ... it writes [cfg_wdata] to the cell *)
+    ; memory_cell : 'a [@bits Int.ceil_log2 Params.memory_cells]
+    ; memory_reg : 'a [@bits reg_index_bits] (** the register a read is for *)
     }
   [@@deriving hardcaml]
 end
@@ -106,6 +113,11 @@ let create scope (i : _ I.t) : _ O.t =
   let op_jpin = is Code.jpin in
   let op_jev = is Code.jev in
   let op_jfifo = is Code.jfifo in
+  let op_jal = is Code.jal in
+  let op_jr = is Code.jr in
+  let op_load = is Code.load in
+  let op_store = is Code.store in
+  let uses_memory = op_load |: op_store in
   let op_use = is Code.use in
   let op_cfg_write = is Code.cfg_write in
   let op_cfg_read = is Code.cfg_read in
@@ -129,6 +141,10 @@ let create scope (i : _ I.t) : _ O.t =
          ; op_jpin
          ; op_jev
          ; op_jfifo
+         ; op_jal
+         ; op_jr
+         ; op_load
+         ; op_store
          ; op_use
          ; op_cfg_write
          ; op_cfg_read
@@ -151,9 +167,14 @@ let create scope (i : _ I.t) : _ O.t =
   let clock = mux2 (fresh_snapshot &: th.staged.clock_valid) th.staged.clock th.clock in
   (* {1 Registers} *)
   let reg_a = field L.br_ra in
+  let reg_b = field L.br_rb in
   let () = assert (Poly.equal L.br_ra L.cfg_reg) in
+  let () = assert (Poly.equal L.br_ra L.mem_reg && Poly.equal L.br_rb L.mem_addr) in
   let a = reg_value reg_a in
-  let b = reg_value (field L.br_rb) in
+  let b = reg_value reg_b in
+  (* A load or store can add one to the register that holds the cell number. The word a
+     load reads comes a cycle later, by another way (see the thread unit). *)
+  let increments = uses_memory &: field L.mem_increment in
   let osr = List.nth_exn th.regs (Isa.Reg.to_int Osr) in
   let isr = List.nth_exn th.regs (Isa.Reg.to_int Isr) in
   let%hw alu_result =
@@ -209,7 +230,8 @@ let create scope (i : _ I.t) : _ O.t =
       ; { With_valid.valid = op_alu; value = field L.alu_rd }
       ; { With_valid.valid = op_out; value = of_unsigned_int ~width:reg_index_bits (Isa.Reg.to_int Osr) }
       ; { With_valid.valid = op_in; value = of_unsigned_int ~width:reg_index_bits (Isa.Reg.to_int Isr) }
-      ; { With_valid.valid = op_djnz |: op_cfg_read |: op_pull; value = reg_a }
+      ; { With_valid.valid = op_djnz |: op_cfg_read |: op_pull |: op_jal; value = reg_a }
+      ; { With_valid.valid = increments; value = reg_b }
       ]
   in
   let write_data =
@@ -222,9 +244,13 @@ let create scope (i : _ I.t) : _ O.t =
       ; { With_valid.valid = op_djnz; value = djnz_value }
       ; { With_valid.valid = op_cfg_read; value = i.cfg_rdata }
       ; { With_valid.valid = op_pull; value = i.pull_data }
+      ; { With_valid.valid = op_jal; value = uresize (th.pc +:. 1) ~width:word_bits }
+      ; { With_valid.valid = increments; value = b +:. 1 }
       ]
   in
-  let writes_reg = op_li |: op_alu |: op_out |: op_in |: op_djnz |: op_cfg_read |: op_pull in
+  let writes_reg =
+    op_li |: op_alu |: op_out |: op_in |: op_djnz |: op_cfg_read |: op_pull |: op_jal |: increments
+  in
   let regs =
     List.mapi th.regs ~f:(fun index value ->
       mux2 (writes_reg &: (write_reg ==:. index)) write_data value)
@@ -242,6 +268,8 @@ let create scope (i : _ I.t) : _ O.t =
     in
     let level = field L.jump_level in
     op_jmp
+    |: op_jal
+    |: op_jr
     |: (op_br
         &: mux
              br_cond
@@ -252,7 +280,10 @@ let create scope (i : _ I.t) : _ O.t =
     |: (op_jev &: (ev ==: level))
     |: (op_jfifo &: (mux2 (field L.fifo_to_host) ~:(i.push_full) ~:(i.pull_empty) ==: level))
   in
-  let pc = mux2 stops th.pc @@ mux2 taken (field L.target) (th.pc +:. 1) in
+  let pc =
+    mux2 stops th.pc
+    @@ mux2 taken (mux2 op_jr a.:[pc_bits - 1, 0] (field L.target)) (th.pc +:. 1)
+  in
   (* {1 Pins and clock: what the instruction stages} *)
   let staged =
     let pin_is = binary_to_onehot pin in
@@ -284,7 +315,10 @@ let create scope (i : _ I.t) : _ O.t =
   (* {1 Things that can make the instruction wait} *)
   let uses_cfg = op_cfg_write |: op_cfg_read in
   let%hw stall =
-    (uses_cfg &: i.cfg_busy) |: (op_push &: i.push_full) |: (op_pull &: i.pull_empty)
+    (uses_cfg &: i.cfg_busy)
+    |: (op_push &: i.push_full)
+    |: (op_pull &: i.pull_empty)
+    |: (uses_memory &: i.program_busy)
   in
   (* {1 Time: the duration} *)
   let dur = field L.dur in
@@ -338,6 +372,10 @@ let create scope (i : _ I.t) : _ O.t =
   ; push = runs &: op_push
   ; push_data = a
   ; pull = runs &: op_pull
+  ; uses_memory
+  ; memory_store = op_store
+  ; memory_cell = b.:[Int.ceil_log2 Params.memory_cells - 1, 0]
+  ; memory_reg = reg_a
   }
 ;;
 

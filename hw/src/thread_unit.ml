@@ -20,6 +20,9 @@ module I = struct
     ; host_write : 'a (** the host writes the thread's control register *)
     ; host_run : 'a (** to restart the thread at [host_pc]; otherwise, to stop it *)
     ; host_pc : 'a [@bits pc_bits]
+    ; load : 'a (** a word read from the memory goes into a register in this cycle ... *)
+    ; load_reg : 'a [@bits reg_index_bits]
+    ; load_data : 'a [@bits word_bits]
     }
   [@@deriving hardcaml]
 end
@@ -40,7 +43,19 @@ end
 
 let create
   scope
-  ({ clocking; ticks; ticks_from_edge; pin_in; execute; executed; host_write; host_run; host_pc } :
+  ({ clocking
+   ; ticks
+   ; ticks_from_edge
+   ; pin_in
+   ; execute
+   ; executed
+   ; host_write
+   ; host_run
+   ; host_pc
+   ; load
+   ; load_reg
+   ; load_data
+   } :
     _ I.t)
   : _ O.t
   =
@@ -73,6 +88,15 @@ let create
     }
   in
   let stepped = Thread.Of_signal.mux2 execute executed after_deadline in
+  (* A word read from the memory arrives the cycle after the instruction that asked for
+     it, when the thread executes nothing. *)
+  let stepped =
+    { stepped with
+      regs =
+        List.mapi stepped.regs ~f:(fun index value ->
+          mux2 (load &: (load_reg ==:. index)) load_data value)
+    }
+  in
   let started = { (Thread.reset ()) with enabled = vdd; pc = host_pc } in
   let stopped = { stepped with enabled = gnd } in
   let next =

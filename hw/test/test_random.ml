@@ -36,6 +36,10 @@ let op_name (op : Isa.Op.t) =
   | Jev _ -> "jev"
   | Jfifo { fifo = From_host; _ } -> "jpull"
   | Jfifo { fifo = To_host; _ } -> "jpush"
+  | Jal _ -> "jal"
+  | Jr _ -> "jr"
+  | Load _ -> "ld"
+  | Store _ -> "st"
   | Use _ -> "use"
   | Cfg_write _ -> "cfgw"
   | Cfg_read _ -> "cfgr"
@@ -177,6 +181,14 @@ let instruction rng profile : int =
                  ; level = Random.State.bool rng
                  ; target = target ()
                  }) )
+      ; 8, (fun () -> Some (Jal { rd = reg rng; target = target () }))
+      ; 5, (fun () -> Some (Jr (reg rng)))
+      ; ( 12
+        , fun () ->
+            Some (Load { rd = reg rng; addr = reg rng; increment = Random.State.bool rng }) )
+      ; ( 5
+        , fun () ->
+            Some (Store { rs = reg rng; addr = reg rng; increment = Random.State.bool rng }) )
       ; ( 18
         , fun () ->
             Some (Use { clock = clock rng profile; restart = Random.State.bool rng }) )
@@ -401,67 +413,74 @@ let%expect_test "random programs: the hardware agrees with the model on every cy
   Coverage.print coverage;
   [%expect {|
     60 runs of 4000 cycles
-    clock: counted a pin edge                       67357
-    clock: held by its gate                        163738
-    clock: re-aligned by a pin edge                 56032
-    clock: re-aligned in the cycle of a tick, which is dropped   18182
-    clock: restarted by a thread                      441
-    clock: tick                                    343032
-    clock: tick forced by a pin edge                59298
-    deadline: on time, the next duration starts      4519
-    deadline: on time, the thread can look at the pins    1742
-    deadline: passed before the thread was ready    14784
-    deadline: passed before the thread was ready, which rebase allows      76
-    duration: a whole duration behind                7324
-    duration: deadline passed, nothing lost          5548
-    duration: early, the thread waits for its deadline    5750
-    duration: just in time, in the deadline's own cycle      73
-    duration: late with changes staged               1198
-    duration: late with changes staged, and a whole duration behind    2261
-    duration: starts time afresh                     2223
-    execute: in the very cycle of the thread's deadline    1345
-    execute: looks at pins on a fresh timebase        906
-    execute: rebase with a deadline pending           370
-    execute: waits for the deadline before looking at pins    2218
-    executed: a word that is no instruction           240
-    executed: add                                     314
-    executed: and                                    1173
-    executed: br                                     6147
-    executed: cfgr                                   2009
-    executed: cfgw                                   1362
-    executed: djnz                                   4428
-    executed: halt                                    248
-    executed: illegal                                  49
-    executed: in                                     5391
-    executed: jev                                    3187
-    executed: jmp                                    6936
-    executed: jpin                                   2627
-    executed: jpull                                   702
-    executed: jpush                                  2447
-    executed: li                                     4580
-    executed: nop                                    7146
-    executed: or                                     1798
-    executed: out                                    2206
-    executed: pull                                  14229
-    executed: push                                   7845
-    executed: rebase                                  858
-    executed: set High                               2115
-    executed: set Low                                 968
-    executed: set Release                            1676
-    executed: set Toggle                             1558
-    executed: shl                                     372
-    executed: shr                                     963
-    executed: sub                                     627
-    executed: use                                    1896
-    executed: xor                                     506
-    fetch: dropped, the host restarts or stops the thread     276
-    fetch: skipped, the host is using the program memory    1835
-    fetch: skipped, the thread is executing         12582
-    host: write to a full FIFO ignored               1619
-    pins: two threads apply changes in the same cycle     184
-    pins: two threads change one pin in the same cycle      75
-    stall: nothing from the host to pull            13890
-    stall: the FIFO to the host is full              6620
-    stall: the host is using the configuration space     112
+    clock: counted a pin edge                       65309
+    clock: held by its gate                        126009
+    clock: re-aligned by a pin edge                 65908
+    clock: re-aligned in the cycle of a tick, which is dropped   25096
+    clock: restarted by a thread                      872
+    clock: tick                                    351812
+    clock: tick forced by a pin edge                62344
+    deadline: on time, the next duration starts      3741
+    deadline: on time, the thread can look at the pins    1289
+    deadline: passed before the thread was ready     9379
+    deadline: passed before the thread was ready, which rebase allows      25
+    duration: a whole duration behind                3737
+    duration: deadline passed, nothing lost          3245
+    duration: early, the thread waits for its deadline    5095
+    duration: just in time, in the deadline's own cycle      90
+    duration: late with changes staged               1313
+    duration: late with changes staged, and a whole duration behind    2147
+    duration: starts time afresh                     2300
+    execute: in the very cycle of the thread's deadline     810
+    execute: looks at pins on a fresh timebase        820
+    execute: rebase with a deadline pending           220
+    execute: waits for the deadline before looking at pins    1788
+    executed: a word that is no instruction           264
+    executed: add                                     579
+    executed: and                                     605
+    executed: br                                     2955
+    executed: cfgr                                   1329
+    executed: cfgw                                   1107
+    executed: djnz                                   2889
+    executed: halt                                     63
+    executed: illegal                                 134
+    executed: in                                     3305
+    executed: jal                                    2605
+    executed: jev                                    2342
+    executed: jmp                                    3081
+    executed: jpin                                   1871
+    executed: jpull                                   562
+    executed: jpush                                  1233
+    executed: jr                                      383
+    executed: ld                                      841
+    executed: li                                     3317
+    executed: nop                                    9234
+    executed: or                                      224
+    executed: out                                    2839
+    executed: pull                                  14650
+    executed: push                                   2738
+    executed: rebase                                  771
+    executed: set High                               1431
+    executed: set Low                                1218
+    executed: set Release                            1211
+    executed: set Toggle                              884
+    executed: shl                                     518
+    executed: shr                                     300
+    executed: st                                      719
+    executed: sub                                     201
+    executed: use                                    2075
+    executed: xor                                     457
+    fetch: dropped, the host restarts or stops the thread     241
+    fetch: skipped, a thread is reading or writing the memory    1452
+    fetch: skipped, the host is using the program memory    1885
+    fetch: skipped, the thread is executing         12458
+    host: write to a full FIFO ignored               1579
+    load: dropped, the host restarts or stops the thread       1
+    pins: two threads apply changes in the same cycle     411
+    pins: two threads change one pin in the same cycle     233
+    stall: nothing from the host to pull            14348
+    stall: the FIFO to the host is full              1963
+    stall: the host is using the configuration space      74
+    stall: the host is using the program memory        15
     |}]
 ;;

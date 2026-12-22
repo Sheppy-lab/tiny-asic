@@ -56,6 +56,13 @@ let instruction_generator =
          and level = bool
          and target in
          Op.Jfifo { fifo; level; target })
+      ; (let%map rd = reg and target in
+         Op.Jal { rd; target })
+      ; (reg >>| fun r -> Op.Jr r)
+      ; (let%map rd = reg and addr = reg and increment = bool in
+         Op.Load { rd; addr; increment })
+      ; (let%map rs = reg and addr = reg and increment = bool in
+         Op.Store { rs; addr; increment })
       ; (let%map clock = Int.gen_incl 0 (Params.num_clocks - 1) and restart = bool in
          Op.Use { clock; restart })
       ; (let%map addr and src = reg in
@@ -182,6 +189,7 @@ let%expect_test "the example programs give no warnings" =
     printf "%s: %d\n" name (List.length (Asm.warnings program)));
   [%expect {|
     i2c_master.s: 0
+    memory.s: 0
     shift_out.s: 0
     spi_master.s: 0
     uart_rx.s: 0

@@ -26,6 +26,11 @@ let pc_mask = (1 lsl pc_bits) - 1
     repeats every [program_words], so address 256 is word 0 again. *)
 let program_words = 256
 
+(** A thread can also read and write the program memory as data, in cells of [word_bits].
+    Each word holds two: cell [2 * a] is the low half of word [a], cell [2 * a + 1] the
+    high half. Like program addresses, cell numbers repeat, every [memory_cells]. *)
+let memory_cells = 2 * program_words
+
 (** The first words of the program memory are built from flip-flops, the rest from memory
     blocks. A program that stays below this address needs nothing but ordinary logic to
     run. *)

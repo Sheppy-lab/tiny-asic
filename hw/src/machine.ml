@@ -4,7 +4,8 @@
    memory blocks of 256 x 16 bits: one holds the low half of each word, the other the high
    half. The first [Params.program_flop_words] words are kept in flip-flops as well, and
    are read from there, so a program that stays below that address runs even if the
-   blocks do not work on the real chip.
+   blocks do not work on the real chip. The halves can be written one at a time, which is
+   how a thread writes the memory as data.
 
    The blocks are clocked on the falling edge of the clock. They take the address half a
    cycle after the engine has set it and give the word in the second half of the cycle;
@@ -96,23 +97,26 @@ let create ?(blocks = Blocks.Model) scope ({ clocking; pins; host } : _ I.t) : _
   let clock = clocking.clock in
   let write = engine.program.write in
   let wdata = engine.program.wdata in
+  let half index v = v.:[((index + 1) * block_bits) - 1, index * block_bits] in
+  let halves f = List.init blocks_per_word ~f |> concat_lsb in
   let%hw address = engine.program.addr.:[Int.ceil_log2 Params.program_words - 1, 0] in
   (* {1 The words in flip-flops} *)
   let flop_address_bits = Int.ceil_log2 Params.program_flop_words in
   let flop_address = address.:[flop_address_bits - 1, 0] in
   let%hw in_flops = address.:[width address - 1, flop_address_bits] ==:. 0 in
   let flop_word =
-    (multiport_memory
-       ~name:"program_flops"
-       Params.program_flop_words
-       ~write_ports:
-         [| { write_clock = clock
-            ; write_address = flop_address
-            ; write_enable = write &: in_flops
-            ; write_data = wdata
-            }
-         |]
-       ~read_addresses:[| flop_address |]).(0)
+    halves (fun index ->
+      (multiport_memory
+         ~name:[%string "program_flops_%{index#Int}"]
+         Params.program_flop_words
+         ~write_ports:
+           [| { write_clock = clock
+              ; write_address = flop_address
+              ; write_enable = write.:(index) &: in_flops
+              ; write_data = half index wdata
+              }
+           |]
+         ~read_addresses:[| flop_address |]).(0))
   in
   (* {1 The words in memory blocks} *)
   let%hw block_word =
@@ -121,23 +125,25 @@ let create ?(blocks = Blocks.Model) scope ({ clocking; pins; host } : _ I.t) : _
       (* What the blocks give the register below, cycle for cycle, with one clock edge.
          A block that writes does not read: its output stays what it last read. So the
          tests fail if the engine ever uses the word of a cycle that wrote. *)
-      let read =
-        (multiport_memory
-           ~name:"program_blocks"
-           block_words
-           ~write_ports:
-             [| { write_clock = clock
-                ; write_address = address
-                ; write_enable = write
-                ; write_data = wdata
-                }
-             |]
-           ~read_addresses:[| address |]).(0)
-      in
-      let last_read = wire block_bits_per_word in
-      let output = mux2 write last_read read in
-      last_read <-- reg (Reg_spec.create ~clock ()) output;
-      output
+      halves (fun index ->
+        let write = write.:(index) in
+        let read =
+          (multiport_memory
+             ~name:[%string "program_block_%{index#Int}"]
+             block_words
+             ~write_ports:
+               [| { write_clock = clock
+                  ; write_address = address
+                  ; write_enable = write
+                  ; write_data = half index wdata
+                  }
+               |]
+             ~read_addresses:[| address |]).(0)
+        in
+        let last_read = wire block_bits in
+        let output = mux2 write last_read read in
+        last_read <-- reg (Reg_spec.create ~clock ()) output;
+        output)
     | Macros ->
       let%hw block_clock = ~:clock in
       List.init blocks_per_word ~f:(fun index ->
@@ -145,8 +151,8 @@ let create ?(blocks = Blocks.Model) scope ({ clocking; pins; host } : _ I.t) : _
           ~instance:[%string "program_block_%{index#Int}"]
           ~clock:block_clock
           ~address
-          ~write
-          ~wdata:wdata.:[((index + 1) * block_bits) - 1, index * block_bits])
+          ~write:write.:(index)
+          ~wdata:(half index wdata))
       |> concat_lsb
   in
   (* {1 The word the engine asked for}

@@ -90,6 +90,10 @@ let model_state (m : Model.t) : int All_state.t =
   ; to_thread_count = Array.to_list m.to_thread |> List.map ~f:Queue.length
   ; to_host_count = Array.to_list m.to_host |> List.map ~f:Queue.length
   ; lost = m.lost
+  ; load_valid = bool (Option.is_some m.load)
+  ; load_thread = Option.value_map m.load ~default:0 ~f:(fun load -> load.thread)
+  ; load_reg = Option.value_map m.load ~default:0 ~f:(fun load -> Isa.Reg.to_int load.reg)
+  ; load_high_half = bool (Option.exists m.load ~f:(fun load -> load.high_half))
   }
 ;;
 

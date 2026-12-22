@@ -22,7 +22,8 @@ end
 module Program_port = struct
   type 'a t =
     { addr : 'a [@bits pc_bits]
-    ; write : 'a
+    ; write : 'a [@bits instruction_bits / word_bits]
+    (** bit 0: write the low half of the word, bit 1: the high half *)
     ; wdata : 'a [@bits instruction_bits]
     }
   [@@deriving hardcaml]
@@ -47,6 +48,10 @@ module All_state = struct
     ; to_thread_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
     ; to_host_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
     ; lost : 'a [@bits Params.num_threads]
+    ; load_valid : 'a (** a word read from the memory is on its way to a register *)
+    ; load_thread : 'a [@bits thread_index_bits] (** zero unless [load_valid], like ... *)
+    ; load_reg : 'a [@bits reg_index_bits]
+    ; load_high_half : 'a
     }
   [@@deriving hardcaml]
 end
@@ -121,6 +126,10 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   let pin_oe = wire bidirectional_bits in
   let clock_restart = wire Params.num_clocks in
   let ex = Execute.O.Of_signal.wires () in
+  let load_valid = wire 1 in
+  let load_thread = wire thread_index_bits in
+  let load_reg = wire reg_index_bits in
+  let load_high_half = wire 1 in
   let%hw ex_run = wire 1 in
   let%hw ex_valid = wire 1 in
   let%hw ex_thread = wire thread_index_bits in
@@ -192,6 +201,13 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         ; host_write = host_changes_thread &: (host_thread ==:. index)
         ; host_run = host.wdata.:(Host.Thread_ctrl.run_bit)
         ; host_pc = host.wdata.:[pc_bits - 1, 0]
+        ; load = load_valid &: (load_thread ==:. index)
+        ; load_reg
+        ; load_data =
+            mux2
+              load_high_half
+              program_rdata.:[instruction_bits - 1, word_bits]
+              program_rdata.:[word_bits - 1, 0]
         })
   in
   let states = List.map threads ~f:(fun thread -> thread.state) in
@@ -272,6 +288,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
        ; open_drain
        ; cfg_rdata
        ; cfg_busy = host_cfg
+       ; program_busy = host_program
        ; deadline_now =
            mux ex_thread (List.map threads ~f:(fun thread -> thread.deadline_now))
        ; pull_data =
@@ -298,11 +315,30 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   in
   let%hw fetch_thread = mux slot slot_table in
   let fetching = Thread.Of_signal.mux fetch_thread states in
+  (* {1 The memory as data}
+
+     An instruction that reads or writes a memory cell has the memory's port for the
+     cycle in which it executes, unless the host wants the port; then the instruction
+     waits. A word read goes into its register in the next cycle. *)
+  let%hw memory_select = ex_run &: ex.uses_memory in
+  let memory_access = memory_select &: ~:host_program in
+  let memory_word = ex.memory_cell.:[width ex.memory_cell - 1, 1] in
+  let memory_high_half = ex.memory_cell.:(0) in
+  load_valid
+  <-- reg
+        spec
+        (memory_access
+         &: ~:(ex.memory_store)
+         &: ~:(host_changes_thread &: (host_thread ==: ex_thread)));
+  load_thread <-- reg spec ex_thread;
+  load_reg <-- reg spec ex.memory_reg;
+  load_high_half <-- reg spec memory_high_half;
   let%hw fetch =
     fetching.enabled
     &: ~:(fetching.halted)
     &: ~:(ex_valid &: (ex_thread ==: fetch_thread))
     &: ~:host_program
+    &: ~:memory_select
     &: ~:(host_changes_thread &: (host_thread ==: fetch_thread))
   in
   ex_valid <-- reg spec fetch;
@@ -387,9 +423,16 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   ; pin_oe
   ; host_rdata
   ; program =
-      { addr = mux2 host_program host.addr.:[pc_bits - 1, 0] fetching.pc
-      ; write = host_program &: host.write
-      ; wdata = host.wdata
+      { addr =
+          mux2 host_program host.addr.:[pc_bits - 1, 0]
+          @@ mux2 memory_select (uresize memory_word ~width:pc_bits) fetching.pc
+      ; write =
+          mux2 host_program (repeat host.write ~count:2)
+          @@ mux2
+               (memory_select &: ex.memory_store)
+               (memory_high_half @: ~:memory_high_half)
+               (zero 2)
+      ; wdata = mux2 host_program host.wdata (ex.cfg_wdata @: ex.cfg_wdata)
       }
   ; state =
       { sync0
@@ -408,6 +451,10 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
       ; to_thread_count = List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
       ; to_host_count = List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
       ; lost
+      ; load_valid
+      ; load_thread = mux2 load_valid load_thread (zero thread_index_bits)
+      ; load_reg = mux2 load_valid load_reg (zero reg_index_bits)
+      ; load_high_half = load_valid &: load_high_half
       }
   }
 ;;

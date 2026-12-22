@@ -23,6 +23,7 @@ module Program = struct
     ; words : int array
     ; labels : (string * int) list
     ; source_lines : int array (** the line each word came from, counting from 1 *)
+    ; data : bool array (** whether each word is data from .data, not an instruction *)
     }
   [@@deriving sexp_of]
 
@@ -107,6 +108,12 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
         if not (is_identifier name) then fail "bad name %S" name;
         if not (given name) then Hashtbl.set aliases ~key:name ~data:value
       | ".def" :: _ -> fail ".def takes a name and one operand"
+      | ".data" :: [] -> fail ".data takes one or more values"
+      | ".data" :: cells ->
+        (* Two cells to a word, the first in the low half. *)
+        List.chunks_of cells ~length:2
+        |> List.iter ~f:(fun pair ->
+          Queue.enqueue instructions { number; tokens = ".cells" :: pair })
       | directive :: _ when String.is_prefix directive ~prefix:"." ->
         fail "unknown directive %S" directive
       | tokens -> Queue.enqueue instructions { number; tokens }
@@ -126,12 +133,24 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | None -> fail "expected a register (x, y, isr, osr), got %S" token
   in
   let number token =
+    let label name =
+      match Hashtbl.find labels name with
+      | Some address -> address
+      | None -> fail "expected a number or a label, got %S" token
+    in
     match Int.of_string_opt token with
     | Some n -> n
     | None ->
-      (match Hashtbl.find labels token with
-       | Some address -> address
-       | None -> fail "expected a number or a label, got %S" token)
+      (* @label is the number of the first memory cell of the word at the label. *)
+      (match String.chop_prefix token ~prefix:"@" with
+       | Some name -> 2 * label name
+       | None -> label token)
+  in
+  (* A register that holds a cell number, with + if it is to go up by one. *)
+  let cell_reg token =
+    match String.chop_suffix token ~suffix:"+" with
+    | Some r -> reg r, true
+    | None -> reg token, false
   in
   let output_pin token =
     match indexed ~prefix:"uio" ~count:8 token, indexed ~prefix:"uo" ~count:8 token with
@@ -232,6 +251,14 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | [ "jnpull"; target ] -> Jfifo { fifo = From_host; level = false; target = number target }
     | [ "jpush"; target ] -> Jfifo { fifo = To_host; level = true; target = number target }
     | [ "jnpush"; target ] -> Jfifo { fifo = To_host; level = false; target = number target }
+    | [ "jal"; rd; target ] -> Jal { rd = reg rd; target = number target }
+    | [ "jr"; rs ] -> Jr (reg rs)
+    | [ "ld"; rd; addr ] ->
+      let addr, increment = cell_reg addr in
+      Load { rd = reg rd; addr; increment }
+    | [ "st"; rs; addr ] ->
+      let addr, increment = cell_reg addr in
+      Store { rs = reg rs; addr; increment }
     | [ "use"; c ] -> Use { clock = clock c; restart = false }
     | [ "use"; c; "restart" ] -> Use { clock = clock c; restart = true }
     | [ "cfgw"; addr; src ] -> Cfg_write { addr = cfg_addr addr; src = reg src }
@@ -260,19 +287,34 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | _ -> { op = op_of_tokens body; dur }
   in
   let instructions = Queue.to_array instructions in
+  let is_data { tokens; _ } =
+    match tokens with
+    | ".cells" :: _ -> true
+    | _ -> false
+  in
+  let cell token =
+    let value = number (resolve token) in
+    if value < 0 || value > Params.word_mask then fail "a cell holds 0 to %d" Params.word_mask;
+    value
+  in
   let words =
     Array.map instructions ~f:(fun { number; tokens } ->
       try
-        let instruction = instruction_of_tokens tokens in
-        (match Isa.validate instruction with
-         | Ok () -> ()
-         | Error error -> fail "%s" (Error.to_string_hum error));
-        Isa.encode_exn instruction
+        match tokens with
+        | [ ".cells"; low ] -> cell low
+        | [ ".cells"; low; high ] -> cell low lor (cell high lsl Params.word_bits)
+        | _ ->
+          let instruction = instruction_of_tokens tokens in
+          (match Isa.validate instruction with
+           | Ok () -> ()
+           | Error error -> fail "%s" (Error.to_string_hum error));
+          Isa.encode_exn instruction
       with
       | Failure message -> fail "line %d: %s" number message)
   in
   { Program.origin
   ; words
+  ; data = Array.map instructions ~f:is_data
   ; labels = Hashtbl.to_alist labels |> List.sort ~compare:[%compare: string * int]
   ; source_lines = Array.map instructions ~f:(fun line -> line.number)
   }
@@ -315,7 +357,9 @@ let warnings (program : Program.t) =
      | Jpin { target; _ }
      | Jev { target; _ }
      | Jfifo { target; _ } -> target :: next
-     | Halt | Illegal -> []
+     | Jal { target; _ } -> [ target ]
+     (* Where a jump through a register goes is not known here. *)
+     | Jr _ | Halt | Illegal -> []
      | _ -> next)
     |> List.filter_map ~f:index
   in
@@ -334,7 +378,8 @@ let warnings (program : Program.t) =
   in
   List.filter_map (List.range 0 size) ~f:(fun i ->
     let instruction = instructions.(i) in
-    if Op.needs_snapshot instruction.op
+    if (not program.data.(i))
+       && Op.needs_snapshot instruction.op
        && (not (renews instruction))
        && comes_back_unchanged i
     then
@@ -356,6 +401,12 @@ let listing (program : Program.t) =
       "%03x  %08x  %s"
       (program.origin + address)
       word
-      (Isa.to_string (Isa.decode word)))
+      (if program.data.(address)
+       then
+         sprintf
+           ".data 0x%04x, 0x%04x"
+           (word land Params.word_mask)
+           (word lsr Params.word_bits)
+       else Isa.to_string (Isa.decode word)))
   |> String.concat ~sep:"\n"
 ;;

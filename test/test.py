@@ -129,6 +129,9 @@ class Host:
     async def start(self, thread, pc=0):
         await self.write(THREAD_CTRL + thread, [THREAD_RUN | THREAD_FLUSH | pc], narrow=True)
 
+    async def start_keeping_fifos(self, thread, pc=0):
+        await self.write(THREAD_CTRL + thread, [THREAD_RUN | pc], narrow=True)
+
     async def status(self, thread):
         return (await self.read(THREAD_CTRL + thread, narrow=True))[0]
 
@@ -230,6 +233,44 @@ async def test_thread_to_host(dut):
 async def test_program_across_stores(dut):
     """A program whose first half is in flip-flops and whose second half is in the blocks."""
     await count_down(dut, at=PROGRAM_FLOP_WORDS - 2)
+
+
+async def write_and_read_cells(dut, host, first, count):
+    """Runs memory.s on thread 2: it writes [count] memory cells and reads them back."""
+    await host.load(program("memory"))
+    await host.write(FIFO + 2, [first, count, 100], narrow=True)
+    await host.start_keeping_fifos(2)
+    values = []
+    for _ in range(40):
+        await ClockCycles(dut.clk, 50)
+        words = await host.read(FIFO + 2, count=4)
+        values += [word & 0xFFFF for word in words if word & FIFO_VALID]
+        if len(values) >= count:
+            break
+    assert values == [100 + 3 * index for index in range(count)], f"cells from {first}"
+    status = await host.status(2)
+    assert status & STATUS_HALTED and not status & STATUS_FAULT
+
+
+@cocotb.test()
+async def test_memory_cells_in_flip_flops(dut):
+    """A thread writes and reads memory cells in the words that are flip-flops."""
+    host = await start_chip(dut)
+    # memory.s is 13 words, which is cells 0 to 25.
+    assert len(program("memory")) == 13 and 16 <= PROGRAM_FLOP_WORDS
+    await write_and_read_cells(dut, host, first=26, count=6)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_memory_cells_in_blocks(dut):
+    """A thread writes and reads memory cells in the blocks, and across the two stores."""
+    host = await start_chip(dut)
+    last = 2 * PROGRAM_WORDS
+    await write_and_read_cells(dut, host, first=2 * PROGRAM_FLOP_WORDS - 2, count=6)
+    await write_and_read_cells(dut, host, first=last - 6, count=6)
+    # Both halves of a word are written separately: the host sees the two cells in one word.
+    word = (await host.read(PROGRAM + PROGRAM_WORDS - 1))[0]
+    assert word == (115 << 16) | 112, f"the last word is {word:#x}"
 
 
 @cocotb.test(skip=BLOCKS_DEAD)

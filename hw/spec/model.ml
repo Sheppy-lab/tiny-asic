@@ -208,6 +208,33 @@ module Thread = struct
   ;;
 end
 
+(** What an instruction asks of the machine outside its own thread. *)
+module Request = struct
+  type t =
+    | Cfg_write of
+        { addr : int
+        ; value : int
+        }
+    | Load of
+        { reg : Reg.t
+        ; cell : int
+        }
+    | Store of
+        { cell : int
+        ; value : int
+        }
+end
+
+(** A word read from the memory, on its way to a register. *)
+module Pending_load = struct
+  type t =
+    { thread : int
+    ; reg : Reg.t
+    ; high_half : bool
+    ; value : int
+    }
+end
+
 type t =
   { mutable cycle : int
   ; mutable sync0 : int
@@ -228,6 +255,7 @@ type t =
   ; to_host : int Queue.t array
   ; mutable lost : int
   (** bit [t]: a word the host sent to thread [t] was dropped, its FIFO being full *)
+  ; mutable load : Pending_load.t option
   ; mutable note : string -> unit
   (** called with the name of each noteworthy thing that happens; tests use it to
       measure what they have exercised *)
@@ -252,6 +280,7 @@ let create () =
   ; to_thread = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
   ; to_host = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
   ; lost = 0
+  ; load = None
   ; note = ignore
   }
 ;;
@@ -334,11 +363,20 @@ let stage_pin t (staged : Staged.t) ~pin (level : Level.t) : Staged.t =
 
 (** Runs the instruction in the execute stage for thread [index]. [th] is the thread
     after this cycle's [Thread.deadline_step], so the instruction sees a deadline that
-    falls in this very cycle; [deadline_now] says that one did. [cfg_busy] says that the
-    host is using the configuration space in this cycle. Returns the thread's next state,
-    the changes it commits in this cycle if any, and a configuration write if it makes
-    one. *)
-let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur } : Isa.t) =
+    falls in this very cycle; [deadline_now] says that one did. [cfg_busy] and
+    [program_busy] say that the host is using the configuration space, or the program
+    memory, in this cycle. Returns the thread's next state, the changes it commits in
+    this cycle if any, and what it asks of the rest of the machine, if anything. *)
+let execute
+  t
+  ~index
+  ~(th : Thread.t)
+  ~pin_in
+  ~cfg_busy
+  ~program_busy
+  ~deadline_now
+  ({ op; dur } : Isa.t)
+  =
   if Op.needs_snapshot op && th.armed
   then (
     (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
@@ -364,7 +402,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
     let fault = ref false in
     let fresh = ref th.fresh in
     let relaxed = ref th.relaxed in
-    let cfg_write = ref None in
+    let request : Request.t option ref = ref None in
     (match op with
      | Nop -> ()
      | Li (rd, v) -> set rd v
@@ -416,9 +454,27 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
          | To_host -> Queue.length t.to_host.(index) < Params.fifo_depth
        in
        if Bool.equal ready level then pc := target
+     | Jal { rd; target } ->
+       set rd !pc;
+       pc := target
+     | Jr rs -> pc := get rs land Params.pc_mask
+     | Load { rd; addr; increment } ->
+       if program_busy
+       then stall := true
+       else (
+         request := Some (Load { reg = rd; cell = get addr });
+         if increment then set addr (get addr + 1))
+     | Store { rs; addr; increment } ->
+       if program_busy
+       then stall := true
+       else (
+         request := Some (Store { cell = get addr; value = get rs });
+         if increment then set addr (get addr + 1))
      | Use { clock; restart } -> staged := { !staged with clock = Some clock; restart }
      | Cfg_write { addr; src } ->
-       if cfg_busy then stall := true else cfg_write := Some (addr, get src)
+       if cfg_busy
+       then stall := true
+       else request := Some (Cfg_write { addr; value = get src })
      | Cfg_read { dst; addr } ->
        if cfg_busy then stall := true else set dst (cfg_read t ~addr)
      | Push rs ->
@@ -451,6 +507,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
         (match op with
          | Push _ -> "stall: the FIFO to the host is full"
          | Pull _ -> "stall: nothing from the host to pull"
+         | Load _ | Store _ -> "stall: the host is using the program memory"
          | _ -> "stall: the host is using the configuration space");
       th, commit, None)
     else (
@@ -472,12 +529,12 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
         | Ticks_reg r -> Some (get r)
       in
       match ticks with
-      | None -> th', commit, !cfg_write
-      | Some _ when !halted -> th', commit, !cfg_write
+      | None -> th', commit, !request
+      | Some _ when !halted -> th', commit, !request
       | Some d when th'.armed ->
         (* On time: stop here until the deadline, then start this duration. *)
         t.note "duration: early, the thread waits for its deadline";
-        { th' with sealed = true; next_valid = true; next_dur = d }, commit, !cfg_write
+        { th' with sealed = true; next_valid = true; next_dur = d }, commit, !request
       | Some d ->
         (* No deadline is pending: it has passed, or the timebase is fresh. Whatever is
            staged is applied now. If the deadline is this very cycle, now is on time. *)
@@ -508,7 +565,7 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
           ; overrun = th'.overrun || late || missed
           }
         , Option.first_some commit' commit
-        , !cfg_write )))
+        , !request )))
 ;;
 
 (* {1 The host} *)
@@ -599,11 +656,16 @@ let host_write t ~addr ~data =
         <- (if ctrl.run
             then { Thread.reset with enabled = true; pc = ctrl.pc }
             else { (t.threads.(thread)) with enabled = false });
-        (* An instruction of this thread that is already on its way is dropped. *)
+        (* An instruction of this thread that is already on its way is dropped, and so
+           is a word on its way to one of its registers. *)
         if t.ex_valid && t.ex_thread = thread
         then (
           t.note "fetch: dropped, the host restarts or stops the thread";
-          t.ex_valid <- false));
+          t.ex_valid <- false);
+        if Option.exists t.load ~f:(fun load -> load.thread = thread)
+        then (
+          t.note "load: dropped, the host restarts or stops the thread";
+          t.load <- None));
       if ctrl.flush
       then (
         Queue.clear t.to_thread.(thread);
@@ -677,8 +739,15 @@ let step_host t ~pins ~(host : Host.Op.t option) =
         Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
         th))
   in
+  (* A word read from the memory in the last cycle reaches its register now. Nothing
+     executes in this cycle: the read took the place of the fetch. *)
+  Option.iter t.load ~f:(fun { thread; reg; value; high_half = _ } ->
+    let th = threads.(thread) in
+    let regs = Array.copy th.regs in
+    regs.(Reg.to_int reg) <- value;
+    threads.(thread) <- { th with regs });
   (* Execute stage: at most one thread runs one instruction. *)
-  let cfg_write_request =
+  let request =
     if not t.ex_valid
     then None
     else (
@@ -690,19 +759,38 @@ let step_host t ~pins ~(host : Host.Op.t option) =
         (* The thread is not sealed, so only its deadline can have disarmed it. *)
         let deadline_now = before.armed && not threads.(index).armed in
         if deadline_now then note "execute: in the very cycle of the thread's deadline";
-        let th, commit, cfg =
+        let th, commit, request =
           execute
             t
             ~index
             ~th:threads.(index)
             ~pin_in
             ~cfg_busy
+            ~program_busy
             ~deadline_now
             (Isa.decode t.ex_instr)
         in
         threads.(index) <- th;
         Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
-        cfg))
+        request))
+  in
+  (* An instruction that reads or writes the memory as data has it for this cycle. *)
+  let cell_word cell = (cell lsr 1) land (Params.program_words - 1) in
+  let cell_is_high_half cell = cell land 1 = 1 in
+  let memory_busy, load =
+    match request with
+    | Some (Load { reg; cell }) ->
+      let word = t.program.(cell_word cell) in
+      let high_half = cell_is_high_half cell in
+      ( true
+      , Some
+          { Pending_load.thread = t.ex_thread
+          ; reg
+          ; high_half
+          ; value = (if high_half then word lsr Params.word_bits else word) land Params.word_mask
+          } )
+    | Some (Store _) -> true, None
+    | Some (Cfg_write _) | None -> false, None
   in
   (* Fetch stage. A thread cannot fetch in the cycle it executes: its pc is changing. *)
   let fetch_thread = t.slot_table.(t.slot) in
@@ -711,12 +799,15 @@ let step_host t ~pins ~(host : Host.Op.t option) =
     fetching.enabled
     && (not fetching.halted)
     && (not (t.ex_valid && t.ex_thread = fetch_thread))
-    && not program_busy
+    && (not program_busy)
+    && not memory_busy
   in
   if fetching.enabled && not fetching.halted
   then
     if program_busy
     then note "fetch: skipped, the host is using the program memory"
+    else if memory_busy
+    then note "fetch: skipped, a thread is reading or writing the memory"
     else if not ex_valid
     then note "fetch: skipped, the thread is executing";
   let ex_instr = t.program.(program_word fetching.pc) in
@@ -746,7 +837,16 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   t.pin_oe <- !pin_oe land ((1 lsl Params.num_bidirectional_pins) - 1);
   (* A thread's write to the configuration space comes after the timed pin changes of
      this cycle, so a write to the pin registers wins over them. *)
-  Option.iter cfg_write_request ~f:(fun (addr, value) -> cfg_write t ~addr value);
+  (match request with
+   | Some (Cfg_write { addr; value }) -> cfg_write t ~addr value
+   | Some (Store { cell; value }) ->
+     let word = t.program.(cell_word cell) in
+     t.program.(cell_word cell)
+     <- (if cell_is_high_half cell
+         then word land Params.word_mask lor (value lsl Params.word_bits)
+         else word land lnot Params.word_mask lor value)
+   | Some (Load _) | None -> ());
+  t.load <- load;
   t.ex_valid <- ex_valid;
   t.ex_thread <- fetch_thread;
   t.ex_instr <- ex_instr;
