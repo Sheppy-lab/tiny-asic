@@ -10,13 +10,15 @@
 # the harden step runs with tt_tool.py's --no-docker flag. Needs nix, git, rsync and Python 3.11.
 #
 # Usage:
-#   tools/harden.sh setup            install tools, Python env and PDK (skips what exists; about 4 GB)
-#   tools/harden.sh run [--no-drc]   copy the project and lay it out; --no-drc sets "RUN_MAGIC_DRC": 0
-#                                    in the COPIED src/config.json (this checkout is never touched)
-#   tools/harden.sh [--no-drc]       setup (if needed) followed by run
+#   tools/harden.sh setup   install tools, Python env and PDK (skips what exists; about 4 GB)
+#   tools/harden.sh run     copy the project and lay it out (this checkout is never touched)
+#   tools/harden.sh         setup (if needed) followed by run
 #
-# Magic's design-rule check takes most of an hour, in CI too, and CI runs it on every push that
-# changes the design. Use --no-drc while iterating: minutes instead of an hour, same layout.
+# One step of CI's flow is switched off here, in the COPIED src/config.json: the IR drop report.
+# The OpenROAD in nixpkgs is newer than the one in CI's LibreLane image, and its power grid check
+# takes the stripes that cross the memory blocks for shorts (PSM-0043) and stops the flow, on
+# Tiny Tapeout's own example of the block too. The blocks' power connections are still checked
+# here by LVS.
 #
 # Environment overrides: TT_HARDEN_HOME (where everything is installed and run; default
 # ~/.cache/tt-harden), SRC_PROJECT (project to copy from; default this checkout), PROJECT (working
@@ -147,9 +149,6 @@ EOF
 }
 
 run() {
-  local no_drc=0 tag=full
-  if [ "${1:-}" = "--no-drc" ]; then no_drc=1; tag=nodrc; fi
-
   export PATH="$WRAPPERS:$VENV/bin:$NIX_TOOLS/bin:$PATH"
   export CI=true   # tt_tool.py then passes --hide-progress-bar to LibreLane, as in the CI log
 
@@ -159,11 +158,9 @@ run() {
     --exclude '/test/sim_build/' "$SRC_PROJECT/" "$PROJECT/"
   cd "$PROJECT"
 
-  if [ "$no_drc" = 1 ]; then
-    log "setting \"RUN_MAGIC_DRC\": 0 in the copied src/config.json"
-    sed -i '0,/^{/s//{\n  "RUN_MAGIC_DRC": 0,/' src/config.json
-    grep -n '"RUN_MAGIC_DRC"' src/config.json
-  fi
+  log "setting \"RUN_IRDROP_REPORT\": 0 in the copied src/config.json (see the top of this file)"
+  sed -i '0,/^{/s//{\n  "RUN_IRDROP_REPORT": 0,/' src/config.json
+  grep -n '"RUN_IRDROP_REPORT"' src/config.json
 
   # tt_tool.py --create-user-config reads the ports with yowasp-yosys, whose WASI sandbox mounts its
   # own temp dir over /tmp. A project that lives under /tmp is therefore invisible to it unless it is
@@ -186,7 +183,7 @@ run() {
   ./tt/tt_tool.py --print-stats --pdk "$PDK" || true
 
   local out
-  out="$RESULTS/$(date -u +%Y%m%dT%H%M%SZ)-$tag"
+  out="$RESULTS/$(date -u +%Y%m%dT%H%M%SZ)"
   mkdir -p "$RESULTS"
   cp -a runs/wokwi "$out"
   log "create-user-config: $((t1 - t0)) s   harden: $((t2 - t1)) s   total: $((t2 - t0)) s"
@@ -196,7 +193,7 @@ run() {
 
 case "${1:-}" in
   setup) setup ;;
-  run)   shift; run "$@" ;;
-  ""|--no-drc) setup; run "$@" ;;
-  *) echo "usage: $0 [setup | run [--no-drc] | --no-drc]" >&2; exit 2 ;;
+  run)   run ;;
+  "")    setup; run ;;
+  *) echo "usage: $0 [setup | run]" >&2; exit 2 ;;
 esac
