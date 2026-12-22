@@ -11,7 +11,9 @@ from pathlib import Path
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, Timer, with_timeout
+from cocotb.triggers import ClockCycles, FallingEdge, Timer, with_timeout
+
+import usb_vectors as usb
 
 from registers import (
     CLOCK_CTRL,
@@ -353,3 +355,125 @@ async def test_program_memory(dut):
         assert (await host.read(PROGRAM + address))[0] == word(address), f"word {address}"
     # The memory repeats.
     assert (await host.read(PROGRAM + PROGRAM_WORDS + first))[0] == word(first)
+
+
+class UsbWires:
+    """The two wires of a low-speed USB port, on the chip's pins uio[0] (D+) and uio[1]
+    (D-). Whoever drives them sets their levels: the chip, or the PC that this test
+    plays, or neither, and then the lines rest at J."""
+
+    LEVELS = {"J": 0b10, "K": 0b01, "0": 0b00}
+    BIT_NS = 1e9 / 1.5e6
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.pc = None  # what the PC drives now: "J", "K", "0" or nothing
+        self.chip = []  # what the chip drove in each clock cycle
+        cocotb.start_soon(self._run())
+
+    async def _run(self):
+        states = {"10": "J", "01": "K", "00": "0"}
+        while True:
+            await FallingEdge(self.dut.clk)
+            drives = str(self.dut.uio_oe.value)[-2:]
+            assert drives in ("00", "11"), f"the chip drives one line of two: {drives}"
+            chip = states[str(self.dut.uio_out.value)[-2:]] if drives == "11" else None
+            assert chip is None or self.pc is None, "the chip and the PC both drive"
+            self.chip.append(chip)
+            self.dut.uio_in.value = self.LEVELS[chip or self.pc or "J"]
+
+    async def idle(self, bits):
+        await Timer(bits * self.BIT_NS, unit="ns", round_mode="round")
+
+    async def send(self, packet):
+        """The PC sends a packet, then leaves the lines alone for two bit times."""
+        for state in packet:
+            self.pc = state
+            await self.idle(1)
+        self.pc = None
+        await self.idle(2)
+
+    async def answer(self):
+        """What the chip sends next, a character for each of its bit times: nothing if
+        it has not begun within the 18 bit times a PC waits."""
+        for _ in range(18 * usb.BIT_CYCLES):
+            if self.chip[-1] is not None:
+                break
+            await ClockCycles(self.dut.clk, 1)
+        else:
+            return ""
+        first = len(self.chip) - 1
+        while self.chip[-1] is not None:
+            await ClockCycles(self.dut.clk, 1)
+        driven = self.chip[first:-1]
+        assert len(driven) % usb.BIT_CYCLES == 0, f"it drove the lines for {len(driven)} cycles"
+        bits = [driven[i : i + usb.BIT_CYCLES] for i in range(0, len(driven), usb.BIT_CYCLES)]
+        assert all(len(set(bit)) == 1 for bit in bits), "the lines changed inside a bit time"
+        await self.idle(2)
+        return "".join(bit[0] for bit in bits)
+
+
+def cells_as_words(cells):
+    """Memory cells, two to a program word, the first in the low half."""
+    cells = list(cells) + [0] * (len(cells) % 2)
+    return [cells[i] | (cells[i + 1] << 16) for i in range(0, len(cells), 2)]
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_usb_device(dut):
+    """A low-speed USB device (usb_device.s): the PC asks for the device descriptor and
+    gets it. The test plays the PC on the two wires and the microcontroller on the SPI
+    link. The packets come from the OCaml tests' own description of USB.
+
+    This is one exchange, to show the chip as built doing it through its pins. What can
+    go wrong on a bus, and the timing a device must accept, are tested on the same
+    hardware description in hw/test/test_usb_hw.ml and hw/spec_test/test_usb.ml, which
+    simulate a hundred times faster."""
+    host = await start_chip(dut)
+    wires = UsbWires(dut)
+    await host.load(program("usb_device"))
+    for addr, value in usb.SET_UP:
+        await host.write(addr, [value], narrow=True)
+    await wires.idle(8)
+
+    async def event(thread):
+        """The next word from a thread, waiting for it."""
+        while True:
+            word = (await host.read(FIFO + thread))[0]
+            if word & FIFO_VALID:
+                return word & 0xFFFF
+
+    # The request: a SETUP token, then its eight bytes. The chip checks the address and
+    # the CRC and answers ACK by itself.
+    await wires.send(usb.SETUP)
+    await wires.send(usb.REQUEST)
+    assert await wires.answer() == usb.ACK
+    # Until the microcontroller has dealt with the request, the chip answers "not yet".
+    await wires.send(usb.IN)
+    assert await wires.answer() == usb.NAK
+
+    # The microcontroller is told, and finds the request in the memory cells.
+    assert [await event(usb.BUS_THREAD)] == usb.REQUEST_EVENT
+    words = await host.read(PROGRAM + usb.BUF // 2, count=2, increment=True)
+    request = [(word >> shift) & 0xFF for word in words for shift in (0, 8, 16, 24)]
+    assert request == usb.REQUEST_BYTES, f"the request arrived as {bytes(request).hex(' ')}"
+    # It writes the answer, has the crc thread add the CRC, and lets the packet go.
+    await host.write(PROGRAM + usb.EP0 // 2, cells_as_words(usb.ANSWER_CELLS), increment=True)
+    await host.write(FIFO + usb.CRC_THREAD, [usb.EP0])
+    await event(usb.CRC_THREAD)
+    await host.write(PROGRAM + usb.EP0 // 2, cells_as_words([1, usb.ANSWER_CELLS[1]]))
+    await host.write(PROGRAM + usb.STAT // 2, [0])
+
+    # The PC asks again and gets the answer, CRC and all, and acknowledges it.
+    await wires.send(usb.IN)
+    assert await wires.answer() == usb.ANSWER
+    await wires.send(usb.ACK)
+    # The microcontroller is told that the packet arrived.
+    assert await event(usb.BUS_THREAD) == usb.EP0
+
+    for thread in (usb.BUS_THREAD, usb.CRC_THREAD, usb.WATCH_THREAD):
+        status = await host.status(thread)
+        assert status & STATUS_ENABLED
+        assert not status & (STATUS_OVERRUN | STATUS_FAULT | STATUS_HALTED), hex(status)
+    dut._log.info("the device descriptor: %s", bytes(usb.ANSWER_BYTES).hex(" "))
+

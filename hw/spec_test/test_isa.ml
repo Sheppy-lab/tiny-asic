@@ -195,6 +195,7 @@ let%expect_test "the example programs give no warnings" =
     uart_rx.s: 0
     uart_tx.s: 0
     uart_tx_crc.s: 0
+    usb_device.s: 0
     ws2812.s: 0
     |}]
 ;;

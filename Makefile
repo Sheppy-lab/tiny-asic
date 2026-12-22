@@ -11,23 +11,25 @@ endif
 GENERATE  := $(HW)/_build/default/bin/generate.exe
 ASM       := $(HW)/_build/default/bin/asm.exe
 REGMAP    := $(HW)/_build/default/bin/regmap.exe
+USBVEC    := $(HW)/_build/default/bin/usb_vectors.exe
 VERILOG   := src/project.v
 PROGRAMS  := $(wildcard $(HW)/programs/*.s)
 HEX       := $(patsubst $(HW)/programs/%.s,test/programs/%.hex,$(PROGRAMS))
 REGISTERS := test/registers.py
+USB       := test/usb_vectors.py
 
-.PHONY: all generated verilog programs registers
-.PHONY: check-generated check-verilog check-programs check-registers
+.PHONY: all generated verilog programs registers usb-vectors
+.PHONY: check-generated check-verilog check-programs check-registers check-usb-vectors
 .PHONY: test test-hw test-rtl test-rtl-dead-blocks layout clean
 
 all: generated test
 
-$(GENERATE) $(ASM) $(REGMAP): FORCE
-	$(DUNE) build --root $(HW) bin/generate.exe bin/asm.exe bin/regmap.exe
+$(GENERATE) $(ASM) $(REGMAP) $(USBVEC): FORCE
+	$(DUNE) build --root $(HW) bin/generate.exe bin/asm.exe bin/regmap.exe bin/usb_vectors.exe
 
 # Files generated from the sources in hw/ and committed, because the Tiny Tapeout flow and
 # the chip-level tests run without OCaml.
-generated: verilog programs registers
+generated: verilog programs registers usb-vectors
 
 # The Verilog that the Tiny Tapeout flow turns into a layout.
 verilog: $(GENERATE)
@@ -44,8 +46,12 @@ test/programs/%.hex: $(HW)/programs/%.s $(ASM)
 registers: $(REGMAP)
 	$(REGMAP) > $(REGISTERS)
 
+# Packets and settings for the chip-level test of the USB device.
+usb-vectors: $(USBVEC)
+	$(USBVEC) $(HW)/programs/usb_device.s > $(USB)
+
 # Fail if the committed generated files are out of date with the sources.
-check-generated: check-verilog check-programs check-registers
+check-generated: check-verilog check-programs check-registers check-usb-vectors
 
 check-verilog: $(GENERATE)
 	$(GENERATE) | diff -u $(VERILOG) -
@@ -57,6 +63,9 @@ check-programs: $(ASM)
 
 check-registers: $(REGMAP)
 	$(REGMAP) | diff -u $(REGISTERS) -
+
+check-usb-vectors: $(USBVEC)
+	$(USBVEC) $(HW)/programs/usb_device.s | diff -u $(USB) -
 
 test: test-hw test-rtl test-rtl-dead-blocks
 
