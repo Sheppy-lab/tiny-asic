@@ -115,3 +115,6 @@ The other examples use what their protocol needs:
 | USB keyboard | A USB cable with D+ on `uio[0]` and D- on `uio[1]`, and 1.5 kΩ from D- to 3.3 V |
 | CAN | A 3.3 V CAN transceiver, its TXD on `uo[4]` and its RXD on `ui[3]` |
 | DALI | A DALI interface circuit (the bus is at 16 V): its output on `ui[3]`, its input on `uo[4]`; the lamp on `uo[5]` |
+| Infrared remote | An infrared LED (with a transistor) on `uo[4]`; a 38 kHz receiver module's output on `ui[3]` |
+| Tune | A piezo loudspeaker or Tiny Tapeout's audio Pmod on `uio[7]` |
+| Logic analyser | The signals to watch on `uio[0]` to `uio[7]`, the trigger on any input |

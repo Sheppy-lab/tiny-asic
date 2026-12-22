@@ -24,6 +24,7 @@ every run.
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
 | [`can_node.s`](../hw/programs/can_node.s) | 223 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
 | [`dali_lamp.s`](../hw/programs/dali_lamp.s) | 71 | A lamp on a DALI lighting bus | Manchester code followed edge by edge; a wait for an edge with a timeout; a lamp dimmed by a second thread whose durations come from a register |
+| [`ir_remote.s`](../hw/programs/ir_remote.s) | 79 | An infrared remote control and its receiver | A clock object as the 38 kHz carrier, switched by a thread; a receiver that never looks at its pin, only at how often a clock ticks by itself between two edges |
 | [`logic_analyser.s`](../hw/programs/logic_analyser.s) | 23 | A logic analyser with a trigger | Samples taken on a clock's tick exactly, into memory cells; a second thread that stops the first; no protocol at all |
 | [`tune.s`](../hw/programs/tune.s) | 31 | A tune on a loudspeaker | A clock object as the oscillator; the program rewrites its period while it runs |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
@@ -318,6 +319,51 @@ bus by its own clock. Senders 10 % fast and 10 % slow are followed, frames of 24
 (which newer devices on the bus send to each other) and half frames are left alone,
 and the program runs on the hardware description next to the model for 630,000 cycles.
 On the board it needs the usual DALI interface circuit: the bus is at 16 V.
+
+## An infrared remote control
+
+A remote control sends bursts of light that flickers at 38 kHz, and the lengths of the
+gaps between the bursts are the bits. `ir_remote.s` is both ends, in the code most
+remotes use.
+
+To send, a clock object makes the 38 kHz on the LED's pin by itself, and a thread
+switches it on and off:
+
+```
+sbit:   jev   light               ; when the gap before this bit is over
+light:  li    y, ON
+        cfgw  CARRIER.out, y
+        nop              for 1
+        jev   gap
+gap:    li    y, 0
+        cfgw  CARRIER.out, y
+```
+
+The receiver gets a level from an infrared receiver module, low while there is light.
+From the end of one burst to the end of the next is 2 units of time for a 0, 4 for a 1
+and 9 at the start of a frame. Its clock object is set to tick when a burst ends, and
+by itself 1.64 units after its last tick. So the thread never looks at the pin: it
+counts how often the clock ticks by itself before the next burst ends. Once is a 0,
+twice a 1, five times the start of a frame, and anything else is not a frame.
+
+```
+bit:    nop              for 1
+        jev   idle                ; a burst ended before the clock ticked: no bit
+        nop              for 1
+        jev   zero                ; after one tick: a 0
+        nop              for 1
+        jnev  idle                ; not after two either: no bit
+```
+
+The test measures every burst and gap on the LED against the standard (none is off
+by more than 0.02 units, and the light flickers at 38.1 kHz), plays frames to the
+receiver from a remote that is 8 % slow or fast, and lets the chip's remote send to
+the chip's receiver through a model of the receiver module:
+
+```
+sent address 04, command 08: received fb04 f708
+sent address a5, command 5a: received 5aa5 a55a
+```
 
 ## A logic analyser
 

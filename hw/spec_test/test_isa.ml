@@ -195,6 +195,7 @@ let%expect_test "the example programs give no warnings" =
     dali_lamp.s: 0
     i2c_master.s: 0
     i2c_memory.s: 0
+    ir_remote.s: 0
     logic_analyser.s: 0
     memory.s: 0
     onewire_master.s: 0
