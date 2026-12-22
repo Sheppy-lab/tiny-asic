@@ -20,6 +20,7 @@ LEDs, a picture on a VGA monitor, and a low-speed USB device that a simulated PC
 as a keyboard.
 
 - [Project datasheet](docs/info.md)
+- [Reference](docs/reference.md): time, instructions, assembler, clock and CRC objects, registers, the SPI link
 - [Example programs](docs/examples.md)
 - [The USB device](docs/usb.md)
 
