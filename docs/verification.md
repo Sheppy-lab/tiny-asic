@@ -16,7 +16,7 @@ match it. Everything else is compared with it.
 | 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 109, in `hw/spec_test/` |
 | 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 24, in `hw/test/` |
 | 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 10, in `test/test.py` |
-| 4. The layout | The netlist of placed and routed cells, through the pins | The same 9 tests | on GitHub, after each layout |
+| 4. The layout | The netlist of placed and routed cells, through the pins | The same 10 tests | on GitHub, after each layout |
 
 Run them with `make test` (levels 1 to 3). GitHub runs all four on every push.
 
