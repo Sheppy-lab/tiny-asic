@@ -572,3 +572,36 @@ async def test_spi_memory(dut):
     for thread in (0, 1):
         status = await host.status(thread)
         assert not status & (STATUS_OVERRUN | STATUS_FAULT), f"thread {thread}: {status:#x}"
+
+
+async def pads(dut):
+    """The bidirectional pins as their own pads show them: a pin that the chip drives
+    reads as what it drives, and one that it does not reads high."""
+    while True:
+        await FallingEdge(dut.clk)
+        out, drives = str(dut.uio_out.value), str(dut.uio_oe.value)
+        levels = ["1" if drive != "1" else level for level, drive in zip(out, drives)]
+        assert all(level in "01" for level in levels), f"the chip drives {out} on {drives}"
+        dut.uio_in.value = int("".join(levels), 2)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_selftest(dut):
+    """The chip tests itself: arithmetic, memory, pins, clocks, a CRC object, a second thread."""
+    host = await start_chip(dut)
+    cocotb.start_soon(pads(dut))
+    await host.load(program("selftest"))
+    await host.start(0)
+    await ClockCycles(dut.clk, 4000)  # the program takes about 3500 cycles
+
+    words = await host.read(FIFO, count=4)
+    result = [word & 0xFFFF for word in words if word & FIFO_VALID]
+    assert result == [0], f"check that failed, what it got, what it wanted: {result}"
+    for thread in (0, 1):
+        status = await host.status(thread)
+        assert status & STATUS_HALTED, f"thread {thread} has not finished: {status:#x}"
+        assert not status & (STATUS_FAULT | STATUS_OVERRUN), f"thread {thread}: {status:#x}"
+    assert dut.uio_oe.value == 0, "the pins are let go at the end"
+    # The demo board's display, less segment d, which is the host's MISO: a P.
+    assert int(dut.uo_out.value) & 0xF7 == 0x73, f"the display: {dut.uo_out.value}"
+

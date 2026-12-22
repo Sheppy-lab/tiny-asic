@@ -13,9 +13,9 @@ match it. Everything else is compared with it.
 
 | Level | What runs | Compared with | Tests |
 | --- | --- | --- | --- |
-| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 86, in `hw/spec_test/` |
-| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 15, in `hw/test/` |
-| 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 9, in `test/test.py` |
+| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 89, in `hw/spec_test/` |
+| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 17, in `hw/test/` |
+| 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 10, in `test/test.py` |
 | 4. The layout | The netlist of placed and routed cells, through the pins | The same 9 tests | on GitHub, after each layout |
 
 Run them with `make test` (levels 1 to 3). GitHub runs all four on every push.
@@ -50,6 +50,7 @@ as data:
 | SPI memory | A master that also gives up half way through a byte |
 | I2C memory | A master that also sends STOP and START in the middle of a byte |
 | UART to SPI bridge | A PC's serial port, 3 % fast and 3 % slow, and an SPI slave; then the SPI memory program as the slave, on the same chip |
+| Self-test | A chip with nothing wrong; then a pin held low, a pin held high, two pins joined, a clock one cycle out: the program must name the check that fails |
 
 **Checksums against published values** (`test_crc.ml`). The CRC objects compute nine
 CRCs whose results for the text `123456789` are published, among them USB's two,
@@ -98,7 +99,7 @@ else.
 model, with the same models of the other side as at level 1: UART, SPI, I2C and the
 LEDs, then all of those at once on one chip, then the USB device being found by its
 PC, then the SPI and I2C memories, then the bridge with the SPI memory behind it:
-five threads at once.
+five threads at once, then the self-test.
 
 **The SPI link** (`test_chip.ml`). Random transactions at random clock speeds,
 including ones that are cut off in the middle.
@@ -108,10 +109,10 @@ including ones that are cut off in the middle.
 `test/test.py` talks to the chip only through its pins, as the microcontroller on the
 demo board will: it loads programs over SPI and watches the pins. It runs on the
 generated Verilog with IHP's own simulation model of the memory blocks, which the
-OCaml tests do not have. Nine tests: a UART transmission measured bit by bit, CRC
+OCaml tests do not have. Ten tests: a UART transmission measured bit by bit, CRC
 objects with a clock that drives a pin, FIFOs, the program memory read back in
 full, memory cells in the flip-flops and in the blocks, the USB device answering the
-packets a PC sends, and the SPI memory.
+packets a PC sends, the SPI memory, and the chip's self-test.
 
 On GitHub the same tests run again on the netlist that comes out of the layout, with
 the cells' real simulation models (`gds.yaml`). That catches what synthesis or layout
@@ -158,7 +159,7 @@ will be repeated on the final design.
 
 The first three are defects in the rules, not in the circuit: hardware and model
 agreed, and both were wrong. Only writing real protocols finds those, which is why
-there are fifteen example programs and not three.
+there are sixteen example programs and not three.
 
 ## The layout
 

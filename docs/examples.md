@@ -22,6 +22,7 @@ every run.
 | [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
 | [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
+| [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
 Five of them (LEDs, UART both ways, SPI, I2C) also run together, each on its own thread
@@ -163,6 +164,51 @@ on the hardware description next to the model: 91,628 cycles, every register equ
 
 The rings hold 16 bytes, so the PC must not get further ahead than that; real bridge
 chips have the same limit and the same answer, which is to wait for the reply.
+
+## The chip tests itself
+
+`selftest.s` is the first program to run on a new chip, with nothing connected to it.
+The host loads it, starts one thread and reads one word back. The program makes eight
+checks and stops at the first that fails:
+
+| | Check | How |
+| --- | --- | --- |
+| 1 | Arithmetic | Seven operations on two numbers, the result compared with a constant |
+| 2 | Memory | Sixteen cells written and read back |
+| 3 | The pins | Two patterns driven on the eight bidirectional pins and read back through the pins' own pads |
+| 4 | Shifting | Sixteen bits out of one pin and back in |
+| 5 | A CRC object | It follows those sixteen bits; the program compares its value with their CRC-16 |
+| 6 | Two clock objects | One drives a pin by itself, an edge every 100 cycles. The other is a stopwatch between that pin's edges, and must read exactly 99 |
+| 7 | Edges and timeouts | The thread waits for an edge and is told it was one; the first clock is stopped, and the next wait ends by timeout |
+| 8 | A second thread | Started by this one with `start`; it writes a cell that this one then reads |
+
+The program sets up the three clock objects it uses with `cfgw`, so the host has
+nothing to configure. On the Tiny Tapeout demo board the seven-segment display is on
+the output pins, and the program uses it: the decimal point while it runs, then P or F.
+The test prints the display:
+
+```
+passed, after 3506 cycles
+ _
+|_|
+|
+```
+
+The tests then break something and run it again. One pin held low, two pins joined,
+and a clock that is one cycle out:
+
+```
+check 3 failed: got 52a5, wanted 5aa5, after 1378 cycles
+check 3 failed: got 1a85, wanted 5aa5, after 1378 cycles
+check 6 failed: got 0064, wanted 0063, after 2834 cycles
+ _
+|_
+|
+```
+
+The same program runs on the hardware description next to the model, and through the
+real SPI link in the chip-level simulation, which GitHub repeats on the gates of the
+finished layout.
 
 ## One program, any clock
 

@@ -9,7 +9,12 @@ hardware does; a person has to look.
     python3 hw/mutation/mutate.py --workers 3 --report mutation-report.json
 
 It works on copies of hw/ taken when it starts, so the sources are not touched and can
-be edited while it runs.
+be edited while it runs. The report is written as the run goes; with --resume, a run
+that was cut short carries on from its report.
+
+Only the tests in hw/test are run for each change. Those are the tests of the hardware;
+the tests in hw/spec_test run the reference model alone, and no change to the hardware
+can alter what they print.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -80,10 +85,21 @@ def dune(root, *args, timeout=900):
         return 124, "timeout"
 
 
-def worker(index, work, base, queue, results, total):
+def save(report, results):
+    if not report:
+        return
+    counts = {}
+    for m in results:
+        counts[m["outcome"]] = counts.get(m["outcome"], 0) + 1
+    ordered = sorted(results, key=lambda m: (m["file"], m["line"], m["start"]))
+    json.dump(dict(counts=counts, mutants=ordered), open(report + ".part", "w"), indent=1)
+    os.replace(report + ".part", report)
+
+
+def worker(index, work, base, queue, results, total, report):
     root = os.path.join(work, f"w{index}", "hw")
     shutil.copytree(base, root)
-    code, out = dune(root, "@runtest")
+    code, out = dune(root, "@test/runtest")
     if code != 0:
         raise SystemExit(f"the tests fail before any mutation:\n{out}")
     while True:
@@ -99,11 +115,13 @@ def worker(index, work, base, queue, results, total):
             if code != 0:
                 mutant["outcome"] = "does not compile"
             else:
-                code, out = dune(root, "@runtest")
+                code, out = dune(root, "@test/runtest")
                 mutant["outcome"] = "survived" if code == 0 else ("timeout" if code == 124 else "killed")
         finally:
             open(path, "w").write(original)
         results.append(mutant)
+        if len(results) % 5 == 0:
+            save(report, results)
         print(f"[{len(results)}/{total}] {mutant['outcome']:16} {mutant['file']}:{mutant['line']} "
               f"{mutant['old']} -> {mutant['new'] or '(removed)'}", flush=True)
 
@@ -113,6 +131,8 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--report", default=None, help="write the results here as JSON")
     ap.add_argument("--work", default=None, help="directory to make the working copies in")
+    ap.add_argument("--resume", action="store_true",
+                    help="keep the outcomes in --report for changes that are still the same")
     ap.add_argument("files", nargs="*", default=DEFAULT_FILES)
     args = ap.parse_args()
     work = tempfile.mkdtemp(prefix="mutation-", dir=args.work)
@@ -120,12 +140,20 @@ def main():
     shutil.copytree(HW, base, ignore=shutil.ignore_patterns("_build"))
     queue = list(mutants(base, args.files))
     total = len(queue)
-    queue.reverse()
     results = []
+    if args.resume and args.report and os.path.exists(args.report):
+        key = lambda m: (m["file"], m["line"], m["start"], m["old"], m["new"], m["source"])
+        done = {key(m): m for m in json.load(open(args.report))["mutants"]}
+        results = [done[key(m)] for m in queue if key(m) in done]
+        queue = [m for m in queue if key(m) not in done]
+        print(f"{len(results)} outcomes kept from {args.report}, {len(queue)} changes to try", flush=True)
+    queue.reverse()
     with ThreadPoolExecutor(args.workers) as pool:
-        for f in [pool.submit(worker, i, work, base, queue, results, total) for i in range(args.workers)]:
+        for f in [pool.submit(worker, i, work, base, queue, results, total, args.report)
+                  for i in range(args.workers)]:
             f.result()
     results.sort(key=lambda m: (m["file"], m["line"], m["start"]))
+    save(args.report, results)
     counts = {}
     for m in results:
         counts[m["outcome"]] = counts.get(m["outcome"], 0) + 1
@@ -137,8 +165,6 @@ def main():
     for m in results:
         if m["outcome"] == "survived":
             print(f"  {m['file']}:{m['line']}  {m['old']} -> {m['new'] or '(removed)'}    {m['source']}")
-    if args.report:
-        json.dump(dict(counts=counts, mutants=results), open(args.report, "w"), indent=1)
 
 
 if __name__ == "__main__":

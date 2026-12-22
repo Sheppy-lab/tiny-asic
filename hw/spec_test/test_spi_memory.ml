@@ -24,6 +24,7 @@ module Chip = struct
     ; host_write : addr:int -> int -> unit
     ; set_slot_table : int array -> unit
     ; start_thread : thread:int -> pc:int -> unit
+    ; pop : thread:int -> int option (** takes a word the thread pushed, if there is one *)
     }
 
   let of_model model =
@@ -35,6 +36,7 @@ module Chip = struct
     ; host_write = (fun ~addr data -> Model.host_write model ~addr ~data)
     ; set_slot_table = Model.set_slot_table model
     ; start_thread = (fun ~thread ~pc -> Model.start_thread model ~thread ~pc)
+    ; pop = (fun ~thread -> Model.host_pop model ~thread)
     }
   ;;
 end

@@ -16,6 +16,7 @@ let chip (t : Lockstep.t) : Test_spi_memory.Chip.t =
   ; host_write = (fun ~addr data -> Lockstep.write t ~addr data)
   ; set_slot_table = Lockstep.set_slot_table t
   ; start_thread = (fun ~thread ~pc -> Lockstep.start_thread t ~thread ~pc)
+  ; pop = (fun ~thread -> Lockstep.pop t ~thread)
   }
 ;;
 

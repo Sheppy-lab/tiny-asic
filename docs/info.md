@@ -73,8 +73,20 @@ More in the repository:
 Set the clock to 50 MHz and reset the design. Then, as the SPI host (mode 0, chip select
 on `ui[0]`, clock on `ui[1]`, data in on `ui[2]`, data out on `uo[3]`, at most 6 MHz):
 
-1. Write the words of `test/programs/uart_tx.hex` to the program memory: send the bytes
-   `A4 00`, then each word as four bytes, most significant first.
+The chip can test itself first, with nothing connected to the bidirectional pins:
+
+1. Write the words of `test/programs/selftest.hex` to the program memory: send the
+   bytes `A4 00`, then each word as four bytes, most significant first.
+2. Start thread 0: write `0xC000` to register `0x100` (bytes `C1 00 C0 00`).
+3. A millisecond later, read register `0x110`: send the bytes `01 10 00` and read four
+   more. `00 01 00 00` says that all eight checks passed. Otherwise the last byte is the
+   number of the check that failed; [the examples page](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/examples.md)
+   lists them. On the demo board the display shows P or F.
+
+Then a UART transmitter:
+
+1. Write the words of `test/programs/uart_tx.hex` to the program memory, in the same
+   way.
 2. Set clock object 0 to tick once in a UART bit: write the bit time in clock cycles,
    less one, to register `0x000` (bytes `C0 00`, then the value as two bytes), and `1`
    to register `0x001` (bytes `C0 01 00 01`). For 115,200 baud the value is 433.
