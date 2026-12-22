@@ -14,7 +14,7 @@ let address = 0x50
 (** An I2C master and the bus: both lines are high unless somebody holds them low. *)
 module Bench = struct
   type t =
-    { model : Model.t
+    { chip : Test_spi_memory.Chip.t
     ; quarter : int (** cycles in a quarter of a period of SCL *)
     ; mutable scl : bool
     ; mutable master_sda_low : bool
@@ -24,7 +24,11 @@ module Bench = struct
     ; mutable chip_held_scl : int
     }
 
-  let chip_low t pin = pin_bit (Model.pin_oe t.model) pin && not (pin_bit (Model.pin_out t.model) pin)
+  let chip_low t pin =
+    let model = t.chip.model in
+    pin_bit (Model.pin_oe model) pin && not (pin_bit (Model.pin_out model) pin)
+  ;;
+
   let sda_line t = not (t.master_sda_low || chip_low t sda)
 
   let step t =
@@ -33,9 +37,7 @@ module Bench = struct
     then t.chip_changed_sda_while_scl_high <- t.chip_changed_sda_while_scl_high + 1;
     if chip_low t scl then t.chip_held_scl <- t.chip_held_scl + 1;
     t.chip_was_low <- chip_sda;
-    Model.step
-      t.model
-      ~pins:((Bool.to_int (sda_line t) lsl sda) lor (Bool.to_int t.scl lsl scl))
+    t.chip.step ~pins:((Bool.to_int (sda_line t) lsl sda) lor (Bool.to_int t.scl lsl scl))
   ;;
 
   let hold t =
@@ -44,12 +46,15 @@ module Bench = struct
     done
   ;;
 
-  let create ?(fast = false) ~quarter () =
-    let model = Model.create () in
-    load model (program "i2c_memory.s");
-    Model.cfg_write model ~addr:Cfg.open_drain ((1 lsl sda) lor (1 lsl scl));
-    Model.configure_clock
-      model
+  let create ?chip ?(fast = false) ~quarter () =
+    let chip : Test_spi_memory.Chip.t =
+      match chip with
+      | Some chip -> chip
+      | None -> Test_spi_memory.Chip.of_model (Model.create ())
+    in
+    chip.load (program "i2c_memory.s");
+    chip.cfg_write ~addr:Cfg.open_drain ((1 lsl sda) lor (1 lsl scl));
+    chip.configure_clock
       ~clock:0
       ~period:1
       { Cfg.Clock_ctrl.default with
@@ -58,15 +63,14 @@ module Bench = struct
       ; pin = sda
       ; gate = Some (scl, true)
       };
-    Model.configure_clock
-      model
+    chip.configure_clock
       ~clock:1
       ~period:1
       { Cfg.Clock_ctrl.default with source = Edges; polarity = Both; pin = scl };
     if fast
-    then Model.set_slot_table model (Array.init Params.num_slots ~f:(fun i -> (i + 1) % 2));
+    then chip.set_slot_table (Array.init Params.num_slots ~f:(fun i -> (i + 1) % 2));
     let t =
-      { model
+      { chip
       ; quarter
       ; scl = true
       ; master_sda_low = false
@@ -77,7 +81,7 @@ module Bench = struct
       }
     in
     hold t;
-    Model.start_thread model ~thread:0 ~pc:0;
+    chip.start_thread ~thread:0 ~pc:0;
     for _ = 1 to 100 do
       step t
     done;
@@ -167,7 +171,7 @@ module Bench = struct
     print_s
       [%message
         ""
-          ~threads_that_were_late:(overruns t.model : int list)
+          ~threads_that_were_late:(overruns t.chip.model : int list)
           ~times_the_chip_changed_sda_while_scl_was_high:
             (t.chip_changed_sda_while_scl_high : int)]
   ;;
@@ -176,6 +180,36 @@ end
 let text s = String.to_list s |> List.map ~f:Char.to_int
 let as_text bytes = String.of_char_list (List.map bytes ~f:Char.of_int_exn)
 let acks list = String.concat (List.map list ~f:(fun ack -> if ack then "A" else "-"))
+
+(** A short session that is also run on the hardware (hw/test): a write, a transfer
+    given up half way through a byte, a read cut short by a START, and a read of the
+    lot. Returns what the last read gave. *)
+let session b =
+  ignore (Bench.store b ~place:0x10 (text "I2C") : bool list);
+  Bench.start b;
+  ignore (Bench.write_address b ~read:false : bool);
+  ignore (Bench.write b 0x11 : bool);
+  List.iter [ true; false; true ] ~f:(fun low -> ignore (Bench.clock b ~low : bool));
+  Bench.stop b;
+  Bench.start b;
+  ignore (Bench.write_address b ~read:true : bool);
+  ignore (Bench.clock b ~low:false : bool);
+  while not (Bench.sda_line b) do
+    ignore (Bench.clock b ~low:false : bool)
+  done;
+  as_text (Bench.fetch b ~place:0x10 ~count:3)
+;;
+
+let%expect_test "the session that is also run on the hardware" =
+  let b = Bench.create ~quarter:31 () in
+  printf "%S\n" (session b);
+  Bench.summary b;
+  [%expect {|
+    "I2C"
+    ((threads_that_were_late ())
+     (times_the_chip_changed_sda_while_scl_was_high 0))
+    |}]
+;;
 
 let%expect_test "a master writes the memory and reads it back" =
   let b = Bench.create ~quarter:125 () in
@@ -258,20 +292,28 @@ let%expect_test "how fast the master can go" =
       (if fast then "every second slot" else "one slot in eight")
       (50_000 / (4 * quarter))
       (if ok then "ok" else "no")
-      (if List.is_empty (overruns b.model) then "" else ", a thread was late")
+      (if List.is_empty (overruns b.chip.model) then "" else ", a thread was late")
   in
   attempt ~fast:false ~quarter:125;
-  attempt ~fast:false ~quarter:62;
   attempt ~fast:false ~quarter:31;
+  attempt ~fast:false ~quarter:25;
+  attempt ~fast:false ~quarter:20;
+  attempt ~fast:false ~quarter:16;
   attempt ~fast:true ~quarter:31;
-  attempt ~fast:true ~quarter:12;
   attempt ~fast:true ~quarter:8;
+  attempt ~fast:true ~quarter:6;
+  attempt ~fast:true ~quarter:5;
+  attempt ~fast:true ~quarter:4;
   [%expect {|
     one slot in eight  SCL  100 kHz: ok
-    one slot in eight  SCL  201 kHz: ok
     one slot in eight  SCL  403 kHz: ok
+    one slot in eight  SCL  500 kHz: ok, a thread was late
+    one slot in eight  SCL  625 kHz: no, a thread was late
+    one slot in eight  SCL  781 kHz: no, a thread was late
     every second slot  SCL  403 kHz: ok
-    every second slot  SCL 1041 kHz: ok
     every second slot  SCL 1562 kHz: ok
+    every second slot  SCL 2083 kHz: no, a thread was late
+    every second slot  SCL 2500 kHz: no, a thread was late
+    every second slot  SCL 3125 kHz: no
     |}]
 ;;

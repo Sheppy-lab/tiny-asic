@@ -16,14 +16,18 @@ from cocotb.triggers import ClockCycles, FallingEdge, Timer, with_timeout
 import usb_vectors as usb
 
 from registers import (
+    CLOCK_COUNTS_EDGES,
     CLOCK_CTRL,
     CLOCK_ENABLE,
+    CLOCK_FALLING,
     CLOCK_HZ,
     CLOCK_LIMIT,
     CLOCK_OUT,
     CLOCK_OUT_ENABLE,
     CLOCK_PHASE,
+    CLOCK_PIN_SHIFT,
     CLOCK_REGS,
+    CLOCK_RISING,
     CRC,
     CRC_CTRL,
     CRC_FOLLOW_OUT,
@@ -42,6 +46,7 @@ from registers import (
     SPI_NARROW,
     SPI_READ_TURNAROUND_BYTES,
     SPI_SCK_PIN,
+    SLOT,
     SPI_WRITE,
     STATUS_ENABLED,
     STATUS_FAULT,
@@ -477,3 +482,93 @@ async def test_usb_device(dut):
         assert not status & (STATUS_OVERRUN | STATUS_FAULT | STATUS_HALTED), hex(status)
     dut._log.info("the device descriptor: %s", bytes(usb.ANSWER_BYTES).hex(" "))
 
+
+class SpiMaster:
+    """An SPI master on the bidirectional pins, for the chip as an SPI device (mode 0).
+
+    The pins are those of hw/programs/spi_memory.s."""
+
+    CS, SCK, MOSI, MISO = 4, 5, 6, 7
+
+    def __init__(self, dut, half_period=25):
+        self.dut = dut
+        self.half_period = half_period
+        self.pins = 1 << self.CS
+        dut.uio_in.value = self.pins
+
+    def _set(self, pin, level):
+        self.pins = (self.pins & ~(1 << pin)) | (level << pin)
+        self.dut.uio_in.value = self.pins
+
+    async def _wait(self, cycles=None):
+        await ClockCycles(self.dut.clk, cycles or self.half_period)
+
+    def miso(self):
+        """The level of MISO, or None if the chip is not driving it."""
+        if str(self.dut.uio_oe.value[self.MISO]) != "1":
+            return None
+        return int(str(self.dut.uio_out.value[self.MISO]))
+
+    async def transfer(self, data, receive=0, give_up_after_bits=None):
+        """Sends [data], then clocks [receive] bytes out of the chip and returns them."""
+        self._set(self.CS, 0)
+        await self._wait()
+        received = []
+        bits = 0
+        for index, byte in enumerate(list(data) + [0] * receive):
+            value = 0
+            for bit in range(7, -1, -1):
+                if bits == give_up_after_bits:
+                    break
+                bits += 1
+                self._set(self.MOSI, (byte >> bit) & 1)
+                await self._wait()
+                level = self.miso()
+                if index >= len(data):
+                    assert level is not None, "the chip is not driving MISO"
+                    value = (value << 1) | level
+                self._set(self.SCK, 1)
+                await self._wait()
+                self._set(self.SCK, 0)
+            if index >= len(data):
+                received.append(value)
+        await self._wait()
+        self._set(self.CS, 1)
+        await self._wait(4 * self.half_period)
+        assert self.miso() is None, "the chip still drives MISO when it is not selected"
+        return bytes(received)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_spi_memory(dut):
+    """The chip as an SPI memory: one thread starts and stops another (start, stop)."""
+    host = await start_chip(dut)
+    master = SpiMaster(dut)
+    await host.load(program("spi_memory"))
+    both_edges = CLOCK_ENABLE | CLOCK_COUNTS_EDGES | CLOCK_RISING | CLOCK_FALLING
+    for clock, pin in ((0, SpiMaster.SCK), (1, SpiMaster.CS)):
+        base = CLOCK_REGS * clock
+        await host.write(base + CLOCK_LIMIT, [0], narrow=True)
+        await host.write(base + CLOCK_CTRL, [both_edges | (pin << CLOCK_PIN_SHIFT)], narrow=True)
+    # The thread that talks gets every second slot, the one that watches chip select the
+    # others.
+    await host.write(SLOT, [(slot + 1) % 2 for slot in range(16)], narrow=True, increment=True)
+    await host.start(0)
+    await ClockCycles(dut.clk, 40)
+
+    await master.transfer([0x06])  # WREN
+    assert await master.transfer([0x05], receive=1) == bytes([0x02])  # RDSR: writing allowed
+    await master.transfer([0x02, 0x7E, 0xC3, 0x5A, 0x99])  # WRITE at 126: goes round to 0
+    assert await master.transfer([0x05], receive=1) == bytes([0x00])
+    # A read the master gives up in the middle of the address, then a whole one. Only
+    # cells that were written are read: the memory is not cleared, and in this
+    # simulation a cell nobody wrote is unknown.
+    await master.transfer([0x03, 0x7E], give_up_after_bits=11)
+    assert await master.transfer([0x03, 0x7E], receive=3) == bytes([0xC3, 0x5A, 0x99])
+    # Without WREN nothing is written.
+    await master.transfer([0x02, 0x7E, 0x11])
+    assert await master.transfer([0x03, 0x7E], receive=1) == bytes([0xC3])
+
+    for thread in (0, 1):
+        status = await host.status(thread)
+        assert not status & (STATUS_OVERRUN | STATUS_FAULT), f"thread {thread}: {status:#x}"

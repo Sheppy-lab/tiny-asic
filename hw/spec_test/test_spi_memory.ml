@@ -20,6 +20,7 @@ module Chip = struct
     ; step : pins:int -> unit
     ; load : Asm.Program.t -> unit
     ; configure_clock : clock:int -> period:int -> Cfg.Clock_ctrl.t -> unit
+    ; cfg_write : addr:int -> int -> unit
     ; set_slot_table : int array -> unit
     ; start_thread : thread:int -> pc:int -> unit
     }
@@ -29,6 +30,7 @@ module Chip = struct
     ; step = (fun ~pins -> Model.step model ~pins)
     ; load = load model
     ; configure_clock = (fun ~clock ~period ctrl -> Model.configure_clock model ~clock ~period ctrl)
+    ; cfg_write = (fun ~addr data -> Model.cfg_write model ~addr data)
     ; set_slot_table = Model.set_slot_table model
     ; start_thread = (fun ~thread ~pc -> Model.start_thread model ~thread ~pc)
     }
