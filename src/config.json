@@ -15,6 +15,19 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 60,
 
+  "//": "Break wires longer than this (um) into pieces with a buffer each, at placement and again",
+  "//": "after global routing. The smallest cells otherwise drive wires several hundred um long,",
+  "//": "and the slow edges at the far end reach the memory blocks' pins, whose timing model",
+  "//": "allows 0.6 ns at the slow corner.",
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 300,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 300,
+
+  "//": "Repair slow edges until they are within 60% of each pin's limit; the usual margins leave",
+  "//": "them at 80% (placement) and 90% (after global routing). The tool's estimate of an edge is",
+  "//": "rough, and with the usual margins two block pins stayed over their limit at the slow corner.",
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 20,
