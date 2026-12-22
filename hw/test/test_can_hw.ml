@@ -35,6 +35,32 @@ let%expect_test "frames at a million bits a second: the hardware does what the m
         not acknowledged, bus left alone; counted as an error
     7ff [ff]
         acknowledged, bus held low from 0.04 to 1.00 of the slot; the host has 7ff [ff]
-    ok: true. 23306 cycles: the hardware and the model agree
+    ok: true. 23384 cycles: the hardware and the model agree
+    |}]
+;;
+
+let%expect_test "sending, and giving way to a lower identifier: the hardware does what the model does" =
+  let t = Lockstep.create () in
+  let chip = Test_memory_chips_hw.chip t in
+  let bit = 100 in
+  let program = Test_can.start_both chip ~bit in
+  let receiver = Test_can.Receiver.create ~bit:100.3 () in
+  Test_can.ask_to_send chip program (Test_can.Frame.data 0x123 [ 0xde; 0xad; 0xbe; 0xef ]);
+  Test_can.run_bus chip ~bit ~receiver;
+  printf "a receiver heard %s\n" (String.concat ~sep:"; " (Queue.to_list receiver.heard));
+  Test_can.contest
+    chip
+    program
+    ~ours:(Test_can.Frame.data 0x345 [ 0x11 ])
+    ~theirs:(Test_can.Frame.data 0x344 [ 0x22; 0x33 ]);
+  printf "%d cycles: the hardware and the model agree\n" (Spec.Model.cycle t.model);
+  [%expect {|
+    a receiver heard 123 [de ad be ef]
+    the chip sends 345 [11], another node 344 [22 33]
+        the other node sent its frame to the end, and it was acknowledged
+        a third node heard: 344 [22 33]; 345 [11]
+        the chip's host has 344 [22 33]
+        the chip's sender has finished; attempts so far that came to nothing: 1
+    22796 cycles: the hardware and the model agree
     |}]
 ;;

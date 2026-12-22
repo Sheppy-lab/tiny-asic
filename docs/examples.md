@@ -22,7 +22,7 @@ every run.
 | [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
 | [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
-| [`can_node.s`](../hw/programs/can_node.s) | 145 | A node on a CAN bus that listens and acknowledges | Stuff bits taken out, CRC-15 checked and the answer given inside the frame, at up to 1 Mbit/s; a table of what to do next, in memory cells |
+| [`can_node.s`](../hw/programs/can_node.s) | 224 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
@@ -175,7 +175,7 @@ low for exactly one bit, the acknowledge slot, two bits after the CRC. A sender 
 sees no acknowledgement sends the frame again, for ever. So a node cannot leave any of
 this to its host.
 
-`can_node.s` is one thread that does it. Its clock ticks three quarters of the way
+`can_node.s` has a thread that does it. Its clock ticks three quarters of the way
 through each bit, and every falling edge on the bus puts the clock right, which is how
 CAN nodes stay in step. For each bit the thread feeds a CRC object, adds the bit to
 the field it is collecting, and looks at the last five bits:
@@ -229,13 +229,49 @@ one slot in 2          ok   ok   ok   ok   ok   ok   ok   ok   ok
 ```
 
 A sender whose clock is 1.5 % fast or slow is followed without an error over forty
-frames. The session at 1 Mbit/s also runs on the hardware description next to the
-model.
+frames.
 
-The program only listens. It does not send frames of its own, it leaves extended
-frames (29-bit identifiers) alone, and where the standard has a node shout down a bad
-frame with an error flag, this one stays silent and counts it. On the board it needs a
-CAN transceiver between the bus and the two pins.
+A second thread sends. The host writes a frame into memory cells and starts it; the
+thread waits for the bus to be free, then sends the frame with its stuff bits and its
+CRC. On a CAN bus any node may start when the bus is free, and if two start in the
+same bit the frame with the lower identifier must get through undamaged. So the thread
+reads the bus back in the middle of every bit it sends:
+
+```
+sbit:   shr   y, osr, 15          ; the bit that goes out next
+        out   TX, 1, msb for 2    ; at the start of the bit
+        cfgw  CRCT.feed, y
+        in    RX, 1, msb for 2    ; in the middle of it: what the bus is
+        xor   y, y, isr
+        and   y, y, 1
+        brnz  y, lost             ; not what was sent
+```
+
+If the bus is low where it sent high, another node is sending a frame that goes
+first. The thread lets go before the next bit, the listening thread acknowledges the
+other frame like any other, and the sender tries again when the bus is free. The test
+puts a second node on the bus that starts in the same bit as the chip, and a third
+that only listens:
+
+```
+the chip sends 345 [11], another node 344 [22 33]
+    the other node sent its frame to the end, and it was acknowledged
+    a third node heard: 344 [22 33]; 345 [11]
+    the chip's host has 344 [22 33]
+the chip sends 0ff [44], another node 100 [55]
+    the other node gave way at bit 3
+    a third node heard: 0ff [44]
+```
+
+With nobody else on the bus the chip sends its frame again and again, as the standard
+says, until a node appears and acknowledges it. Sending works up to 625 kbit/s;
+listening and acknowledging up to 1 Mbit/s. Both run on the hardware description next
+to the model.
+
+What it leaves out: extended frames (29-bit identifiers) are left alone, and where
+the standard has a node shout down a bad frame with an error flag, this one stays
+silent and counts it. On the board it needs a CAN transceiver between the bus and the
+two pins.
 
 ## The chip tests itself
 

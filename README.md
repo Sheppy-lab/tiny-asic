@@ -18,8 +18,8 @@ Seventeen example programs run on it, each tested against a model of what is on 
 end of the wires: UART (one that finds the sender's speed by itself), SPI and I2C from both
 sides (as a master, and as a memory chip that a master reads and writes), a UART to SPI
 bridge, 1-Wire, addressable LEDs, a picture on a VGA monitor, a low-speed USB device that a
-simulated PC finds and uses as a keyboard, a CAN node that checks and acknowledges frames at
-1 Mbit/s, and a self-test that the chip runs on itself.
+simulated PC finds and uses as a keyboard, a CAN node that receives, acknowledges and sends
+frames and gives way to a frame that goes first, and a self-test that the chip runs on itself.
 
 - [Project datasheet](docs/info.md)
 - [Architecture](docs/architecture.md): how the hardware keeps exact time for eight threads on one processor, and why it is shaped this way

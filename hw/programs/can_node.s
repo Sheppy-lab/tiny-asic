@@ -1,11 +1,12 @@
-; A node on a CAN bus that listens: it takes every standard frame, checks it, and
-; acknowledges it as the standard says a receiver must.
+; A node on a CAN bus. One thread listens: it takes every standard frame, checks it, and
+; acknowledges it as the standard says a receiver must. A second thread sends a frame
+; when the host asks, giving way to any frame that has a lower identifier.
 ;
-; One thread, started at listen. For every bit it takes the stuff bits out, feeds a CRC
-; object and collects the frame's fields. A frame whose CRC is right is acknowledged in
-; the acknowledge slot and left for the host in a ring of four records. Anything else (a
-; wrong CRC, a stuff bit that is missing, an extended frame) is not acknowledged; errors
-; are counted in the cell `errors`.
+; Listening: a thread started at listen, and left running. For every bit it takes the
+; stuff bits out, feeds a CRC object and collects the frame's fields. A frame whose CRC
+; is right is acknowledged in the acknowledge slot and left for the host in a ring of
+; four records. Anything else (a wrong CRC, a stuff bit that is missing, an extended
+; frame) is not acknowledged; errors are counted in the cell `errors`.
 ;
 ; The host reads `put`, the cell number of the record that the next frame will go into,
 ; and the records before it. A record is 28 cells. Bit 15 of a cell is set once its
@@ -17,6 +18,21 @@
 ;   cells 8-22   the data, a byte in every second cell, the last byte in cell 22
 ;   cell 24      the CRC, 15 bits
 ;
+; Sending: the host writes the frame into the cells at `frame`, one field to a cell: the
+; field's bits from the top of the cell, a 1 after the last of them, zeros below.
+;
+;   identifier * 16 + 8                             the start bit and the identifier
+;   length * 0x200 + 0x100, + 0x8000 if remote      RTR, IDE, r0 and the length
+;   byte * 256 + 0x80                               for each byte
+;   0
+;
+; Then it starts the next thread at send. That thread waits until the bus is free and
+; sends the frame, with stuff bits and CRC. It reads the bus back in the middle of
+; every bit; if the bus is not what it sent, another node is sending a frame that goes
+; first, and the thread lets go at once and tries again when the bus is free. It also
+; tries again if nobody acknowledges. When the frame is sent and acknowledged the thread
+; halts; `tries` counts the attempts that came to nothing.
+;
 ; Clocks: FALL ticks on every falling edge of RX. SMP ticks once in a bit, three
 ; quarters of the way through it, and every falling edge of RX puts it right: its phase
 ; register is a quarter of a bit. QUART ticks every quarter of a bit.
@@ -26,7 +42,8 @@
 .def FALL  c0
 .def SMP   c1
 .def QUART c2
-.def CRC   crc0
+.def CRC   crc0                   ; the listener's
+.def CRCT  crc1                   ; the sender's
 
 listen: set   TX, 1
         li    x, 0x4CD1           ; CAN's polynomial
@@ -100,6 +117,9 @@ crc:    li    osr, 1              ; after the last byte: fifteen bits of CRC
 
 end:    cfgr  y, CRC.value        ; after the CRC: the frame and its CRC together give 0
         brnz  y, bad
+        li    y, @sending
+        ld    y, y
+        brnz  y, quiet            ; our own frame: it is for the others to acknowledge
         use   QUART, restart      ; quarters of a bit, from the next sample point
         nop              for 1    ; to the end of the CRC delimiter
         set   TX, 0      for 4    ; the acknowledge slot: low from its start to its end
@@ -115,8 +135,84 @@ bad:    li    y, @errors
         st    x, y
         jmp   quiet
 
+; ---- The thread that sends -------------------------------------------------------------
+
+send:   li    y, 0
+        cfgw  CRCT.value, y
+        li    y, 0x4CD1
+        cfgw  CRCT.poly, y
+        li    x, @frame
+        li    isr, 0xFFFF         ; isr: the bus as this thread has seen it
+        use   SMP
+        rebase
+free:   li    y, 11               ; eleven bits of quiet bus and the bus is free
+wait:   nop              for 1
+        jnpin RX, free
+        djnz  y, wait
+        use   QUART, restart      ; quarters of a bit, from the last sample point:
+        rebase
+        nop              for 1    ; one more is where a bit starts
+        li    y, @sending
+        li    osr, 1
+        st    osr, y              ; the listener must not acknowledge this frame
+
+field:  ld    osr, x+             ; the next field
+        brz   osr, sum            ; 0: the data is over
+sbit:   shr   y, osr, 15          ; the bit that goes out next
+        out   TX, 1, msb for 2    ; at the start of the bit
+        cfgw  CRCT.feed, y
+        in    RX, 1, msb for 2    ; in the middle of it: what the bus is
+        xor   y, y, isr
+        and   y, y, 1
+        brnz  y, lost             ; not what was sent
+        add   y, isr, 1
+        and   y, y, 30
+        brz   y, sstuff           ; five the same: a stuff bit, the other way
+snext:  shl   y, osr, 1           ; is only the marker left?
+        brnz  y, sbit
+        jmp   field
+sstuff: set   TX, t      for 2
+        in    RX, 1, msb for 2
+        jmp   snext
+
+sum:    cfgr  osr, CRCT.value     ; the CRC object has the CRC's top bit at the bottom
+        li    x, 15
+cbit:   and   y, osr, 1
+        out   TX, 1      for 2
+        in    RX, 1, msb for 2
+        xor   y, y, isr
+        and   y, y, 1
+        brnz  y, lost
+        add   y, isr, 1
+        and   y, y, 30
+        brz   y, cstuff
+cnext:  djnz  x, cbit
+        set   TX, 1      for 4    ; the CRC delimiter
+        nop              for 2    ; to the middle of the acknowledge slot
+        jpin  RX, retry           ; the bus is high: nobody heard
+        li    y, @sending
+        li    x, 0
+        st    x, y
+        halt                      ; sent, and somebody acknowledged it
+cstuff: set   TX, t      for 2
+        in    RX, 1, msb for 2
+        jmp   cnext
+
+lost:   set   TX, 1      for 1    ; let the bus go, from the end of this bit
+retry:  li    y, @sending
+        li    x, 0
+        st    x, y                ; the listener acknowledges for this node again
+        li    y, @tries
+        ld    x, y
+        add   x, x, 1
+        st    x, y
+        jmp   send
+
 put:    .data @ring0
 errors: .data 0
+sending: .data 0
+tries:  .data 0
+frame:  .data 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
 ; How far to move on after the length: 17 less two for each byte. Lengths over 8 mean 8,
 ; and a remote frame (16 and up) has no bytes at all.
