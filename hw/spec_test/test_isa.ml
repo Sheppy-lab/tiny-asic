@@ -200,6 +200,7 @@ let%expect_test "the example programs give no warnings" =
     memory.s: 0
     onewire_master.s: 0
     onewire_sensor.s: 0
+    ps2_keyboard.s: 0
     selftest.s: 0
     shift_out.s: 0
     spi_master.s: 0

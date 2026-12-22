@@ -116,5 +116,6 @@ The other examples use what their protocol needs:
 | CAN | A 3.3 V CAN transceiver, its TXD on `uo[4]` and its RXD on `ui[3]` |
 | DALI | A DALI interface circuit (the bus is at 16 V): its output on `ui[3]`, its input on `uo[4]`; the lamp on `uo[5]` |
 | Infrared remote | An infrared LED (with a transistor) on `uo[4]`; a 38 kHz receiver module's output on `ui[3]` |
+| PS/2 keyboard | A PS/2 plug: clock on `uio[0]`, data on `uio[1]`, each through a level shifter to the port's 5 V |
 | Tune | A piezo loudspeaker or Tiny Tapeout's audio Pmod on `uio[7]` |
 | Logic analyser | The signals to watch on `uio[0]` to `uio[7]`, the trigger on any input |

@@ -16,6 +16,7 @@ every run.
 | [`i2c_master.s`](../hw/programs/i2c_master.s) | 30 | I2C master | Open-drain pins; a clock that stops while a pin is low gives clock stretching for free |
 | [`onewire_master.s`](../hw/programs/onewire_master.s) | 31 | 1-Wire master | Microsecond time slots on one open-drain pin; a CRC-8 from the same CRC object |
 | [`onewire_sensor.s`](../hw/programs/onewire_sensor.s) | 56 | The chip as a 1-Wire temperature sensor | An answer that is on the wire three cycles after the master's edge; a clock object that ticks only when the wire has been low for 300 us; a CRC object that follows what a thread sends |
+| [`ps2_keyboard.s`](../hw/programs/ps2_keyboard.s) | 73 | The chip as a PS/2 keyboard | A clock the chip makes itself, in both directions; a byte that the PC stops half way is sent again; the parity bit from a CRC object |
 | [`ws2812.s`](../hw/programs/ws2812.s) | 10 | Addressable LEDs | Three instructions for a bit at 800 kHz |
 | [`shift_out.s`](../hw/programs/shift_out.s) | 7 | Serial output | One program, three behaviours, by changing what its clock is |
 | [`vga.s`](../hw/programs/vga.s) | 85 | A picture on a VGA monitor | One thread drawing 640 by 480 at 60 Hz from a bitmap in memory cells |
@@ -134,6 +135,51 @@ fast as the data sheet allows. In a second test the master is this chip: the 1-W
 master program above on a third thread, with its pin moved to the next one by the
 thread's pin offset, and the two pins tied together. It reads 25.0625 degrees from the
 sensor next to it, on the hardware description as well as the model.
+
+## The chip as a keyboard on a PS/2 port
+
+`ps2_keyboard.s` is what a PC sees on its keyboard port: two open-drain wires, a clock
+of about 12 kHz that the keyboard makes in both directions, and bytes with a start bit,
+a parity bit and a stop bit. The host sends the thread scan codes and it types them.
+
+The PC can stop the keyboard at any moment by holding the clock low, and a byte that it
+stops half way has to be sent again, whole. So before every bit the keyboard has to
+look at the clock it has just let go of. A bit is five instructions:
+
+```
+sbit:   out   DATA, 1             ; the data changes while the clock is high,
+        jnpin CLK, stopped for 1  ;   which it should be now: if not, the PC stops us
+        set   CLK, 0     for 2
+        set   CLK, 1     for 1
+        djnz  x, sbit
+```
+
+The look and the change of the data happen at the same deadline, a quarter of a clock
+period after the clock was let go. The byte stays in a memory cell until its last bit
+is out, so that after `stopped` the thread finds it there and starts it again.
+
+When the PC lets the clock go with the data held low, it has a byte for the keyboard:
+the thread makes ten clocks and reads a bit in each, holds the data low for an eleventh
+to say that it has the byte, passes it to the host, and answers as a keyboard does. The
+parity bit, in both directions, is the lowest bit of a CRC object with the polynomial
+1, which follows the bits the thread sends and reads.
+
+```
+the PC got: 1c f0 1c 32
+forty more, typed at odd moments: all right
+the clock: 12.5 kHz; the data changes at least 20 us before the clock falls
+the keyboard's clock: low for at least 40 us, high for at least 40 us
+
+the PC sends ed (set the lights): taken; the keyboard answers fa; the host gets ed
+the PC sends 04 (Caps Lock on): taken; the keyboard answers fa; the host gets 04
+the PC sends ff (reset): taken; the keyboard answers fa aa; the host gets ff
+the PC sends f3 (with the wrong parity): taken; the keyboard answers fe; the host gets nothing
+
+stopped five bits into 5a, then let go: the PC got 5a 29
+stopped three bits into 1c to send f2: taken; the PC got fa 1c; the host gets f2
+```
+
+With the USB device further down, that is two kinds of keyboard from one chip.
 
 ## The chip as a memory chip
 
