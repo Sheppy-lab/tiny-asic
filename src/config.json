@@ -63,8 +63,12 @@
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.0,
 
   "//": "Hold slack margins (ns) - The first is the flow's default. The second was 0.05: a",
-  "//": "layout that met it after global routing then missed the final check by 0.009 ns. At 0.1",
-  "//": "the second repair adds 7 delay cells. Raising the first margin instead adds 5,000.",
+  "//": "layout that met it after global routing then missed the final check by 0.009 ns.",
+  "//": "The final check allows 0.25 ns for an uncertain clock. With these margins the layout",
+  "//": "passes it with 0.014 ns more at the fast corner, and nothing else is over a limit.",
+  "//": "Tried on GitHub's flow: the second margin at 0.25 gives 0.058 ns, for 3,000 more delay",
+  "//": "cells, 0.05 ns less setup slack and two outputs just over their capacitance limit.",
+  "//": "Both margins at 0.25, or at 0.4, double the delay cells and miss setup at the slow corner.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
 
