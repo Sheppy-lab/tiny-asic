@@ -91,7 +91,8 @@ module thread_unit (
     after_deadline$staged$clock_valid,
     after_deadline$staged$clock,
     after_deadline$staged$restart,
-    commit
+    commit,
+    deadline_now
 );
 
     input clock;
@@ -185,7 +186,10 @@ module thread_unit (
     output [2:0] after_deadline$staged$clock;
     output after_deadline$staged$restart;
     output commit;
+    output deadline_now;
 
+    wire signal_not;
+    wire signal_and;
     wire signal_const;
     wire signal_mux;
     wire signal_wire;
@@ -260,15 +264,15 @@ module thread_unit (
     wire signal_wire_18;
     wire signal_mux_33;
     wire signal_wire_19;
-    wire signal_not;
-    wire signal_and;
+    wire signal_not_1;
+    wire signal_and_1;
     wire signal_mux_34;
     wire signal_mux_35;
     reg signal_reg_8;
     wire signal_wire_20;
-    wire signal_not_1;
-    wire signal_and_1;
+    wire signal_not_2;
     wire signal_and_2;
+    wire signal_and_3;
     wire signal_or;
     wire signal_mux_36;
     wire signal_mux_37;
@@ -299,7 +303,7 @@ module thread_unit (
     wire [15:0] signal_mux_50;
     reg [15:0] signal_reg_12;
     wire [15:0] signal_wire_29;
-    wire signal_and_3;
+    wire signal_and_4;
     wire [15:0] signal_mux_51;
     wire [15:0] signal_mux_52;
     wire [15:0] signal_mux_53;
@@ -310,9 +314,9 @@ module thread_unit (
     wire [15:0] signal_wire_31;
     wire [15:0] signal_const_40;
     wire signal_eq;
-    wire signal_not_2;
+    wire signal_not_3;
     wire signal_or_1;
-    wire signal_and_4;
+    wire signal_and_5;
     wire [15:0] signal_mux_55;
     wire [15:0] signal_mux_56;
     wire [15:0] signal_mux_57;
@@ -336,30 +340,30 @@ module thread_unit (
     wire signal_wire_34;
     wire signal_mux_61;
     wire signal_wire_35;
-    wire signal_not_3;
-    wire signal_and_5;
+    wire signal_not_4;
+    wire signal_and_6;
     wire signal_mux_62;
     wire signal_mux_63;
     reg signal_reg_15;
     wire signal_wire_36;
     wire signal_mux_64;
     wire signal_wire_37;
-    wire signal_not_4;
-    wire signal_and_6;
+    wire signal_not_5;
+    wire signal_and_7;
     wire signal_mux_65;
     wire signal_mux_66;
     reg signal_reg_16;
     wire signal_wire_38;
-    wire signal_and_7;
+    wire signal_and_8;
     wire signal_mux_67;
     wire signal_mux_68;
     wire signal_mux_69;
     reg signal_reg_17;
     wire signal_wire_39;
-    wire signal_and_8;
+    wire signal_and_9;
     wire deadline;
     wire commit_0;
-    wire signal_and_9;
+    wire signal_and_10;
     wire [2:0] signal_mux_70;
     wire [2:0] signal_mux_71;
     wire [2:0] signal_mux_72;
@@ -422,6 +426,8 @@ module thread_unit (
     wire signal_mux_96;
     reg signal_reg_26;
     wire signal_wire_62;
+    assign signal_not = ~ signal_wire_38;
+    assign signal_and = deadline & signal_not;
     assign signal_const = 1'b0;
     assign signal_mux = signal_wire_58 ? signal_const : signal_mux_2;
     assign signal_wire = executed$staged$restart;
@@ -555,9 +561,9 @@ module thread_unit (
     assign signal_wire_18 = executed$fresh;
     assign signal_mux_33 = signal_wire_58 ? signal_const : signal_mux_34;
     assign signal_wire_19 = executed$relaxed;
-    assign signal_not = ~ deadline;
-    assign signal_and = signal_wire_20 & signal_not;
-    assign signal_mux_34 = signal_wire_60 ? signal_wire_19 : signal_and;
+    assign signal_not_1 = ~ deadline;
+    assign signal_and_1 = signal_wire_20 & signal_not_1;
+    assign signal_mux_34 = signal_wire_60 ? signal_wire_19 : signal_and_1;
     assign signal_mux_35 = signal_wire_61 ? signal_mux_33 : signal_mux_34;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
@@ -566,10 +572,10 @@ module thread_unit (
             signal_reg_8 <= signal_mux_35;
     end
     assign signal_wire_20 = signal_reg_8;
-    assign signal_not_1 = ~ signal_wire_38;
-    assign signal_and_1 = deadline & signal_not_1;
-    assign signal_and_2 = signal_and_1 & signal_wire_20;
-    assign signal_or = signal_wire_21 | signal_and_2;
+    assign signal_not_2 = ~ signal_wire_38;
+    assign signal_and_2 = deadline & signal_not_2;
+    assign signal_and_3 = signal_and_2 & signal_wire_20;
+    assign signal_or = signal_wire_21 | signal_and_3;
     assign signal_mux_36 = signal_wire_60 ? signal_wire_18 : signal_or;
     assign signal_mux_37 = signal_wire_61 ? signal_mux_32 : signal_mux_36;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
@@ -619,8 +625,8 @@ module thread_unit (
             signal_reg_12 <= signal_mux_50;
     end
     assign signal_wire_29 = signal_reg_12;
-    assign signal_and_3 = commit_0 & signal_wire_36;
-    assign signal_mux_51 = signal_and_3 ? signal_wire_29 : signal_wire_30;
+    assign signal_and_4 = commit_0 & signal_wire_36;
+    assign signal_mux_51 = signal_and_4 ? signal_wire_29 : signal_wire_30;
     assign signal_mux_52 = signal_wire_60 ? signal_wire_27 : signal_mux_51;
     assign signal_mux_53 = signal_wire_61 ? signal_mux_47 : signal_mux_52;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
@@ -635,10 +641,10 @@ module thread_unit (
     assign signal_wire_31 = executed$elapsed;
     assign signal_const_40 = 16'b1111111111111111;
     assign signal_eq = signal_wire_32 == signal_const_40;
-    assign signal_not_2 = ~ signal_eq;
-    assign signal_or_1 = signal_wire_39 | signal_not_2;
-    assign signal_and_4 = tick & signal_or_1;
-    assign signal_mux_55 = signal_and_4 ? signal_add : signal_wire_32;
+    assign signal_not_3 = ~ signal_eq;
+    assign signal_or_1 = signal_wire_39 | signal_not_3;
+    assign signal_and_5 = tick & signal_or_1;
+    assign signal_mux_55 = signal_and_5 ? signal_add : signal_wire_32;
     assign signal_mux_56 = deadline ? signal_const_9 : signal_mux_55;
     assign signal_mux_57 = signal_wire_60 ? signal_wire_31 : signal_mux_56;
     assign signal_mux_58 = signal_wire_61 ? signal_mux_54 : signal_mux_57;
@@ -685,9 +691,9 @@ module thread_unit (
     assign signal_wire_34 = executed$armed;
     assign signal_mux_61 = signal_wire_58 ? signal_const : signal_mux_62;
     assign signal_wire_35 = executed$next_valid;
-    assign signal_not_3 = ~ commit_0;
-    assign signal_and_5 = signal_wire_36 & signal_not_3;
-    assign signal_mux_62 = signal_wire_60 ? signal_wire_35 : signal_and_5;
+    assign signal_not_4 = ~ commit_0;
+    assign signal_and_6 = signal_wire_36 & signal_not_4;
+    assign signal_mux_62 = signal_wire_60 ? signal_wire_35 : signal_and_6;
     assign signal_mux_63 = signal_wire_61 ? signal_mux_61 : signal_mux_62;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
@@ -698,9 +704,9 @@ module thread_unit (
     assign signal_wire_36 = signal_reg_15;
     assign signal_mux_64 = signal_wire_58 ? signal_const : signal_mux_65;
     assign signal_wire_37 = executed$sealed;
-    assign signal_not_4 = ~ deadline;
-    assign signal_and_6 = signal_wire_38 & signal_not_4;
-    assign signal_mux_65 = signal_wire_60 ? signal_wire_37 : signal_and_6;
+    assign signal_not_5 = ~ deadline;
+    assign signal_and_7 = signal_wire_38 & signal_not_5;
+    assign signal_mux_65 = signal_wire_60 ? signal_wire_37 : signal_and_7;
     assign signal_mux_66 = signal_wire_61 ? signal_mux_64 : signal_mux_65;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
         if (signal_wire_56)
@@ -709,8 +715,8 @@ module thread_unit (
             signal_reg_16 <= signal_mux_66;
     end
     assign signal_wire_38 = signal_reg_16;
-    assign signal_and_7 = signal_wire_38 & signal_wire_36;
-    assign signal_mux_67 = deadline ? signal_and_7 : signal_wire_39;
+    assign signal_and_8 = signal_wire_38 & signal_wire_36;
+    assign signal_mux_67 = deadline ? signal_and_8 : signal_wire_39;
     assign signal_mux_68 = signal_wire_60 ? signal_wire_34 : signal_mux_67;
     assign signal_mux_69 = signal_wire_61 ? signal_mux_60 : signal_mux_68;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
@@ -720,11 +726,11 @@ module thread_unit (
             signal_reg_17 <= signal_mux_69;
     end
     assign signal_wire_39 = signal_reg_17;
-    assign signal_and_8 = signal_wire_39 & tick;
-    assign deadline = signal_and_8 & signal_eq_1;
+    assign signal_and_9 = signal_wire_39 & tick;
+    assign deadline = signal_and_9 & signal_eq_1;
     assign commit_0 = deadline & signal_wire_38;
-    assign signal_and_9 = commit_0 & signal_wire_26;
-    assign signal_mux_70 = signal_and_9 ? signal_wire_24 : signal_wire_40;
+    assign signal_and_10 = commit_0 & signal_wire_26;
+    assign signal_mux_70 = signal_and_10 ? signal_wire_24 : signal_wire_40;
     assign signal_mux_71 = signal_wire_60 ? signal_wire_22 : signal_mux_70;
     assign signal_mux_72 = signal_wire_61 ? signal_mux_38 : signal_mux_71;
     always @(posedge signal_wire_57 or posedge signal_wire_56) begin
@@ -870,11 +876,11 @@ module thread_unit (
     assign after_deadline$elapsed = signal_mux_56;
     assign after_deadline$target = signal_mux_51;
     assign after_deadline$armed = signal_mux_67;
-    assign after_deadline$sealed = signal_and_6;
-    assign after_deadline$next_valid = signal_and_5;
+    assign after_deadline$sealed = signal_and_7;
+    assign after_deadline$next_valid = signal_and_6;
     assign after_deadline$next_dur = signal_wire_29;
     assign after_deadline$fresh = signal_or;
-    assign after_deadline$relaxed = signal_and;
+    assign after_deadline$relaxed = signal_and_1;
     assign after_deadline$overrun = signal_wire_17;
     assign after_deadline$ev = signal_mux_26;
     assign after_deadline$snapshot = signal_mux_21;
@@ -886,6 +892,7 @@ module thread_unit (
     assign after_deadline$staged$clock = signal_mux_40;
     assign after_deadline$staged$restart = signal_mux_1;
     assign commit = commit_0;
+    assign deadline_now = signal_and;
 
 endmodule
 module clock_unit (
@@ -927,6 +934,7 @@ module clock_unit (
     wire signal_or;
     wire [15:0] signal_const;
     reg [15:0] capture;
+    wire signal_not;
     wire [1:0] signal_const_1;
     wire signal_eq;
     wire signal_and;
@@ -957,7 +965,7 @@ module clock_unit (
     reg [15:0] signal_reg;
     wire [15:0] count;
     wire signal_lt;
-    wire signal_not;
+    wire signal_not_1;
     wire signal_select_2;
     wire signal_select_3;
     wire signal_select_4;
@@ -1027,7 +1035,7 @@ module clock_unit (
     reg signal_mux_6;
     wire signal_eq_5;
     wire signal_select_57;
-    wire signal_not_1;
+    wire signal_not_2;
     wire signal_or_3;
     wire [1:0] signal_wire_4;
     wire signal_eq_6;
@@ -1041,6 +1049,7 @@ module clock_unit (
     wire run;
     wire advance;
     wire wrap;
+    wire signal_and_9;
     wire signal_or_4;
     assign signal_or = edge_tick | resync;
     assign signal_const = 16'b0000000000000000;
@@ -1051,6 +1060,7 @@ module clock_unit (
             if (signal_or)
                 capture <= count;
     end
+    assign signal_not = ~ resync;
     assign signal_const_1 = 2'b00;
     assign signal_eq = signal_wire_4 == signal_const_1;
     assign signal_and = signal_wire_5 & signal_eq;
@@ -1098,7 +1108,7 @@ module clock_unit (
     end
     assign count = signal_reg;
     assign signal_lt = count < limit;
-    assign signal_not = ~ signal_lt;
+    assign signal_not_1 = ~ signal_lt;
     assign signal_select_2 = signal_wire_1[15:15];
     assign signal_select_3 = signal_wire_1[14:14];
     assign signal_select_4 = signal_wire_1[13:13];
@@ -1273,8 +1283,8 @@ module clock_unit (
     end
     assign signal_eq_5 = signal_mux_6 == signal_select_39;
     assign signal_select_57 = ctrl[10:10];
-    assign signal_not_1 = ~ signal_select_57;
-    assign signal_or_3 = signal_not_1 | signal_eq_5;
+    assign signal_not_2 = ~ signal_select_57;
+    assign signal_or_3 = signal_not_2 | signal_eq_5;
     assign signal_wire_4 = write_reg;
     assign signal_eq_6 = signal_wire_4 == signal_const_9;
     assign signal_wire_5 = write;
@@ -1292,8 +1302,9 @@ module clock_unit (
     assign signal_select_58 = ctrl[0:0];
     assign run = signal_select_58 & signal_or_3;
     assign advance = run & signal_or_2;
-    assign wrap = advance & signal_not;
-    assign signal_or_4 = wrap | edge_tick;
+    assign wrap = advance & signal_not_1;
+    assign signal_and_9 = wrap & signal_not;
+    assign signal_or_4 = signal_and_9 | edge_tick;
     assign tick = signal_or_4;
     assign tick_from_edge = edge_tick;
     assign state$limit = limit;
@@ -1338,6 +1349,7 @@ module execute (
     open_drain,
     cfg_rdata,
     cfg_busy,
+    deadline_now,
     pull_data,
     pull_empty,
     push_full,
@@ -1418,6 +1430,7 @@ module execute (
     input [7:0] open_drain;
     input [15:0] cfg_rdata;
     input cfg_busy;
+    input deadline_now;
     input [15:0] pull_data;
     input pull_empty;
     input push_full;
@@ -2129,107 +2142,110 @@ module execute (
     wire signal_and_115;
     wire signal_and_116;
     wire signal_not_65;
-    wire signal_not_66;
-    wire signal_and_117;
-    wire signal_or_115;
-    wire signal_and_118;
     wire signal_wire_8;
+    wire signal_not_66;
+    wire signal_not_67;
+    wire signal_and_117;
+    wire signal_and_118;
+    wire signal_or_115;
+    wire signal_and_119;
+    wire signal_wire_9;
     wire signal_or_116;
     wire signal_mux_88;
     wire signal_mux_89;
-    wire signal_and_119;
-    wire signal_wire_9;
+    wire signal_and_120;
+    wire signal_wire_10;
     wire signal_or_117;
     wire signal_mux_90;
     wire signal_mux_91;
-    wire signal_not_67;
-    wire signal_and_120;
+    wire signal_not_68;
+    wire signal_and_121;
     wire signal_mux_92;
     wire signal_mux_93;
-    wire [15:0] signal_wire_10;
+    wire [15:0] signal_wire_11;
     wire [15:0] signal_mux_94;
     wire [15:0] signal_mux_95;
     wire [15:0] signal_mux_96;
     wire gnd;
-    wire signal_wire_11;
+    wire signal_wire_12;
     wire signal_or_118;
     wire signal_mux_97;
     wire signal_mux_98;
     wire vdd;
     wire seal;
-    wire signal_wire_12;
+    wire signal_wire_13;
     wire signal_or_119;
     wire signal_mux_99;
     wire signal_mux_100;
     wire signal_or_120;
     wire signal_mux_101;
     wire signal_mux_102;
-    wire [15:0] signal_wire_13;
+    wire [15:0] signal_wire_14;
     wire [15:0] signal_mux_103;
     wire [15:0] signal_mux_104;
     wire [15:0] signal_mux_105;
-    wire [15:0] signal_wire_14;
+    wire [15:0] signal_wire_15;
     wire [15:0] signal_mux_106;
     wire signal_lt;
-    wire signal_not_68;
+    wire signal_not_69;
     wire [15:0] signal_select_239;
     wire [1:0] signal_select_240;
     reg [15:0] signal_mux_107;
     wire [15:0] signal_cat_17;
     wire [7:0] signal_const_31;
     wire signal_lt_1;
-    wire signal_not_69;
+    wire signal_not_70;
     wire [15:0] signal_mux_108;
     wire [15:0] duration;
     wire signal_eq_6;
-    wire signal_not_70;
     wire signal_not_71;
-    wire signal_and_121;
-    wire signal_and_122;
     wire signal_not_72;
+    wire signal_and_122;
     wire signal_and_123;
     wire signal_not_73;
     wire signal_and_124;
+    wire signal_not_74;
+    wire signal_and_125;
     wire signal_or_121;
     wire signal_or_122;
-    wire signal_and_125;
+    wire signal_and_126;
     wire [15:0] signal_mux_109;
     wire [15:0] signal_mux_110;
     wire [15:0] signal_mux_111;
     wire [2:0] signal_select_241;
     wire [2:0] signal_mux_112;
     wire [2:0] signal_mux_113;
-    wire [2:0] signal_wire_15;
     wire [2:0] signal_wire_16;
-    wire signal_and_126;
+    wire [2:0] signal_wire_17;
+    wire signal_and_127;
     wire [2:0] signal_mux_114;
-    wire signal_wire_17;
+    wire signal_wire_18;
     wire signal_or_123;
     wire signal_mux_115;
-    wire signal_not_74;
+    wire signal_not_75;
     wire [7:0] signal_select_242;
     wire signal_eq_7;
-    wire signal_not_75;
-    wire signal_or_124;
     wire signal_not_76;
+    wire signal_or_124;
+    wire signal_not_77;
     wire has_duration;
     wire commit_now;
-    wire signal_and_127;
+    wire signal_and_128;
     wire [2:0] signal_mux_116;
     wire [2:0] signal_mux_117;
     wire [2:0] signal_mux_118;
     wire signal_eq_8;
-    wire signal_and_128;
+    wire signal_and_129;
     wire [15:0] signal_mux_119;
     wire [15:0] signal_mux_120;
     wire [15:0] signal_mux_121;
     wire signal_eq_9;
-    wire signal_and_129;
+    wire signal_and_130;
     wire [15:0] signal_mux_122;
     wire [15:0] signal_mux_123;
     wire [15:0] signal_mux_124;
     wire signal_eq_10;
-    wire signal_and_130;
+    wire signal_and_131;
     wire [15:0] signal_mux_125;
     wire [15:0] signal_mux_126;
     wire [15:0] signal_mux_127;
@@ -2269,7 +2285,7 @@ module execute (
     wire [15:0] signal_mux_135;
     wire [15:0] signal_xor;
     wire [15:0] signal_or_125;
-    wire [15:0] signal_and_131;
+    wire [15:0] signal_and_132;
     wire [15:0] signal_sub;
     wire [9:0] signal_select_261;
     wire [5:0] signal_const_46;
@@ -2348,52 +2364,52 @@ module execute (
     wire [14:0] signal_select_295;
     wire [15:0] signal_cat_45;
     wire signal_lt_2;
-    wire signal_not_77;
+    wire signal_not_78;
     wire [3:0] signal_const_67;
     wire signal_lt_3;
-    wire signal_not_78;
+    wire signal_not_79;
     wire [3:0] signal_const_68;
     wire signal_lt_4;
-    wire signal_not_79;
+    wire signal_not_80;
     wire [3:0] signal_const_69;
     wire signal_lt_5;
-    wire signal_not_80;
+    wire signal_not_81;
     wire [3:0] signal_const_70;
     wire signal_lt_6;
-    wire signal_not_81;
+    wire signal_not_82;
     wire [3:0] signal_const_71;
     wire signal_lt_7;
-    wire signal_not_82;
+    wire signal_not_83;
     wire [3:0] signal_const_72;
     wire signal_lt_8;
-    wire signal_not_83;
+    wire signal_not_84;
     wire [3:0] signal_const_73;
     wire signal_lt_9;
-    wire signal_not_84;
+    wire signal_not_85;
     wire [3:0] signal_const_74;
     wire signal_lt_10;
-    wire signal_not_85;
+    wire signal_not_86;
     wire [3:0] signal_const_75;
     wire signal_lt_11;
-    wire signal_not_86;
+    wire signal_not_87;
     wire [3:0] signal_const_76;
     wire signal_lt_12;
-    wire signal_not_87;
+    wire signal_not_88;
     wire [3:0] signal_const_77;
     wire signal_lt_13;
-    wire signal_not_88;
+    wire signal_not_89;
     wire [3:0] signal_const_78;
     wire signal_lt_14;
-    wire signal_not_89;
+    wire signal_not_90;
     wire [3:0] signal_const_79;
     wire signal_lt_15;
-    wire signal_not_90;
+    wire signal_not_91;
     wire [3:0] signal_const_80;
     wire signal_lt_16;
-    wire signal_not_91;
+    wire signal_not_92;
     wire [3:0] signal_const_81;
     wire signal_lt_17;
-    wire signal_not_92;
+    wire signal_not_93;
     wire [15:0] signal_cat_46;
     wire [7:0] signal_select_296;
     wire [7:0] signal_select_297;
@@ -2422,7 +2438,7 @@ module execute (
     wire [15:0] signal_mux_158;
     wire signal_select_310;
     wire [15:0] signal_mux_159;
-    wire [3:0] signal_not_93;
+    wire [3:0] signal_not_94;
     wire signal_select_311;
     wire [15:0] signal_mux_160;
     wire [7:0] signal_select_312;
@@ -2449,9 +2465,9 @@ module execute (
     wire [15:0] signal_mux_165;
     wire [15:0] signal_mux_166;
     wire [15:0] signal_mux_167;
-    wire [15:0] signal_wire_18;
-    wire [15:0] signal_mux_168;
     wire [15:0] signal_wire_19;
+    wire [15:0] signal_mux_168;
+    wire [15:0] signal_wire_20;
     wire [15:0] signal_mux_169;
     wire [15:0] signal_mux_170;
     wire signal_or_128;
@@ -2481,19 +2497,19 @@ module execute (
     wire signal_or_143;
     wire signal_or_144;
     wire signal_or_145;
-    wire signal_and_132;
+    wire signal_and_133;
     wire [15:0] signal_mux_177;
     wire [15:0] signal_mux_178;
     wire [15:0] signal_mux_179;
     wire [9:0] signal_select_325;
     wire [9:0] signal_const_92;
-    wire [9:0] signal_wire_20;
+    wire [9:0] signal_wire_21;
     wire [9:0] signal_add_1;
-    wire signal_not_94;
-    wire signal_wire_21;
-    wire signal_and_133;
-    wire signal_eq_12;
+    wire signal_not_95;
+    wire signal_wire_22;
     wire signal_and_134;
+    wire signal_eq_12;
+    wire signal_and_135;
     wire signal_select_326;
     wire signal_select_327;
     wire signal_select_328;
@@ -2510,42 +2526,42 @@ module execute (
     wire signal_select_339;
     wire signal_select_340;
     wire signal_select_341;
-    wire [15:0] signal_wire_22;
     wire [15:0] signal_wire_23;
-    wire signal_wire_24;
-    wire signal_not_95;
-    wire signal_and_135;
+    wire [15:0] signal_wire_24;
+    wire signal_wire_25;
+    wire signal_not_96;
+    wire signal_and_136;
     wire fresh_snapshot;
     wire [15:0] signal_mux_180;
     wire signal_select_342;
     wire [3:0] signal_select_343;
     reg signal_mux_181;
     wire signal_eq_13;
-    wire signal_and_136;
+    wire signal_and_137;
     wire [15:0] signal_const_94;
     wire [15:0] signal_sub_1;
     wire signal_eq_14;
-    wire signal_not_96;
-    wire signal_and_137;
-    wire signal_eq_15;
     wire signal_not_97;
+    wire signal_and_138;
+    wire signal_eq_15;
+    wire signal_not_98;
     wire signal_eq_16;
     wire signal_lt_18;
-    wire signal_not_98;
+    wire signal_not_99;
     wire signal_lt_19;
     wire signal_eq_17;
-    wire signal_not_99;
+    wire signal_not_100;
     wire [1:0] signal_select_344;
     reg [15:0] signal_mux_182;
-    wire [15:0] signal_wire_25;
     wire [15:0] signal_wire_26;
     wire [15:0] signal_wire_27;
     wire [15:0] signal_wire_28;
+    wire [15:0] signal_wire_29;
     wire [1:0] signal_select_345;
     reg [15:0] signal_mux_183;
     wire signal_eq_18;
     reg signal_mux_184;
-    wire signal_and_138;
+    wire signal_and_139;
     wire signal_or_146;
     wire signal_or_147;
     wire signal_or_148;
@@ -2554,11 +2570,11 @@ module execute (
     wire [9:0] signal_mux_186;
     wire [9:0] signal_mux_187;
     wire [9:0] signal_mux_188;
-    wire signal_wire_29;
+    wire signal_wire_30;
     wire signal_or_149;
     wire signal_mux_189;
     wire signal_mux_190;
-    wire signal_wire_30;
+    wire signal_wire_31;
     wire [4:0] signal_const_97;
     wire signal_eq_19;
     wire [4:0] signal_const_98;
@@ -2570,7 +2586,7 @@ module execute (
     wire signal_lt_20;
     wire [4:0] signal_const_101;
     wire signal_eq_22;
-    wire signal_and_139;
+    wire signal_and_140;
     wire [4:0] signal_const_102;
     wire signal_eq_23;
     wire [4:0] signal_const_103;
@@ -2581,7 +2597,7 @@ module execute (
     wire signal_lt_21;
     wire [4:0] signal_const_106;
     wire signal_eq_26;
-    wire signal_and_140;
+    wire signal_and_141;
     wire [4:0] signal_const_107;
     wire signal_eq_27;
     wire [4:0] signal_const_108;
@@ -2612,32 +2628,32 @@ module execute (
     wire signal_or_168;
     wire signal_mux_191;
     wire signal_mux_192;
-    wire signal_wire_31;
     wire signal_wire_32;
+    wire signal_wire_33;
     wire [4:0] signal_const_111;
     wire signal_eq_31;
-    wire signal_and_141;
-    wire signal_wire_33;
-    wire [4:0] signal_const_112;
-    wire signal_eq_32;
     wire signal_and_142;
     wire signal_wire_34;
+    wire [4:0] signal_const_112;
+    wire signal_eq_32;
+    wire signal_and_143;
+    wire signal_wire_35;
     wire [4:0] signal_const_113;
     wire signal_eq_33;
     wire [4:0] signal_const_114;
     wire signal_eq_34;
     wire signal_or_169;
-    wire signal_and_143;
+    wire signal_and_144;
     wire signal_or_170;
     wire stall;
     wire signal_mux_193;
-    wire signal_wire_35;
+    wire signal_wire_36;
     wire [4:0] signal_const_115;
     wire signal_eq_35;
     wire [4:0] signal_const_116;
     wire signal_eq_36;
     wire [4:0] signal_const_117;
-    wire [31:0] signal_wire_36;
+    wire [31:0] signal_wire_37;
     wire [4:0] opcode;
     wire signal_eq_37;
     wire signal_or_171;
@@ -2647,10 +2663,10 @@ module execute (
     assign signal_and = signal_and_3 & signal_eq_31;
     assign signal_and_1 = signal_and_3 & signal_eq_32;
     assign signal_and_2 = signal_and_3 & signal_eq_34;
-    assign signal_select = signal_wire_36[15:8];
+    assign signal_select = signal_wire_37[15:8];
     assign signal_mux = fresh_snapshot ? signal_wire : signal_mux_8;
-    assign signal_mux_1 = fresh_snapshot ? signal_wire_15 : signal_mux_113;
-    assign signal_mux_2 = fresh_snapshot ? signal_wire_17 : signal_mux_115;
+    assign signal_mux_1 = fresh_snapshot ? signal_wire_16 : signal_mux_113;
+    assign signal_mux_2 = fresh_snapshot ? signal_wire_18 : signal_mux_115;
     assign signal_mux_3 = fresh_snapshot ? signal_wire_3 : signal_mux_38;
     assign signal_mux_4 = fresh_snapshot ? signal_wire_1 : signal_mux_21;
     assign signal_mux_5 = fresh_snapshot ? signal_wire_7 : signal_mux_87;
@@ -2661,7 +2677,7 @@ module execute (
     assign signal_and_3 = signal_not_1 & signal_not;
     assign signal_and_4 = signal_and_3 & signal_or;
     assign signal_const = 1'b0;
-    assign signal_select_1 = signal_wire_36[23:23];
+    assign signal_select_1 = signal_wire_37[23:23];
     assign signal_wire = th$staged$restart;
     assign signal_mux_7 = signal_eq_20 ? signal_select_1 : signal_wire;
     assign signal_mux_8 = fresh_snapshot ? signal_const : signal_mux_7;
@@ -2670,11 +2686,11 @@ module execute (
     assign signal_mux_11 = wait_for_deadline ? signal_wire : signal_mux_10;
     assign signal_const_2 = 3'b000;
     assign signal_mux_12 = commit_now ? signal_const_2 : signal_mux_113;
-    assign signal_mux_13 = stall ? signal_wire_15 : signal_mux_12;
-    assign signal_mux_14 = wait_for_deadline ? signal_wire_15 : signal_mux_13;
+    assign signal_mux_13 = stall ? signal_wire_16 : signal_mux_12;
+    assign signal_mux_14 = wait_for_deadline ? signal_wire_16 : signal_mux_13;
     assign signal_mux_15 = commit_now ? signal_const : signal_mux_115;
-    assign signal_mux_16 = stall ? signal_wire_17 : signal_mux_15;
-    assign signal_mux_17 = wait_for_deadline ? signal_wire_17 : signal_mux_16;
+    assign signal_mux_16 = stall ? signal_wire_18 : signal_mux_15;
+    assign signal_mux_17 = wait_for_deadline ? signal_wire_18 : signal_mux_16;
     assign signal_const_4 = 8'b00000000;
     assign signal_mux_18 = commit_now ? signal_const_4 : signal_mux_38;
     assign signal_mux_19 = stall ? signal_wire_3 : signal_mux_18;
@@ -2812,14 +2828,14 @@ module execute (
     assign signal_mux_30 = stall ? signal_wire_5 : signal_mux_29;
     assign signal_mux_31 = wait_for_deadline ? signal_wire_5 : signal_mux_30;
     assign signal_and_29 = commit_now & signal_or_121;
-    assign signal_mux_32 = signal_and_29 ? signal_wire_22 : signal_mux_180;
-    assign signal_mux_33 = stall ? signal_wire_23 : signal_mux_32;
-    assign signal_mux_34 = wait_for_deadline ? signal_wire_23 : signal_mux_33;
+    assign signal_mux_32 = signal_and_29 ? signal_wire_23 : signal_mux_180;
+    assign signal_mux_33 = stall ? signal_wire_24 : signal_mux_32;
+    assign signal_mux_34 = wait_for_deadline ? signal_wire_24 : signal_mux_33;
     assign signal_and_30 = commit_now & signal_or_121;
     assign signal_not_26 = ~ signal_and_30;
-    assign signal_and_31 = signal_and_133 & signal_not_26;
-    assign signal_mux_35 = stall ? signal_wire_21 : signal_and_31;
-    assign signal_mux_36 = wait_for_deadline ? signal_wire_21 : signal_mux_35;
+    assign signal_and_31 = signal_and_134 & signal_not_26;
+    assign signal_mux_35 = stall ? signal_wire_22 : signal_and_31;
+    assign signal_mux_36 = wait_for_deadline ? signal_wire_22 : signal_mux_35;
     assign signal_not_27 = ~ signal_mux_115;
     assign signal_and_32 = signal_or_49 & signal_select_50;
     assign signal_select_26 = signal_mux_37[0:0];
@@ -3249,18 +3265,18 @@ module execute (
     assign signal_const_22 = 2'b00;
     assign signal_cat_9 = { signal_const_22,
                             signal_select_210 };
-    assign signal_select_211 = signal_wire_25[15:1];
+    assign signal_select_211 = signal_wire_26[15:1];
     assign signal_cat_10 = { signal_const,
                              signal_select_211 };
-    assign signal_select_212 = signal_not_93[0:0];
-    assign signal_mux_73 = signal_select_212 ? signal_cat_10 : signal_wire_25;
-    assign signal_select_213 = signal_not_93[1:1];
+    assign signal_select_212 = signal_not_94[0:0];
+    assign signal_mux_73 = signal_select_212 ? signal_cat_10 : signal_wire_26;
+    assign signal_select_213 = signal_not_94[1:1];
     assign signal_mux_74 = signal_select_213 ? signal_cat_9 : signal_mux_73;
-    assign signal_select_214 = signal_not_93[2:2];
+    assign signal_select_214 = signal_not_94[2:2];
     assign signal_mux_75 = signal_select_214 ? signal_cat_8 : signal_mux_74;
-    assign signal_select_215 = signal_not_93[3:3];
+    assign signal_select_215 = signal_not_94[3:3];
     assign signal_mux_76 = signal_select_215 ? signal_cat_7 : signal_mux_75;
-    assign signal_and_84 = signal_wire_25 & signal_cat_46;
+    assign signal_and_84 = signal_wire_26 & signal_cat_46;
     assign out_bits = signal_select_322 ? signal_mux_76 : signal_and_84;
     assign signal_select_216 = signal_select_343[0:0];
     assign signal_mux_77 = signal_select_216 ? signal_cat_6 : out_bits;
@@ -3349,7 +3365,7 @@ module execute (
                              signal_and_88,
                              signal_and_87,
                              signal_and_86 };
-    assign signal_select_236 = signal_wire_36[22:21];
+    assign signal_select_236 = signal_wire_37[22:21];
     assign signal_eq_4 = signal_select_236 == signal_const_22;
     assign signal_and_114 = signal_eq_25 & signal_eq_4;
     assign signal_mux_86 = signal_and_114 ? signal_cat_15 : signal_const_7;
@@ -3381,123 +3397,126 @@ module execute (
     assign signal_and_115 = signal_eq_5 & signal_eq_1;
     assign signal_and_116 = signal_and_115 & signal_not_27;
     assign signal_not_65 = ~ signal_and_116;
-    assign signal_not_66 = ~ signal_or_121;
-    assign signal_and_117 = signal_not_66 & signal_not_65;
-    assign signal_or_115 = signal_and_117 | signal_and_122;
-    assign signal_and_118 = commit_now & signal_or_115;
-    assign signal_wire_8 = th$overrun;
-    assign signal_or_116 = signal_wire_8 | signal_and_118;
-    assign signal_mux_88 = stall ? signal_wire_8 : signal_or_116;
-    assign signal_mux_89 = wait_for_deadline ? signal_wire_8 : signal_mux_88;
-    assign signal_and_119 = signal_eq_19 & signal_wire_35;
-    assign signal_wire_9 = th$relaxed;
-    assign signal_or_117 = signal_wire_9 | signal_and_119;
-    assign signal_mux_90 = stall ? signal_wire_9 : signal_or_117;
-    assign signal_mux_91 = wait_for_deadline ? signal_wire_9 : signal_mux_90;
-    assign signal_not_67 = ~ commit_now;
-    assign signal_and_120 = signal_or_121 & signal_not_67;
-    assign signal_mux_92 = stall ? signal_wire_24 : signal_and_120;
-    assign signal_mux_93 = wait_for_deadline ? signal_wire_24 : signal_mux_92;
-    assign signal_wire_10 = th$next_dur;
-    assign signal_mux_94 = seal ? duration : signal_wire_10;
-    assign signal_mux_95 = stall ? signal_wire_10 : signal_mux_94;
-    assign signal_mux_96 = wait_for_deadline ? signal_wire_10 : signal_mux_95;
+    assign signal_wire_8 = deadline_now;
+    assign signal_not_66 = ~ signal_wire_8;
+    assign signal_not_67 = ~ signal_or_121;
+    assign signal_and_117 = signal_not_67 & signal_not_66;
+    assign signal_and_118 = signal_and_117 & signal_not_65;
+    assign signal_or_115 = signal_and_118 | signal_and_123;
+    assign signal_and_119 = commit_now & signal_or_115;
+    assign signal_wire_9 = th$overrun;
+    assign signal_or_116 = signal_wire_9 | signal_and_119;
+    assign signal_mux_88 = stall ? signal_wire_9 : signal_or_116;
+    assign signal_mux_89 = wait_for_deadline ? signal_wire_9 : signal_mux_88;
+    assign signal_and_120 = signal_eq_19 & signal_wire_36;
+    assign signal_wire_10 = th$relaxed;
+    assign signal_or_117 = signal_wire_10 | signal_and_120;
+    assign signal_mux_90 = stall ? signal_wire_10 : signal_or_117;
+    assign signal_mux_91 = wait_for_deadline ? signal_wire_10 : signal_mux_90;
+    assign signal_not_68 = ~ commit_now;
+    assign signal_and_121 = signal_or_121 & signal_not_68;
+    assign signal_mux_92 = stall ? signal_wire_25 : signal_and_121;
+    assign signal_mux_93 = wait_for_deadline ? signal_wire_25 : signal_mux_92;
+    assign signal_wire_11 = th$next_dur;
+    assign signal_mux_94 = seal ? duration : signal_wire_11;
+    assign signal_mux_95 = stall ? signal_wire_11 : signal_mux_94;
+    assign signal_mux_96 = wait_for_deadline ? signal_wire_11 : signal_mux_95;
     assign gnd = 1'b0;
-    assign signal_wire_11 = th$next_valid;
-    assign signal_or_118 = signal_wire_11 | seal;
-    assign signal_mux_97 = stall ? signal_wire_11 : signal_or_118;
+    assign signal_wire_12 = th$next_valid;
+    assign signal_or_118 = signal_wire_12 | seal;
+    assign signal_mux_97 = stall ? signal_wire_12 : signal_or_118;
     assign signal_mux_98 = wait_for_deadline ? gnd : signal_mux_97;
     assign vdd = 1'b1;
-    assign seal = has_duration & signal_wire_35;
-    assign signal_wire_12 = th$sealed;
-    assign signal_or_119 = signal_wire_12 | seal;
-    assign signal_mux_99 = stall ? signal_wire_12 : signal_or_119;
+    assign seal = has_duration & signal_wire_36;
+    assign signal_wire_13 = th$sealed;
+    assign signal_or_119 = signal_wire_13 | seal;
+    assign signal_mux_99 = stall ? signal_wire_13 : signal_or_119;
     assign signal_mux_100 = wait_for_deadline ? vdd : signal_mux_99;
-    assign signal_or_120 = signal_wire_35 | commit_now;
-    assign signal_mux_101 = stall ? signal_wire_35 : signal_or_120;
-    assign signal_mux_102 = wait_for_deadline ? signal_wire_35 : signal_mux_101;
-    assign signal_wire_13 = th$target;
-    assign signal_mux_103 = commit_now ? duration : signal_wire_13;
-    assign signal_mux_104 = stall ? signal_wire_13 : signal_mux_103;
-    assign signal_mux_105 = wait_for_deadline ? signal_wire_13 : signal_mux_104;
-    assign signal_wire_14 = th$elapsed;
-    assign signal_mux_106 = fresh_snapshot ? signal_const_7 : signal_wire_14;
+    assign signal_or_120 = signal_wire_36 | commit_now;
+    assign signal_mux_101 = stall ? signal_wire_36 : signal_or_120;
+    assign signal_mux_102 = wait_for_deadline ? signal_wire_36 : signal_mux_101;
+    assign signal_wire_14 = th$target;
+    assign signal_mux_103 = commit_now ? duration : signal_wire_14;
+    assign signal_mux_104 = stall ? signal_wire_14 : signal_mux_103;
+    assign signal_mux_105 = wait_for_deadline ? signal_wire_14 : signal_mux_104;
+    assign signal_wire_15 = th$elapsed;
+    assign signal_mux_106 = fresh_snapshot ? signal_const_7 : signal_wire_15;
     assign signal_lt = signal_mux_106 < duration;
-    assign signal_not_68 = ~ signal_lt;
-    assign signal_select_239 = signal_wire_36[23:8];
+    assign signal_not_69 = ~ signal_lt;
+    assign signal_select_239 = signal_wire_37[23:8];
     assign signal_select_240 = signal_select_242[1:0];
     always @* begin
         case (signal_select_240)
         0:
-            signal_mux_107 <= signal_wire_28;
+            signal_mux_107 <= signal_wire_29;
         1:
-            signal_mux_107 <= signal_wire_27;
+            signal_mux_107 <= signal_wire_28;
         2:
-            signal_mux_107 <= signal_wire_26;
+            signal_mux_107 <= signal_wire_27;
         default:
-            signal_mux_107 <= signal_wire_25;
+            signal_mux_107 <= signal_wire_26;
         endcase
     end
     assign signal_cat_17 = { signal_const_4,
                              signal_select_242 };
     assign signal_const_31 = 8'b11111100;
     assign signal_lt_1 = signal_select_242 < signal_const_31;
-    assign signal_not_69 = ~ signal_lt_1;
-    assign signal_mux_108 = signal_not_69 ? signal_mux_107 : signal_cat_17;
+    assign signal_not_70 = ~ signal_lt_1;
+    assign signal_mux_108 = signal_not_70 ? signal_mux_107 : signal_cat_17;
     assign duration = signal_eq_28 ? signal_select_239 : signal_mux_108;
     assign signal_eq_6 = duration == signal_const_7;
-    assign signal_not_70 = ~ signal_eq_6;
-    assign signal_not_71 = ~ signal_or_121;
-    assign signal_and_121 = signal_not_71 & signal_not_70;
-    assign signal_and_122 = signal_and_121 & signal_not_68;
-    assign signal_not_72 = ~ signal_wire_35;
-    assign signal_and_123 = signal_eq_19 & signal_not_72;
-    assign signal_not_73 = ~ fresh_snapshot;
-    assign signal_and_124 = signal_wire_24 & signal_not_73;
-    assign signal_or_121 = signal_and_124 | signal_and_123;
-    assign signal_or_122 = signal_or_121 | signal_and_122;
-    assign signal_and_125 = commit_now & signal_or_122;
-    assign signal_mux_109 = signal_and_125 ? signal_const_7 : signal_mux_106;
-    assign signal_mux_110 = stall ? signal_wire_14 : signal_mux_109;
-    assign signal_mux_111 = wait_for_deadline ? signal_wire_14 : signal_mux_110;
-    assign signal_select_241 = signal_wire_36[26:24];
-    assign signal_mux_112 = signal_eq_20 ? signal_select_241 : signal_wire_15;
+    assign signal_not_71 = ~ signal_eq_6;
+    assign signal_not_72 = ~ signal_or_121;
+    assign signal_and_122 = signal_not_72 & signal_not_71;
+    assign signal_and_123 = signal_and_122 & signal_not_69;
+    assign signal_not_73 = ~ signal_wire_36;
+    assign signal_and_124 = signal_eq_19 & signal_not_73;
+    assign signal_not_74 = ~ fresh_snapshot;
+    assign signal_and_125 = signal_wire_25 & signal_not_74;
+    assign signal_or_121 = signal_and_125 | signal_and_124;
+    assign signal_or_122 = signal_or_121 | signal_and_123;
+    assign signal_and_126 = commit_now & signal_or_122;
+    assign signal_mux_109 = signal_and_126 ? signal_const_7 : signal_mux_106;
+    assign signal_mux_110 = stall ? signal_wire_15 : signal_mux_109;
+    assign signal_mux_111 = wait_for_deadline ? signal_wire_15 : signal_mux_110;
+    assign signal_select_241 = signal_wire_37[26:24];
+    assign signal_mux_112 = signal_eq_20 ? signal_select_241 : signal_wire_16;
     assign signal_mux_113 = fresh_snapshot ? signal_const_2 : signal_mux_112;
-    assign signal_wire_15 = th$staged$clock;
-    assign signal_wire_16 = th$clock;
-    assign signal_and_126 = fresh_snapshot & signal_wire_17;
-    assign signal_mux_114 = signal_and_126 ? signal_wire_15 : signal_wire_16;
-    assign signal_wire_17 = th$staged$clock_valid;
-    assign signal_or_123 = signal_wire_17 | signal_eq_20;
+    assign signal_wire_16 = th$staged$clock;
+    assign signal_wire_17 = th$clock;
+    assign signal_and_127 = fresh_snapshot & signal_wire_18;
+    assign signal_mux_114 = signal_and_127 ? signal_wire_16 : signal_wire_17;
+    assign signal_wire_18 = th$staged$clock_valid;
+    assign signal_or_123 = signal_wire_18 | signal_eq_20;
     assign signal_mux_115 = fresh_snapshot ? signal_const : signal_or_123;
-    assign signal_not_74 = ~ signal_wire_35;
-    assign signal_select_242 = signal_wire_36[7:0];
+    assign signal_not_75 = ~ signal_wire_36;
+    assign signal_select_242 = signal_wire_37[7:0];
     assign signal_eq_7 = signal_select_242 == signal_const_4;
-    assign signal_not_75 = ~ signal_eq_7;
-    assign signal_or_124 = signal_eq_28 | signal_not_75;
-    assign signal_not_76 = ~ signal_or_168;
-    assign has_duration = signal_not_76 & signal_or_124;
-    assign commit_now = has_duration & signal_not_74;
-    assign signal_and_127 = commit_now & signal_mux_115;
-    assign signal_mux_116 = signal_and_127 ? signal_mux_113 : signal_mux_114;
-    assign signal_mux_117 = stall ? signal_wire_16 : signal_mux_116;
-    assign signal_mux_118 = wait_for_deadline ? signal_wire_16 : signal_mux_117;
+    assign signal_not_76 = ~ signal_eq_7;
+    assign signal_or_124 = signal_eq_28 | signal_not_76;
+    assign signal_not_77 = ~ signal_or_168;
+    assign has_duration = signal_not_77 & signal_or_124;
+    assign commit_now = has_duration & signal_not_75;
+    assign signal_and_128 = commit_now & signal_mux_115;
+    assign signal_mux_116 = signal_and_128 ? signal_mux_113 : signal_mux_114;
+    assign signal_mux_117 = stall ? signal_wire_17 : signal_mux_116;
+    assign signal_mux_118 = wait_for_deadline ? signal_wire_17 : signal_mux_117;
     assign signal_eq_8 = signal_mux_176 == signal_const_19;
-    assign signal_and_128 = signal_or_145 & signal_eq_8;
-    assign signal_mux_119 = signal_and_128 ? signal_mux_171 : signal_wire_25;
-    assign signal_mux_120 = stall ? signal_wire_25 : signal_mux_119;
-    assign signal_mux_121 = wait_for_deadline ? signal_wire_25 : signal_mux_120;
+    assign signal_and_129 = signal_or_145 & signal_eq_8;
+    assign signal_mux_119 = signal_and_129 ? signal_mux_171 : signal_wire_26;
+    assign signal_mux_120 = stall ? signal_wire_26 : signal_mux_119;
+    assign signal_mux_121 = wait_for_deadline ? signal_wire_26 : signal_mux_120;
     assign signal_eq_9 = signal_mux_176 == signal_const_13;
-    assign signal_and_129 = signal_or_145 & signal_eq_9;
-    assign signal_mux_122 = signal_and_129 ? signal_mux_171 : signal_wire_26;
-    assign signal_mux_123 = stall ? signal_wire_26 : signal_mux_122;
-    assign signal_mux_124 = wait_for_deadline ? signal_wire_26 : signal_mux_123;
+    assign signal_and_130 = signal_or_145 & signal_eq_9;
+    assign signal_mux_122 = signal_and_130 ? signal_mux_171 : signal_wire_27;
+    assign signal_mux_123 = stall ? signal_wire_27 : signal_mux_122;
+    assign signal_mux_124 = wait_for_deadline ? signal_wire_27 : signal_mux_123;
     assign signal_eq_10 = signal_mux_176 == signal_const_17;
-    assign signal_and_130 = signal_or_145 & signal_eq_10;
-    assign signal_mux_125 = signal_and_130 ? signal_mux_171 : signal_wire_27;
-    assign signal_mux_126 = stall ? signal_wire_27 : signal_mux_125;
-    assign signal_mux_127 = wait_for_deadline ? signal_wire_27 : signal_mux_126;
-    assign signal_select_243 = signal_wire_36[24:9];
+    assign signal_and_131 = signal_or_145 & signal_eq_10;
+    assign signal_mux_125 = signal_and_131 ? signal_mux_171 : signal_wire_28;
+    assign signal_mux_126 = stall ? signal_wire_28 : signal_mux_125;
+    assign signal_mux_127 = wait_for_deadline ? signal_wire_28 : signal_mux_126;
+    assign signal_select_243 = signal_wire_37[24:9];
     assign signal_select_244 = signal_mux_130[15:8];
     assign signal_cat_18 = { signal_const_4,
                              signal_select_244 };
@@ -3541,38 +3560,38 @@ module execute (
     assign signal_mux_135 = signal_select_260 ? signal_cat_22 : signal_mux_134;
     assign signal_xor = signal_mux_138 ^ signal_mux_137;
     assign signal_or_125 = signal_mux_138 | signal_mux_137;
-    assign signal_and_131 = signal_mux_138 & signal_mux_137;
+    assign signal_and_132 = signal_mux_138 & signal_mux_137;
     assign signal_sub = signal_mux_138 - signal_mux_137;
-    assign signal_select_261 = signal_wire_36[17:8];
+    assign signal_select_261 = signal_wire_37[17:8];
     assign signal_const_46 = 6'b000000;
     assign signal_cat_26 = { signal_const_46,
                              signal_select_261 };
-    assign signal_select_262 = signal_wire_36[9:8];
+    assign signal_select_262 = signal_wire_37[9:8];
     always @* begin
         case (signal_select_262)
         0:
-            signal_mux_136 <= signal_wire_28;
+            signal_mux_136 <= signal_wire_29;
         1:
-            signal_mux_136 <= signal_wire_27;
+            signal_mux_136 <= signal_wire_28;
         2:
-            signal_mux_136 <= signal_wire_26;
+            signal_mux_136 <= signal_wire_27;
         default:
-            signal_mux_136 <= signal_wire_25;
+            signal_mux_136 <= signal_wire_26;
         endcase
     end
-    assign signal_select_263 = signal_wire_36[18:18];
+    assign signal_select_263 = signal_wire_37[18:18];
     assign signal_mux_137 = signal_select_263 ? signal_cat_26 : signal_mux_136;
-    assign signal_select_264 = signal_wire_36[20:19];
+    assign signal_select_264 = signal_wire_37[20:19];
     always @* begin
         case (signal_select_264)
         0:
-            signal_mux_138 <= signal_wire_28;
+            signal_mux_138 <= signal_wire_29;
         1:
-            signal_mux_138 <= signal_wire_27;
+            signal_mux_138 <= signal_wire_28;
         2:
-            signal_mux_138 <= signal_wire_26;
+            signal_mux_138 <= signal_wire_27;
         default:
-            signal_mux_138 <= signal_wire_25;
+            signal_mux_138 <= signal_wire_26;
         endcase
     end
     assign signal_add = signal_mux_138 + signal_mux_137;
@@ -3583,7 +3602,7 @@ module execute (
         1:
             alu_result <= signal_sub;
         2:
-            alu_result <= signal_and_131;
+            alu_result <= signal_and_132;
         3:
             alu_result <= signal_or_125;
         4:
@@ -3604,11 +3623,11 @@ module execute (
     assign signal_select_267 = signal_mux_140[13:0];
     assign signal_cat_29 = { signal_select_267,
                              signal_const_22 };
-    assign signal_select_268 = signal_wire_25[14:0];
+    assign signal_select_268 = signal_wire_26[14:0];
     assign signal_cat_30 = { signal_select_268,
                              signal_const };
     assign signal_select_269 = signal_select_319[0:0];
-    assign signal_mux_140 = signal_select_269 ? signal_cat_30 : signal_wire_25;
+    assign signal_mux_140 = signal_select_269 ? signal_cat_30 : signal_wire_26;
     assign signal_select_270 = signal_select_319[1:1];
     assign signal_mux_141 = signal_select_270 ? signal_cat_29 : signal_mux_140;
     assign signal_select_271 = signal_select_319[2:2];
@@ -3627,11 +3646,11 @@ module execute (
     assign signal_select_276 = signal_mux_144[15:2];
     assign signal_cat_34 = { signal_const_22,
                              signal_select_276 };
-    assign signal_select_277 = signal_wire_25[15:1];
+    assign signal_select_277 = signal_wire_26[15:1];
     assign signal_cat_35 = { signal_const,
                              signal_select_277 };
     assign signal_select_278 = signal_select_319[0:0];
-    assign signal_mux_144 = signal_select_278 ? signal_cat_35 : signal_wire_25;
+    assign signal_mux_144 = signal_select_278 ? signal_cat_35 : signal_wire_26;
     assign signal_select_279 = signal_select_319[1:1];
     assign signal_mux_145 = signal_select_279 ? signal_cat_34 : signal_mux_144;
     assign signal_select_280 = signal_select_319[2:2];
@@ -3651,11 +3670,11 @@ module execute (
     assign signal_select_285 = signal_mux_149[13:0];
     assign signal_cat_39 = { signal_select_285,
                              signal_const_22 };
-    assign signal_select_286 = signal_wire_26[14:0];
+    assign signal_select_286 = signal_wire_27[14:0];
     assign signal_cat_40 = { signal_select_286,
                              signal_const };
     assign signal_select_287 = signal_select_319[0:0];
-    assign signal_mux_149 = signal_select_287 ? signal_cat_40 : signal_wire_26;
+    assign signal_mux_149 = signal_select_287 ? signal_cat_40 : signal_wire_27;
     assign signal_select_288 = signal_select_319[1:1];
     assign signal_mux_150 = signal_select_288 ? signal_cat_39 : signal_mux_149;
     assign signal_select_289 = signal_select_319[2:2];
@@ -3679,53 +3698,54 @@ module execute (
     assign signal_cat_45 = { signal_select_295,
                              signal_const };
     assign signal_lt_2 = signal_select_319 < signal_const_21;
-    assign signal_not_77 = ~ signal_lt_2;
+    assign signal_not_78 = ~ signal_lt_2;
     assign signal_const_67 = 4'b0001;
     assign signal_lt_3 = signal_select_319 < signal_const_67;
-    assign signal_not_78 = ~ signal_lt_3;
+    assign signal_not_79 = ~ signal_lt_3;
     assign signal_const_68 = 4'b0010;
     assign signal_lt_4 = signal_select_319 < signal_const_68;
-    assign signal_not_79 = ~ signal_lt_4;
+    assign signal_not_80 = ~ signal_lt_4;
     assign signal_const_69 = 4'b0011;
     assign signal_lt_5 = signal_select_319 < signal_const_69;
-    assign signal_not_80 = ~ signal_lt_5;
+    assign signal_not_81 = ~ signal_lt_5;
     assign signal_const_70 = 4'b0100;
     assign signal_lt_6 = signal_select_319 < signal_const_70;
-    assign signal_not_81 = ~ signal_lt_6;
+    assign signal_not_82 = ~ signal_lt_6;
     assign signal_const_71 = 4'b0101;
     assign signal_lt_7 = signal_select_319 < signal_const_71;
-    assign signal_not_82 = ~ signal_lt_7;
+    assign signal_not_83 = ~ signal_lt_7;
     assign signal_const_72 = 4'b0110;
     assign signal_lt_8 = signal_select_319 < signal_const_72;
-    assign signal_not_83 = ~ signal_lt_8;
+    assign signal_not_84 = ~ signal_lt_8;
     assign signal_const_73 = 4'b0111;
     assign signal_lt_9 = signal_select_319 < signal_const_73;
-    assign signal_not_84 = ~ signal_lt_9;
+    assign signal_not_85 = ~ signal_lt_9;
     assign signal_const_74 = 4'b1000;
     assign signal_lt_10 = signal_select_319 < signal_const_74;
-    assign signal_not_85 = ~ signal_lt_10;
+    assign signal_not_86 = ~ signal_lt_10;
     assign signal_const_75 = 4'b1001;
     assign signal_lt_11 = signal_select_319 < signal_const_75;
-    assign signal_not_86 = ~ signal_lt_11;
+    assign signal_not_87 = ~ signal_lt_11;
     assign signal_const_76 = 4'b1010;
     assign signal_lt_12 = signal_select_319 < signal_const_76;
-    assign signal_not_87 = ~ signal_lt_12;
+    assign signal_not_88 = ~ signal_lt_12;
     assign signal_const_77 = 4'b1011;
     assign signal_lt_13 = signal_select_319 < signal_const_77;
-    assign signal_not_88 = ~ signal_lt_13;
+    assign signal_not_89 = ~ signal_lt_13;
     assign signal_const_78 = 4'b1100;
     assign signal_lt_14 = signal_select_319 < signal_const_78;
-    assign signal_not_89 = ~ signal_lt_14;
+    assign signal_not_90 = ~ signal_lt_14;
     assign signal_const_79 = 4'b1101;
     assign signal_lt_15 = signal_select_319 < signal_const_79;
-    assign signal_not_90 = ~ signal_lt_15;
+    assign signal_not_91 = ~ signal_lt_15;
     assign signal_const_80 = 4'b1110;
     assign signal_lt_16 = signal_select_319 < signal_const_80;
-    assign signal_not_91 = ~ signal_lt_16;
+    assign signal_not_92 = ~ signal_lt_16;
     assign signal_const_81 = 4'b1111;
     assign signal_lt_17 = signal_select_319 < signal_const_81;
-    assign signal_not_92 = ~ signal_lt_17;
-    assign signal_cat_46 = { signal_not_92,
+    assign signal_not_93 = ~ signal_lt_17;
+    assign signal_cat_46 = { signal_not_93,
+                             signal_not_92,
                              signal_not_91,
                              signal_not_90,
                              signal_not_89,
@@ -3739,8 +3759,7 @@ module execute (
                              signal_not_81,
                              signal_not_80,
                              signal_not_79,
-                             signal_not_78,
-                             signal_not_77 };
+                             signal_not_78 };
     assign signal_select_296 = signal_mux_155[15:8];
     assign signal_select_297 = signal_mux_155[7:0];
     assign signal_cat_47 = { signal_select_297,
@@ -3766,14 +3785,14 @@ module execute (
     assign signal_select_307 = signal_select_343[3:3];
     assign signal_mux_156 = signal_select_307 ? signal_cat_47 : signal_mux_155;
     assign in_bits = signal_mux_156 & signal_cat_46;
-    assign signal_select_308 = signal_not_93[0:0];
+    assign signal_select_308 = signal_not_94[0:0];
     assign signal_mux_157 = signal_select_308 ? signal_cat_45 : in_bits;
-    assign signal_select_309 = signal_not_93[1:1];
+    assign signal_select_309 = signal_not_94[1:1];
     assign signal_mux_158 = signal_select_309 ? signal_cat_44 : signal_mux_157;
-    assign signal_select_310 = signal_not_93[2:2];
+    assign signal_select_310 = signal_not_94[2:2];
     assign signal_mux_159 = signal_select_310 ? signal_cat_43 : signal_mux_158;
-    assign signal_not_93 = ~ signal_select_319;
-    assign signal_select_311 = signal_not_93[3:3];
+    assign signal_not_94 = ~ signal_select_319;
+    assign signal_select_311 = signal_not_94[3:3];
     assign signal_mux_160 = signal_select_311 ? signal_cat_42 : signal_mux_159;
     assign signal_select_312 = signal_mux_163[15:8];
     assign signal_cat_51 = { signal_const_4,
@@ -3784,40 +3803,40 @@ module execute (
     assign signal_select_314 = signal_mux_161[15:2];
     assign signal_cat_53 = { signal_const_22,
                              signal_select_314 };
-    assign signal_select_315 = signal_wire_26[15:1];
+    assign signal_select_315 = signal_wire_27[15:1];
     assign signal_cat_54 = { signal_const,
                              signal_select_315 };
     assign signal_select_316 = signal_select_319[0:0];
-    assign signal_mux_161 = signal_select_316 ? signal_cat_54 : signal_wire_26;
+    assign signal_mux_161 = signal_select_316 ? signal_cat_54 : signal_wire_27;
     assign signal_select_317 = signal_select_319[1:1];
     assign signal_mux_162 = signal_select_317 ? signal_cat_53 : signal_mux_161;
     assign signal_select_318 = signal_select_319[2:2];
     assign signal_mux_163 = signal_select_318 ? signal_cat_52 : signal_mux_162;
-    assign signal_select_319 = signal_wire_36[22:19];
+    assign signal_select_319 = signal_wire_37[22:19];
     assign signal_select_320 = signal_select_319[3:3];
     assign signal_mux_164 = signal_select_320 ? signal_cat_51 : signal_mux_163;
     assign signal_select_321 = signal_mux_164[15:1];
     assign signal_cat_55 = { signal_const,
                              signal_select_321 };
     assign signal_or_127 = signal_cat_55 | signal_mux_160;
-    assign signal_select_322 = signal_wire_36[18:18];
+    assign signal_select_322 = signal_wire_37[18:18];
     assign signal_mux_165 = signal_select_322 ? signal_or_126 : signal_or_127;
     assign signal_mux_166 = signal_eq_24 ? signal_mux_148 : signal_mux_165;
     assign signal_mux_167 = signal_or_131 ? signal_mux_139 : signal_mux_166;
-    assign signal_wire_18 = cfg_rdata;
-    assign signal_mux_168 = signal_eq_21 ? signal_sub_1 : signal_wire_18;
-    assign signal_wire_19 = pull_data;
-    assign signal_mux_169 = signal_or_128 ? signal_mux_168 : signal_wire_19;
+    assign signal_wire_19 = cfg_rdata;
+    assign signal_mux_168 = signal_eq_21 ? signal_sub_1 : signal_wire_19;
+    assign signal_wire_20 = pull_data;
+    assign signal_mux_169 = signal_or_128 ? signal_mux_168 : signal_wire_20;
     assign signal_mux_170 = signal_or_132 ? signal_mux_167 : signal_mux_169;
     assign signal_or_128 = signal_eq_21 | signal_eq_33;
     assign signal_or_129 = signal_or_128 | signal_eq_31;
     assign signal_or_130 = signal_eq_24 | signal_eq_37;
-    assign signal_or_131 = signal_eq_27 | signal_and_140;
+    assign signal_or_131 = signal_eq_27 | signal_and_141;
     assign signal_or_132 = signal_or_131 | signal_or_130;
     assign signal_or_133 = signal_or_132 | signal_or_129;
     assign signal_mux_171 = signal_or_133 ? signal_mux_170 : signal_const_7;
-    assign signal_select_323 = signal_wire_36[26:25];
-    assign signal_select_324 = signal_wire_36[22:21];
+    assign signal_select_323 = signal_wire_37[26:25];
+    assign signal_select_324 = signal_wire_37[22:21];
     assign signal_mux_172 = signal_eq_27 ? signal_select_323 : signal_select_324;
     assign signal_mux_173 = signal_eq_24 ? signal_const_19 : signal_const_13;
     assign signal_mux_174 = signal_or_137 ? signal_mux_172 : signal_mux_173;
@@ -3825,31 +3844,31 @@ module execute (
     assign signal_or_134 = signal_eq_21 | signal_eq_33;
     assign signal_or_135 = signal_or_134 | signal_eq_31;
     assign signal_or_136 = signal_eq_24 | signal_eq_37;
-    assign signal_or_137 = signal_eq_27 | signal_and_140;
+    assign signal_or_137 = signal_eq_27 | signal_and_141;
     assign signal_or_138 = signal_or_137 | signal_or_136;
     assign signal_or_139 = signal_or_138 | signal_or_135;
     assign signal_mux_176 = signal_or_139 ? signal_mux_175 : signal_const_22;
     assign signal_eq_11 = signal_mux_176 == signal_const_22;
-    assign signal_or_140 = signal_eq_27 | signal_and_140;
+    assign signal_or_140 = signal_eq_27 | signal_and_141;
     assign signal_or_141 = signal_or_140 | signal_eq_24;
     assign signal_or_142 = signal_or_141 | signal_eq_37;
     assign signal_or_143 = signal_or_142 | signal_eq_21;
     assign signal_or_144 = signal_or_143 | signal_eq_33;
     assign signal_or_145 = signal_or_144 | signal_eq_31;
-    assign signal_and_132 = signal_or_145 & signal_eq_11;
-    assign signal_mux_177 = signal_and_132 ? signal_mux_171 : signal_wire_28;
-    assign signal_mux_178 = stall ? signal_wire_28 : signal_mux_177;
-    assign signal_mux_179 = wait_for_deadline ? signal_wire_28 : signal_mux_178;
-    assign signal_select_325 = signal_wire_36[17:8];
+    assign signal_and_133 = signal_or_145 & signal_eq_11;
+    assign signal_mux_177 = signal_and_133 ? signal_mux_171 : signal_wire_29;
+    assign signal_mux_178 = stall ? signal_wire_29 : signal_mux_177;
+    assign signal_mux_179 = wait_for_deadline ? signal_wire_29 : signal_mux_178;
+    assign signal_select_325 = signal_wire_37[17:8];
     assign signal_const_92 = 10'b0000000001;
-    assign signal_wire_20 = th$pc;
-    assign signal_add_1 = signal_wire_20 + signal_const_92;
-    assign signal_not_94 = ~ fresh_snapshot;
-    assign signal_wire_21 = th$ev;
-    assign signal_and_133 = signal_wire_21 & signal_not_94;
-    assign signal_eq_12 = signal_and_133 == signal_select_326;
-    assign signal_and_134 = signal_eq_35 & signal_eq_12;
-    assign signal_select_326 = signal_wire_36[22:22];
+    assign signal_wire_21 = th$pc;
+    assign signal_add_1 = signal_wire_21 + signal_const_92;
+    assign signal_not_95 = ~ fresh_snapshot;
+    assign signal_wire_22 = th$ev;
+    assign signal_and_134 = signal_wire_22 & signal_not_95;
+    assign signal_eq_12 = signal_and_134 == signal_select_326;
+    assign signal_and_135 = signal_eq_35 & signal_eq_12;
+    assign signal_select_326 = signal_wire_37[22:22];
     assign signal_select_327 = signal_mux_180[15:15];
     assign signal_select_328 = signal_mux_180[14:14];
     assign signal_select_329 = signal_mux_180[13:13];
@@ -3865,15 +3884,15 @@ module execute (
     assign signal_select_339 = signal_mux_180[3:3];
     assign signal_select_340 = signal_mux_180[2:2];
     assign signal_select_341 = signal_mux_180[1:1];
-    assign signal_wire_22 = pin_in;
-    assign signal_wire_23 = th$snapshot;
-    assign signal_wire_24 = th$fresh;
-    assign signal_not_95 = ~ signal_wire_35;
-    assign signal_and_135 = signal_or_172 & signal_not_95;
-    assign fresh_snapshot = signal_and_135 & signal_wire_24;
-    assign signal_mux_180 = fresh_snapshot ? signal_wire_22 : signal_wire_23;
+    assign signal_wire_23 = pin_in;
+    assign signal_wire_24 = th$snapshot;
+    assign signal_wire_25 = th$fresh;
+    assign signal_not_96 = ~ signal_wire_36;
+    assign signal_and_136 = signal_or_172 & signal_not_96;
+    assign fresh_snapshot = signal_and_136 & signal_wire_25;
+    assign signal_mux_180 = fresh_snapshot ? signal_wire_23 : signal_wire_24;
     assign signal_select_342 = signal_mux_180[0:0];
-    assign signal_select_343 = signal_wire_36[26:23];
+    assign signal_select_343 = signal_wire_37[26:23];
     always @* begin
         case (signal_select_343)
         0:
@@ -3911,48 +3930,48 @@ module execute (
         endcase
     end
     assign signal_eq_13 = signal_mux_181 == signal_select_326;
-    assign signal_and_136 = signal_eq_36 & signal_eq_13;
+    assign signal_and_137 = signal_eq_36 & signal_eq_13;
     assign signal_const_94 = 16'b0000000000000001;
     assign signal_sub_1 = signal_mux_183 - signal_const_94;
     assign signal_eq_14 = signal_sub_1 == signal_const_7;
-    assign signal_not_96 = ~ signal_eq_14;
-    assign signal_and_137 = signal_eq_21 & signal_not_96;
+    assign signal_not_97 = ~ signal_eq_14;
+    assign signal_and_138 = signal_eq_21 & signal_not_97;
     assign signal_eq_15 = signal_mux_183 == signal_const_7;
-    assign signal_not_97 = ~ signal_eq_15;
+    assign signal_not_98 = ~ signal_eq_15;
     assign signal_eq_16 = signal_mux_183 == signal_const_7;
     assign signal_lt_18 = signal_mux_183 < signal_mux_182;
-    assign signal_not_98 = ~ signal_lt_18;
+    assign signal_not_99 = ~ signal_lt_18;
     assign signal_lt_19 = signal_mux_183 < signal_mux_182;
     assign signal_eq_17 = signal_mux_183 == signal_mux_182;
-    assign signal_not_99 = ~ signal_eq_17;
-    assign signal_select_344 = signal_wire_36[21:20];
+    assign signal_not_100 = ~ signal_eq_17;
+    assign signal_select_344 = signal_wire_37[21:20];
     always @* begin
         case (signal_select_344)
         0:
-            signal_mux_182 <= signal_wire_28;
+            signal_mux_182 <= signal_wire_29;
         1:
-            signal_mux_182 <= signal_wire_27;
+            signal_mux_182 <= signal_wire_28;
         2:
-            signal_mux_182 <= signal_wire_26;
+            signal_mux_182 <= signal_wire_27;
         default:
-            signal_mux_182 <= signal_wire_25;
+            signal_mux_182 <= signal_wire_26;
         endcase
     end
-    assign signal_wire_25 = th$regs_3;
-    assign signal_wire_26 = th$regs_2;
-    assign signal_wire_27 = th$regs_1;
-    assign signal_wire_28 = th$regs_0;
-    assign signal_select_345 = signal_wire_36[23:22];
+    assign signal_wire_26 = th$regs_3;
+    assign signal_wire_27 = th$regs_2;
+    assign signal_wire_28 = th$regs_1;
+    assign signal_wire_29 = th$regs_0;
+    assign signal_select_345 = signal_wire_37[23:22];
     always @* begin
         case (signal_select_345)
         0:
-            signal_mux_183 <= signal_wire_28;
+            signal_mux_183 <= signal_wire_29;
         1:
-            signal_mux_183 <= signal_wire_27;
+            signal_mux_183 <= signal_wire_28;
         2:
-            signal_mux_183 <= signal_wire_26;
+            signal_mux_183 <= signal_wire_27;
         default:
-            signal_mux_183 <= signal_wire_25;
+            signal_mux_183 <= signal_wire_26;
         endcase
     end
     assign signal_eq_18 = signal_mux_183 == signal_mux_182;
@@ -3961,31 +3980,31 @@ module execute (
         0:
             signal_mux_184 <= signal_eq_18;
         1:
-            signal_mux_184 <= signal_not_99;
+            signal_mux_184 <= signal_not_100;
         2:
             signal_mux_184 <= signal_lt_19;
         3:
-            signal_mux_184 <= signal_not_98;
+            signal_mux_184 <= signal_not_99;
         4:
             signal_mux_184 <= signal_eq_16;
         default:
-            signal_mux_184 <= signal_not_97;
+            signal_mux_184 <= signal_not_98;
         endcase
     end
-    assign signal_and_138 = signal_and_139 & signal_mux_184;
-    assign signal_or_146 = signal_eq_23 | signal_and_138;
-    assign signal_or_147 = signal_or_146 | signal_and_137;
-    assign signal_or_148 = signal_or_147 | signal_and_136;
-    assign taken = signal_or_148 | signal_and_134;
+    assign signal_and_139 = signal_and_140 & signal_mux_184;
+    assign signal_or_146 = signal_eq_23 | signal_and_139;
+    assign signal_or_147 = signal_or_146 | signal_and_138;
+    assign signal_or_148 = signal_or_147 | signal_and_137;
+    assign taken = signal_or_148 | signal_and_135;
     assign signal_mux_185 = taken ? signal_select_325 : signal_add_1;
-    assign signal_mux_186 = signal_or_168 ? signal_wire_20 : signal_mux_185;
-    assign signal_mux_187 = stall ? signal_wire_20 : signal_mux_186;
-    assign signal_mux_188 = wait_for_deadline ? signal_wire_20 : signal_mux_187;
-    assign signal_wire_29 = th$fault;
-    assign signal_or_149 = signal_wire_29 | op_illegal;
-    assign signal_mux_189 = stall ? signal_wire_29 : signal_or_149;
-    assign signal_mux_190 = wait_for_deadline ? signal_wire_29 : signal_mux_189;
-    assign signal_wire_30 = th$halted;
+    assign signal_mux_186 = signal_or_168 ? signal_wire_21 : signal_mux_185;
+    assign signal_mux_187 = stall ? signal_wire_21 : signal_mux_186;
+    assign signal_mux_188 = wait_for_deadline ? signal_wire_21 : signal_mux_187;
+    assign signal_wire_30 = th$fault;
+    assign signal_or_149 = signal_wire_30 | op_illegal;
+    assign signal_mux_189 = stall ? signal_wire_30 : signal_or_149;
+    assign signal_mux_190 = wait_for_deadline ? signal_wire_30 : signal_mux_189;
+    assign signal_wire_31 = th$halted;
     assign signal_const_97 = 5'b10001;
     assign signal_eq_19 = opcode == signal_const_97;
     assign signal_const_98 = 5'b01100;
@@ -3993,22 +4012,22 @@ module execute (
     assign signal_const_99 = 5'b01001;
     assign signal_eq_21 = opcode == signal_const_99;
     assign signal_const_100 = 3'b110;
-    assign signal_select_346 = signal_wire_36[26:24];
+    assign signal_select_346 = signal_wire_37[26:24];
     assign signal_lt_20 = signal_select_346 < signal_const_100;
     assign signal_const_101 = 5'b01000;
     assign signal_eq_22 = opcode == signal_const_101;
-    assign signal_and_139 = signal_eq_22 & signal_lt_20;
+    assign signal_and_140 = signal_eq_22 & signal_lt_20;
     assign signal_const_102 = 5'b00111;
     assign signal_eq_23 = opcode == signal_const_102;
     assign signal_const_103 = 5'b00101;
     assign signal_eq_24 = opcode == signal_const_103;
     assign signal_const_104 = 5'b00100;
     assign signal_eq_25 = opcode == signal_const_104;
-    assign signal_select_347 = signal_wire_36[26:23];
+    assign signal_select_347 = signal_wire_37[26:23];
     assign signal_lt_21 = signal_select_347 < signal_const_73;
     assign signal_const_106 = 5'b00011;
     assign signal_eq_26 = opcode == signal_const_106;
-    assign signal_and_140 = signal_eq_26 & signal_lt_21;
+    assign signal_and_141 = signal_eq_26 & signal_lt_21;
     assign signal_const_107 = 5'b00010;
     assign signal_eq_27 = opcode == signal_const_107;
     assign signal_const_108 = 5'b00001;
@@ -4017,12 +4036,12 @@ module execute (
     assign signal_eq_29 = opcode == signal_const_109;
     assign signal_or_150 = signal_eq_29 | signal_eq_28;
     assign signal_or_151 = signal_or_150 | signal_eq_27;
-    assign signal_or_152 = signal_or_151 | signal_and_140;
+    assign signal_or_152 = signal_or_151 | signal_and_141;
     assign signal_or_153 = signal_or_152 | signal_eq_25;
     assign signal_or_154 = signal_or_153 | signal_eq_24;
     assign signal_or_155 = signal_or_154 | signal_eq_37;
     assign signal_or_156 = signal_or_155 | signal_eq_23;
-    assign signal_or_157 = signal_or_156 | signal_and_139;
+    assign signal_or_157 = signal_or_156 | signal_and_140;
     assign signal_or_158 = signal_or_157 | signal_eq_21;
     assign signal_or_159 = signal_or_158 | signal_eq_36;
     assign signal_or_160 = signal_or_159 | signal_eq_35;
@@ -4037,40 +4056,40 @@ module execute (
     assign signal_const_110 = 5'b10010;
     assign signal_eq_30 = opcode == signal_const_110;
     assign signal_or_168 = signal_eq_30 | op_illegal;
-    assign signal_mux_191 = stall ? signal_wire_30 : signal_or_168;
-    assign signal_mux_192 = wait_for_deadline ? signal_wire_30 : signal_mux_191;
-    assign signal_wire_31 = th$enabled;
-    assign signal_wire_32 = pull_empty;
+    assign signal_mux_191 = stall ? signal_wire_31 : signal_or_168;
+    assign signal_mux_192 = wait_for_deadline ? signal_wire_31 : signal_mux_191;
+    assign signal_wire_32 = th$enabled;
+    assign signal_wire_33 = pull_empty;
     assign signal_const_111 = 5'b10000;
     assign signal_eq_31 = opcode == signal_const_111;
-    assign signal_and_141 = signal_eq_31 & signal_wire_32;
-    assign signal_wire_33 = push_full;
+    assign signal_and_142 = signal_eq_31 & signal_wire_33;
+    assign signal_wire_34 = push_full;
     assign signal_const_112 = 5'b01111;
     assign signal_eq_32 = opcode == signal_const_112;
-    assign signal_and_142 = signal_eq_32 & signal_wire_33;
-    assign signal_wire_34 = cfg_busy;
+    assign signal_and_143 = signal_eq_32 & signal_wire_34;
+    assign signal_wire_35 = cfg_busy;
     assign signal_const_113 = 5'b01110;
     assign signal_eq_33 = opcode == signal_const_113;
     assign signal_const_114 = 5'b01101;
     assign signal_eq_34 = opcode == signal_const_114;
     assign signal_or_169 = signal_eq_34 | signal_eq_33;
-    assign signal_and_143 = signal_or_169 & signal_wire_34;
-    assign signal_or_170 = signal_and_143 | signal_and_142;
-    assign stall = signal_or_170 | signal_and_141;
-    assign signal_mux_193 = stall ? signal_wire_31 : signal_wire_31;
-    assign signal_wire_35 = th$armed;
+    assign signal_and_144 = signal_or_169 & signal_wire_35;
+    assign signal_or_170 = signal_and_144 | signal_and_143;
+    assign stall = signal_or_170 | signal_and_142;
+    assign signal_mux_193 = stall ? signal_wire_32 : signal_wire_32;
+    assign signal_wire_36 = th$armed;
     assign signal_const_115 = 5'b01011;
     assign signal_eq_35 = opcode == signal_const_115;
     assign signal_const_116 = 5'b01010;
     assign signal_eq_36 = opcode == signal_const_116;
     assign signal_const_117 = 5'b00110;
-    assign signal_wire_36 = instr;
-    assign opcode = signal_wire_36[31:27];
+    assign signal_wire_37 = instr;
+    assign opcode = signal_wire_37[31:27];
     assign signal_eq_37 = opcode == signal_const_117;
     assign signal_or_171 = signal_eq_37 | signal_eq_36;
     assign signal_or_172 = signal_or_171 | signal_eq_35;
-    assign wait_for_deadline = signal_or_172 & signal_wire_35;
-    assign signal_mux_194 = wait_for_deadline ? signal_wire_31 : signal_mux_193;
+    assign wait_for_deadline = signal_or_172 & signal_wire_36;
+    assign signal_mux_194 = wait_for_deadline ? signal_wire_32 : signal_mux_193;
     assign next$enabled = signal_mux_194;
     assign next$halted = signal_mux_192;
     assign next$fault = signal_mux_190;
@@ -5704,14 +5723,15 @@ module engine (
     wire [20:0] signal_inst_15;
     wire [15:0] signal_select_140;
     reg [15:0] signal_mux_57;
-    wire [15:0] signal_select_141;
-    wire [15:0] signal_select_142;
-    wire [15:0] signal_select_143;
-    wire [15:0] signal_select_144;
-    wire [15:0] signal_select_145;
-    wire [15:0] signal_select_146;
-    wire [15:0] signal_select_147;
-    wire [15:0] signal_select_148;
+    wire signal_select_141;
+    wire signal_select_142;
+    wire signal_select_143;
+    wire signal_select_144;
+    wire signal_select_145;
+    wire signal_select_146;
+    wire signal_select_147;
+    wire signal_select_148;
+    reg signal_mux_58;
     wire [15:0] signal_select_149;
     wire [15:0] signal_select_150;
     wire [15:0] signal_select_151;
@@ -5736,157 +5756,156 @@ module engine (
     wire [15:0] signal_select_170;
     wire [15:0] signal_select_171;
     wire [15:0] signal_select_172;
-    wire [4:0] signal_select_173;
-    reg [15:0] signal_mux_58;
+    wire [15:0] signal_select_173;
+    wire [15:0] signal_select_174;
+    wire [15:0] signal_select_175;
+    wire [15:0] signal_select_176;
+    wire [15:0] signal_select_177;
+    wire [15:0] signal_select_178;
+    wire [15:0] signal_select_179;
+    wire [15:0] signal_select_180;
+    wire [4:0] signal_select_181;
+    reg [15:0] signal_mux_59;
     wire [7:0] signal_const_104;
     wire [15:0] signal_cat_61;
     wire [7:0] signal_const_106;
     wire signal_eq_94;
-    wire [15:0] signal_mux_59;
+    wire [15:0] signal_mux_60;
     wire [7:0] signal_const_107;
     wire signal_eq_95;
-    wire [15:0] signal_mux_60;
+    wire [15:0] signal_mux_61;
     wire [15:0] cfg_rdata;
     wire signal_eq_96;
     wire signal_and_300;
-    wire [7:0] signal_select_174;
+    wire [7:0] signal_select_182;
     reg [7:0] open_drain;
-    wire [7:0] signal_mux_61;
-    wire [7:0] signal_and_301;
     wire [7:0] signal_mux_62;
+    wire [7:0] signal_and_301;
+    wire [7:0] signal_mux_63;
     wire [7:0] signal_not_35;
     wire [7:0] signal_and_302;
     wire [7:0] signal_or_61;
-    wire [7:0] signal_mux_63;
-    wire [7:0] signal_and_303;
     wire [7:0] signal_mux_64;
+    wire [7:0] signal_and_303;
+    wire [7:0] signal_mux_65;
     wire [7:0] signal_not_36;
     wire [7:0] signal_and_304;
     wire [7:0] signal_or_62;
-    wire [7:0] signal_mux_65;
-    wire [7:0] signal_and_305;
     wire [7:0] signal_mux_66;
+    wire [7:0] signal_and_305;
+    wire [7:0] signal_mux_67;
     wire [7:0] signal_not_37;
     wire [7:0] signal_and_306;
     wire [7:0] signal_or_63;
-    wire [7:0] signal_mux_67;
-    wire [7:0] signal_and_307;
     wire [7:0] signal_mux_68;
+    wire [7:0] signal_and_307;
+    wire [7:0] signal_mux_69;
     wire [7:0] signal_not_38;
     wire [7:0] signal_and_308;
     wire [7:0] signal_or_64;
-    wire [7:0] signal_mux_69;
-    wire [7:0] signal_and_309;
     wire [7:0] signal_mux_70;
+    wire [7:0] signal_and_309;
+    wire [7:0] signal_mux_71;
     wire [7:0] signal_not_39;
     wire [7:0] signal_and_310;
     wire [7:0] signal_or_65;
-    wire [7:0] signal_mux_71;
-    wire [7:0] signal_and_311;
     wire [7:0] signal_mux_72;
+    wire [7:0] signal_and_311;
+    wire [7:0] signal_mux_73;
     wire [7:0] signal_not_40;
     wire [7:0] signal_and_312;
     wire [7:0] signal_or_66;
-    wire [7:0] signal_mux_73;
-    wire [7:0] signal_and_313;
     wire [7:0] signal_mux_74;
+    wire [7:0] signal_and_313;
+    wire [7:0] signal_mux_75;
     wire [7:0] signal_not_41;
     wire [7:0] signal_and_314;
     wire [7:0] signal_or_67;
-    wire [7:0] signal_select_175;
+    wire [7:0] signal_select_183;
     wire [7:0] signal_wire_7;
-    wire [7:0] signal_mux_75;
-    wire [7:0] signal_and_315;
-    wire [7:0] signal_select_176;
-    wire [7:0] signal_wire_8;
     wire [7:0] signal_mux_76;
+    wire [7:0] signal_and_315;
+    wire [7:0] signal_select_184;
+    wire [7:0] signal_wire_8;
+    wire [7:0] signal_mux_77;
     wire [7:0] signal_not_42;
     wire [7:0] signal_and_316;
     wire [7:0] signal_or_68;
     wire signal_eq_97;
     wire signal_and_317;
     wire signal_and_318;
-    wire signal_select_177;
+    wire signal_select_185;
     wire signal_or_69;
-    wire [7:0] signal_mux_77;
+    wire [7:0] signal_mux_78;
     wire signal_eq_98;
     wire signal_and_319;
     wire signal_and_320;
-    wire signal_select_178;
+    wire signal_select_186;
     wire signal_or_70;
-    wire [7:0] signal_mux_78;
+    wire [7:0] signal_mux_79;
     wire signal_eq_99;
     wire signal_and_321;
     wire signal_and_322;
-    wire signal_select_179;
+    wire signal_select_187;
     wire signal_or_71;
-    wire [7:0] signal_mux_79;
+    wire [7:0] signal_mux_80;
     wire signal_eq_100;
     wire signal_and_323;
     wire signal_and_324;
-    wire signal_select_180;
+    wire signal_select_188;
     wire signal_or_72;
-    wire [7:0] signal_mux_80;
+    wire [7:0] signal_mux_81;
     wire signal_eq_101;
     wire signal_and_325;
     wire signal_and_326;
-    wire signal_select_181;
+    wire signal_select_189;
     wire signal_or_73;
-    wire [7:0] signal_mux_81;
+    wire [7:0] signal_mux_82;
     wire signal_eq_102;
     wire signal_and_327;
     wire signal_and_328;
-    wire signal_select_182;
+    wire signal_select_190;
     wire signal_or_74;
-    wire [7:0] signal_mux_82;
-    wire signal_select_183;
+    wire [7:0] signal_mux_83;
+    wire signal_select_191;
     wire signal_wire_9;
     wire signal_eq_103;
     wire signal_and_329;
     wire signal_and_330;
-    wire signal_select_184;
+    wire signal_select_192;
     wire signal_or_75;
-    wire [7:0] signal_mux_83;
     wire [7:0] signal_mux_84;
+    wire [7:0] signal_mux_85;
     reg [7:0] signal_reg;
     wire [7:0] signal_wire_10;
     wire [31:0] signal_wire_11;
-    wire signal_select_185;
-    wire signal_select_186;
-    wire signal_select_187;
-    wire signal_select_188;
-    wire signal_select_189;
-    wire signal_select_190;
-    wire signal_select_191;
-    wire signal_select_192;
-    reg signal_mux_85;
-    wire [2:0] signal_select_193;
-    wire [2:0] signal_select_194;
-    wire [2:0] signal_select_195;
-    wire [2:0] signal_select_196;
-    wire [2:0] signal_select_197;
-    wire [2:0] signal_select_198;
-    wire [2:0] signal_select_199;
-    wire [2:0] signal_select_200;
-    reg [2:0] signal_mux_86;
-    wire signal_select_201;
-    wire signal_select_202;
-    wire signal_select_203;
-    wire signal_select_204;
-    wire signal_select_205;
-    wire signal_select_206;
-    wire signal_select_207;
-    wire signal_select_208;
-    reg signal_mux_87;
-    wire [7:0] signal_select_209;
-    wire [7:0] signal_select_210;
-    wire [7:0] signal_select_211;
-    wire [7:0] signal_select_212;
-    wire [7:0] signal_select_213;
-    wire [7:0] signal_select_214;
-    wire [7:0] signal_select_215;
-    wire [7:0] signal_select_216;
-    reg [7:0] signal_mux_88;
+    wire signal_select_193;
+    wire signal_select_194;
+    wire signal_select_195;
+    wire signal_select_196;
+    wire signal_select_197;
+    wire signal_select_198;
+    wire signal_select_199;
+    wire signal_select_200;
+    reg signal_mux_86;
+    wire [2:0] signal_select_201;
+    wire [2:0] signal_select_202;
+    wire [2:0] signal_select_203;
+    wire [2:0] signal_select_204;
+    wire [2:0] signal_select_205;
+    wire [2:0] signal_select_206;
+    wire [2:0] signal_select_207;
+    wire [2:0] signal_select_208;
+    reg [2:0] signal_mux_87;
+    wire signal_select_209;
+    wire signal_select_210;
+    wire signal_select_211;
+    wire signal_select_212;
+    wire signal_select_213;
+    wire signal_select_214;
+    wire signal_select_215;
+    wire signal_select_216;
+    reg signal_mux_88;
     wire [7:0] signal_select_217;
     wire [7:0] signal_select_218;
     wire [7:0] signal_select_219;
@@ -5896,15 +5915,15 @@ module engine (
     wire [7:0] signal_select_223;
     wire [7:0] signal_select_224;
     reg [7:0] signal_mux_89;
-    wire [15:0] signal_select_225;
-    wire [15:0] signal_select_226;
-    wire [15:0] signal_select_227;
-    wire [15:0] signal_select_228;
-    wire [15:0] signal_select_229;
-    wire [15:0] signal_select_230;
-    wire [15:0] signal_select_231;
-    wire [15:0] signal_select_232;
-    reg [15:0] signal_mux_90;
+    wire [7:0] signal_select_225;
+    wire [7:0] signal_select_226;
+    wire [7:0] signal_select_227;
+    wire [7:0] signal_select_228;
+    wire [7:0] signal_select_229;
+    wire [7:0] signal_select_230;
+    wire [7:0] signal_select_231;
+    wire [7:0] signal_select_232;
+    reg [7:0] signal_mux_90;
     wire [15:0] signal_select_233;
     wire [15:0] signal_select_234;
     wire [15:0] signal_select_235;
@@ -5923,15 +5942,15 @@ module engine (
     wire [15:0] signal_select_247;
     wire [15:0] signal_select_248;
     reg [15:0] signal_mux_92;
-    wire signal_select_249;
-    wire signal_select_250;
-    wire signal_select_251;
-    wire signal_select_252;
-    wire signal_select_253;
-    wire signal_select_254;
-    wire signal_select_255;
-    wire signal_select_256;
-    reg signal_mux_93;
+    wire [15:0] signal_select_249;
+    wire [15:0] signal_select_250;
+    wire [15:0] signal_select_251;
+    wire [15:0] signal_select_252;
+    wire [15:0] signal_select_253;
+    wire [15:0] signal_select_254;
+    wire [15:0] signal_select_255;
+    wire [15:0] signal_select_256;
+    reg [15:0] signal_mux_93;
     wire signal_select_257;
     wire signal_select_258;
     wire signal_select_259;
@@ -5959,24 +5978,24 @@ module engine (
     wire signal_select_279;
     wire signal_select_280;
     reg signal_mux_96;
-    wire [15:0] signal_select_281;
-    wire [15:0] signal_select_282;
-    wire [15:0] signal_select_283;
-    wire [15:0] signal_select_284;
-    wire [15:0] signal_select_285;
-    wire [15:0] signal_select_286;
-    wire [15:0] signal_select_287;
-    wire [15:0] signal_select_288;
-    reg [15:0] signal_mux_97;
-    wire signal_select_289;
-    wire signal_select_290;
-    wire signal_select_291;
-    wire signal_select_292;
-    wire signal_select_293;
-    wire signal_select_294;
-    wire signal_select_295;
-    wire signal_select_296;
-    reg signal_mux_98;
+    wire signal_select_281;
+    wire signal_select_282;
+    wire signal_select_283;
+    wire signal_select_284;
+    wire signal_select_285;
+    wire signal_select_286;
+    wire signal_select_287;
+    wire signal_select_288;
+    reg signal_mux_97;
+    wire [15:0] signal_select_289;
+    wire [15:0] signal_select_290;
+    wire [15:0] signal_select_291;
+    wire [15:0] signal_select_292;
+    wire [15:0] signal_select_293;
+    wire [15:0] signal_select_294;
+    wire [15:0] signal_select_295;
+    wire [15:0] signal_select_296;
+    reg [15:0] signal_mux_98;
     wire signal_select_297;
     wire signal_select_298;
     wire signal_select_299;
@@ -5986,15 +6005,15 @@ module engine (
     wire signal_select_303;
     wire signal_select_304;
     reg signal_mux_99;
-    wire [15:0] signal_select_305;
-    wire [15:0] signal_select_306;
-    wire [15:0] signal_select_307;
-    wire [15:0] signal_select_308;
-    wire [15:0] signal_select_309;
-    wire [15:0] signal_select_310;
-    wire [15:0] signal_select_311;
-    wire [15:0] signal_select_312;
-    reg [15:0] signal_mux_100;
+    wire signal_select_305;
+    wire signal_select_306;
+    wire signal_select_307;
+    wire signal_select_308;
+    wire signal_select_309;
+    wire signal_select_310;
+    wire signal_select_311;
+    wire signal_select_312;
+    reg signal_mux_100;
     wire [15:0] signal_select_313;
     wire [15:0] signal_select_314;
     wire [15:0] signal_select_315;
@@ -6004,24 +6023,24 @@ module engine (
     wire [15:0] signal_select_319;
     wire [15:0] signal_select_320;
     reg [15:0] signal_mux_101;
-    wire [2:0] signal_select_321;
-    wire [2:0] signal_select_322;
-    wire [2:0] signal_select_323;
-    wire [2:0] signal_select_324;
-    wire [2:0] signal_select_325;
-    wire [2:0] signal_select_326;
-    wire [2:0] signal_select_327;
-    wire [2:0] signal_select_328;
-    reg [2:0] signal_mux_102;
-    wire [15:0] signal_select_329;
-    wire [15:0] signal_select_330;
-    wire [15:0] signal_select_331;
-    wire [15:0] signal_select_332;
-    wire [15:0] signal_select_333;
-    wire [15:0] signal_select_334;
-    wire [15:0] signal_select_335;
-    wire [15:0] signal_select_336;
-    reg [15:0] signal_mux_103;
+    wire [15:0] signal_select_321;
+    wire [15:0] signal_select_322;
+    wire [15:0] signal_select_323;
+    wire [15:0] signal_select_324;
+    wire [15:0] signal_select_325;
+    wire [15:0] signal_select_326;
+    wire [15:0] signal_select_327;
+    wire [15:0] signal_select_328;
+    reg [15:0] signal_mux_102;
+    wire [2:0] signal_select_329;
+    wire [2:0] signal_select_330;
+    wire [2:0] signal_select_331;
+    wire [2:0] signal_select_332;
+    wire [2:0] signal_select_333;
+    wire [2:0] signal_select_334;
+    wire [2:0] signal_select_335;
+    wire [2:0] signal_select_336;
+    reg [2:0] signal_mux_103;
     wire [15:0] signal_select_337;
     wire [15:0] signal_select_338;
     wire [15:0] signal_select_339;
@@ -6049,58 +6068,45 @@ module engine (
     wire [15:0] signal_select_359;
     wire [15:0] signal_select_360;
     reg [15:0] signal_mux_106;
-    wire [9:0] signal_select_361;
-    wire [9:0] signal_select_362;
-    wire [9:0] signal_select_363;
-    wire [9:0] signal_select_364;
-    wire [9:0] signal_select_365;
-    wire [9:0] signal_select_366;
-    wire [9:0] signal_select_367;
-    wire [9:0] signal_select_368;
-    reg [9:0] signal_mux_107;
-    wire signal_select_369;
-    wire signal_select_370;
-    wire signal_select_371;
-    wire signal_select_372;
-    wire signal_select_373;
-    wire signal_select_374;
-    wire signal_select_375;
-    wire signal_select_376;
-    reg signal_mux_108;
-    wire [9:0] signal_select_377;
+    wire [15:0] signal_select_361;
+    wire [15:0] signal_select_362;
+    wire [15:0] signal_select_363;
+    wire [15:0] signal_select_364;
+    wire [15:0] signal_select_365;
+    wire [15:0] signal_select_366;
+    wire [15:0] signal_select_367;
+    wire [15:0] signal_select_368;
+    reg [15:0] signal_mux_107;
+    wire [9:0] signal_select_369;
+    wire [9:0] signal_select_370;
+    wire [9:0] signal_select_371;
+    wire [9:0] signal_select_372;
+    wire [9:0] signal_select_373;
+    wire [9:0] signal_select_374;
+    wire [9:0] signal_select_375;
+    wire [9:0] signal_select_376;
+    reg [9:0] signal_mux_108;
+    wire signal_select_377;
     wire signal_select_378;
+    wire signal_select_379;
+    wire signal_select_380;
+    wire signal_select_381;
+    wire signal_select_382;
+    wire signal_select_383;
+    wire signal_select_384;
+    reg signal_mux_109;
+    wire [9:0] signal_select_385;
+    wire signal_select_386;
     wire signal_eq_104;
     wire signal_and_331;
     wire signal_eq_105;
     wire signal_and_332;
     wire [7:0] signal_cat_62;
-    wire [1:0] signal_select_379;
+    wire [1:0] signal_select_387;
     wire signal_eq_106;
-    wire signal_select_380;
-    wire signal_wire_12;
-    wire signal_select_381;
-    wire signal_select_382;
-    wire signal_select_383;
-    wire signal_select_384;
-    wire signal_select_385;
-    wire signal_select_386;
-    wire signal_select_387;
     wire signal_select_388;
-    reg signal_mux_109;
-    wire signal_not_43;
-    reg signal_mux_110;
-    wire signal_not_44;
-    wire signal_eq_107;
-    wire signal_and_333;
-    wire signal_not_45;
-    wire [1:0] signal_const_122;
-    wire [1:0] signal_select_389;
-    wire signal_eq_108;
-    wire host_program;
-    wire signal_not_46;
-    wire signal_eq_109;
-    wire signal_and_334;
-    wire signal_not_47;
+    wire signal_wire_12;
+    wire signal_select_389;
     wire signal_select_390;
     wire signal_select_391;
     wire signal_select_392;
@@ -6108,190 +6114,212 @@ module engine (
     wire signal_select_394;
     wire signal_select_395;
     wire signal_select_396;
-    wire signal_select_397;
+    reg signal_mux_110;
+    wire signal_not_43;
     reg signal_mux_111;
-    wire signal_not_48;
-    wire [9:0] signal_select_398;
+    wire signal_not_44;
+    wire signal_eq_107;
+    wire signal_and_333;
+    wire signal_not_45;
+    wire [1:0] signal_const_122;
+    wire [1:0] signal_select_397;
+    wire signal_eq_108;
+    wire host_program;
+    wire signal_not_46;
+    wire signal_eq_109;
+    wire signal_and_334;
+    wire signal_not_47;
+    wire signal_select_398;
     wire signal_select_399;
+    wire signal_select_400;
+    wire signal_select_401;
+    wire signal_select_402;
+    wire signal_select_403;
+    wire signal_select_404;
+    wire signal_select_405;
+    reg signal_mux_112;
+    wire signal_not_48;
+    wire [9:0] signal_select_406;
+    wire signal_select_407;
     wire signal_eq_110;
     wire signal_and_335;
     wire signal_eq_111;
     wire signal_and_336;
     wire [7:0] signal_cat_63;
     wire [7:0] signal_cat_64;
-    wire [408:0] signal_inst_16;
-    wire signal_select_400;
-    wire [9:0] signal_select_401;
-    wire signal_select_402;
+    wire [409:0] signal_inst_16;
+    wire signal_select_408;
+    wire [9:0] signal_select_409;
+    wire signal_select_410;
     wire signal_eq_112;
     wire signal_and_337;
     wire signal_eq_113;
     wire signal_and_338;
     wire [7:0] signal_cat_65;
     wire [7:0] signal_cat_66;
-    wire [408:0] signal_inst_17;
-    wire signal_select_403;
-    wire [9:0] signal_select_404;
-    wire signal_select_405;
+    wire [409:0] signal_inst_17;
+    wire signal_select_411;
+    wire [9:0] signal_select_412;
+    wire signal_select_413;
     wire signal_eq_114;
     wire signal_and_339;
     wire signal_eq_115;
     wire signal_and_340;
     wire [7:0] signal_cat_67;
     wire [7:0] signal_cat_68;
-    wire [408:0] signal_inst_18;
-    wire signal_select_406;
-    wire [9:0] signal_select_407;
-    wire signal_select_408;
+    wire [409:0] signal_inst_18;
+    wire signal_select_414;
+    wire [9:0] signal_select_415;
+    wire signal_select_416;
     wire signal_eq_116;
     wire signal_and_341;
     wire signal_eq_117;
     wire signal_and_342;
     wire [7:0] signal_cat_69;
     wire [7:0] signal_cat_70;
-    wire [408:0] signal_inst_19;
-    wire signal_select_409;
-    wire [9:0] signal_select_410;
-    wire signal_select_411;
+    wire [409:0] signal_inst_19;
+    wire signal_select_417;
+    wire [9:0] signal_select_418;
+    wire signal_select_419;
     wire signal_eq_118;
     wire signal_and_343;
     wire signal_eq_119;
     wire signal_and_344;
     wire [7:0] signal_cat_71;
     wire [7:0] signal_cat_72;
-    wire [408:0] signal_inst_20;
-    wire signal_select_412;
-    wire [9:0] signal_select_413;
-    wire signal_select_414;
-    wire [2:0] signal_select_415;
+    wire [409:0] signal_inst_20;
+    wire signal_select_420;
+    wire [9:0] signal_select_421;
+    wire signal_select_422;
+    wire [2:0] signal_select_423;
     wire signal_eq_120;
     wire [8:0] signal_const_134;
-    wire [8:0] signal_select_416;
+    wire [8:0] signal_select_424;
     wire signal_eq_121;
     wire host_thread_ctrl;
     wire signal_and_345;
     wire signal_and_346;
-    wire signal_select_417;
-    wire signal_wire_13;
-    wire [2:0] signal_select_418;
-    wire [2:0] signal_wire_14;
-    wire signal_select_419;
-    wire signal_wire_15;
-    wire [7:0] signal_select_420;
-    wire [7:0] signal_wire_16;
-    wire [7:0] signal_select_421;
-    wire [7:0] signal_wire_17;
-    wire [15:0] signal_select_422;
-    wire [15:0] signal_wire_18;
-    wire [15:0] signal_select_423;
-    wire [15:0] signal_wire_19;
-    wire [15:0] signal_select_424;
-    wire [15:0] signal_wire_20;
     wire signal_select_425;
-    wire signal_wire_21;
-    wire signal_select_426;
-    wire signal_wire_22;
+    wire signal_wire_13;
+    wire [2:0] signal_select_426;
+    wire [2:0] signal_wire_14;
     wire signal_select_427;
+    wire signal_wire_15;
+    wire [7:0] signal_select_428;
+    wire [7:0] signal_wire_16;
+    wire [7:0] signal_select_429;
+    wire [7:0] signal_wire_17;
+    wire [15:0] signal_select_430;
+    wire [15:0] signal_wire_18;
+    wire [15:0] signal_select_431;
+    wire [15:0] signal_wire_19;
+    wire [15:0] signal_select_432;
+    wire [15:0] signal_wire_20;
+    wire signal_select_433;
+    wire signal_wire_21;
+    wire signal_select_434;
+    wire signal_wire_22;
+    wire signal_select_435;
     wire signal_wire_23;
-    wire signal_select_428;
+    wire signal_select_436;
     wire signal_wire_24;
-    wire [15:0] signal_select_429;
-    wire [15:0] signal_wire_25;
-    wire signal_select_430;
-    wire signal_wire_26;
-    wire signal_select_431;
-    wire signal_wire_27;
-    wire signal_select_432;
-    wire signal_wire_28;
-    wire [15:0] signal_select_433;
-    wire [15:0] signal_wire_29;
-    wire [15:0] signal_select_434;
-    wire [15:0] signal_wire_30;
-    wire [2:0] signal_select_435;
-    wire [2:0] signal_wire_31;
-    wire [15:0] signal_select_436;
-    wire [15:0] signal_wire_32;
     wire [15:0] signal_select_437;
+    wire [15:0] signal_wire_25;
+    wire signal_select_438;
+    wire signal_wire_26;
+    wire signal_select_439;
+    wire signal_wire_27;
+    wire signal_select_440;
+    wire signal_wire_28;
+    wire [15:0] signal_select_441;
+    wire [15:0] signal_wire_29;
+    wire [15:0] signal_select_442;
+    wire [15:0] signal_wire_30;
+    wire [2:0] signal_select_443;
+    wire [2:0] signal_wire_31;
+    wire [15:0] signal_select_444;
+    wire [15:0] signal_wire_32;
+    wire [15:0] signal_select_445;
     wire [15:0] signal_wire_33;
-    wire [15:0] signal_select_438;
+    wire [15:0] signal_select_446;
     wire [15:0] signal_wire_34;
-    wire [15:0] signal_select_439;
+    wire [15:0] signal_select_447;
     wire [15:0] signal_wire_35;
-    wire [9:0] signal_select_440;
+    wire [9:0] signal_select_448;
     wire [9:0] signal_wire_36;
-    wire signal_select_441;
+    wire signal_select_449;
     wire signal_wire_37;
-    wire signal_select_442;
+    wire signal_select_450;
     wire signal_wire_38;
-    wire signal_select_443;
+    wire signal_select_451;
     wire signal_wire_39;
     wire signal_eq_122;
     wire signal_and_347;
-    wire signal_select_444;
-    wire signal_select_445;
-    wire signal_select_446;
-    wire signal_select_447;
-    wire signal_select_448;
-    wire signal_select_449;
-    wire signal_select_450;
-    wire signal_select_451;
+    wire signal_select_452;
+    wire signal_select_453;
+    wire signal_select_454;
+    wire signal_select_455;
+    wire signal_select_456;
+    wire signal_select_457;
+    wire signal_select_458;
+    wire signal_select_459;
     wire [7:0] signal_cat_73;
-    wire [1:0] signal_select_452;
+    wire [1:0] signal_select_460;
     wire signal_eq_123;
     wire signal_and_348;
     wire signal_and_349;
-    wire signal_select_453;
+    wire signal_select_461;
     wire [81:0] signal_inst_21;
-    wire signal_select_454;
-    wire [1:0] signal_select_455;
+    wire signal_select_462;
+    wire [1:0] signal_select_463;
     wire signal_eq_124;
     wire signal_and_350;
     wire signal_and_351;
-    wire signal_select_456;
+    wire signal_select_464;
     wire [81:0] signal_inst_22;
-    wire signal_select_457;
-    wire [1:0] signal_select_458;
+    wire signal_select_465;
+    wire [1:0] signal_select_466;
     wire signal_eq_125;
     wire signal_and_352;
     wire signal_and_353;
-    wire signal_select_459;
+    wire signal_select_467;
     wire [81:0] signal_inst_23;
-    wire signal_select_460;
-    wire [1:0] signal_select_461;
+    wire signal_select_468;
+    wire [1:0] signal_select_469;
     wire signal_eq_126;
     wire signal_and_354;
     wire signal_and_355;
-    wire signal_select_462;
+    wire signal_select_470;
     wire [81:0] signal_inst_24;
-    wire signal_select_463;
-    wire [1:0] signal_select_464;
+    wire signal_select_471;
+    wire [1:0] signal_select_472;
     wire signal_eq_127;
     wire signal_and_356;
     wire signal_and_357;
-    wire signal_select_465;
+    wire signal_select_473;
     wire [81:0] signal_inst_25;
-    wire signal_select_466;
-    wire [15:0] signal_select_467;
-    wire [15:0] signal_select_468;
+    wire signal_select_474;
+    wire [15:0] signal_select_475;
+    wire [15:0] signal_select_476;
     wire [15:0] signal_wire_40;
     wire [15:0] cfg_wdata;
-    wire [1:0] signal_select_469;
-    wire [2:0] signal_select_470;
+    wire [1:0] signal_select_477;
+    wire [2:0] signal_select_478;
     wire signal_eq_128;
-    wire [7:0] signal_select_471;
-    wire [7:0] signal_select_472;
+    wire [7:0] signal_select_479;
+    wire [7:0] signal_select_480;
     wire [7:0] signal_wire_41;
     wire [7:0] cfg_addr;
     wire signal_lt;
     wire signal_and_358;
     wire signal_and_359;
-    wire signal_select_473;
+    wire signal_select_481;
     wire [81:0] signal_inst_26;
-    wire signal_select_474;
+    wire signal_select_482;
     wire [7:0] signal_cat_74;
-    wire [408:0] signal_inst_27;
-    wire signal_select_475;
-    reg signal_mux_112;
+    wire [409:0] signal_inst_27;
+    wire signal_select_483;
+    reg signal_mux_113;
     wire signal_and_360;
     wire signal_and_361;
     wire signal_and_362;
@@ -6304,137 +6332,137 @@ module engine (
     wire ex_run;
     wire signal_and_366;
     wire [3:0] signal_const_143;
-    wire [3:0] signal_select_476;
+    wire [3:0] signal_select_484;
     wire signal_eq_129;
     wire host_cfg;
     wire cfg_write;
     wire signal_and_367;
     wire signal_and_368;
-    wire signal_select_477;
+    wire signal_select_485;
     wire [81:0] signal_inst_28;
-    wire signal_select_478;
+    wire signal_select_486;
     wire [7:0] signal_cat_75;
-    wire [408:0] signal_inst_29;
-    wire signal_select_479;
-    wire signal_select_480;
+    wire [409:0] signal_inst_29;
+    wire signal_select_487;
+    wire signal_select_488;
     wire [3:0] signal_const_145;
-    wire [3:0] signal_select_481;
+    wire [3:0] signal_select_489;
     wire signal_eq_130;
     wire signal_and_369;
     wire signal_and_370;
-    wire [2:0] signal_select_482;
+    wire [2:0] signal_select_490;
     reg [2:0] signal_reg_2;
     wire [3:0] signal_const_147;
-    wire [3:0] signal_select_483;
+    wire [3:0] signal_select_491;
     wire signal_eq_131;
     wire signal_and_371;
     wire signal_and_372;
-    wire [2:0] signal_select_484;
+    wire [2:0] signal_select_492;
     reg [2:0] signal_reg_3;
     wire [3:0] signal_const_149;
-    wire [3:0] signal_select_485;
+    wire [3:0] signal_select_493;
     wire signal_eq_132;
     wire signal_and_373;
     wire signal_and_374;
-    wire [2:0] signal_select_486;
+    wire [2:0] signal_select_494;
     reg [2:0] signal_reg_4;
     wire [3:0] signal_const_151;
-    wire [3:0] signal_select_487;
+    wire [3:0] signal_select_495;
     wire signal_eq_133;
     wire signal_and_375;
     wire signal_and_376;
-    wire [2:0] signal_select_488;
+    wire [2:0] signal_select_496;
     reg [2:0] signal_reg_5;
     wire [3:0] signal_const_153;
-    wire [3:0] signal_select_489;
+    wire [3:0] signal_select_497;
     wire signal_eq_134;
     wire signal_and_377;
     wire signal_and_378;
-    wire [2:0] signal_select_490;
+    wire [2:0] signal_select_498;
     reg [2:0] signal_reg_6;
     wire [3:0] signal_const_155;
-    wire [3:0] signal_select_491;
+    wire [3:0] signal_select_499;
     wire signal_eq_135;
     wire signal_and_379;
     wire signal_and_380;
-    wire [2:0] signal_select_492;
+    wire [2:0] signal_select_500;
     reg [2:0] signal_reg_7;
     wire [3:0] signal_const_157;
-    wire [3:0] signal_select_493;
+    wire [3:0] signal_select_501;
     wire signal_eq_136;
     wire signal_and_381;
     wire signal_and_382;
-    wire [2:0] signal_select_494;
+    wire [2:0] signal_select_502;
     reg [2:0] signal_reg_8;
     wire [3:0] signal_const_159;
-    wire [3:0] signal_select_495;
+    wire [3:0] signal_select_503;
     wire signal_eq_137;
     wire signal_and_383;
     wire signal_and_384;
-    wire [2:0] signal_select_496;
+    wire [2:0] signal_select_504;
     reg [2:0] signal_reg_9;
     wire [3:0] signal_const_161;
-    wire [3:0] signal_select_497;
+    wire [3:0] signal_select_505;
     wire signal_eq_138;
     wire signal_and_385;
     wire signal_and_386;
-    wire [2:0] signal_select_498;
+    wire [2:0] signal_select_506;
     reg [2:0] signal_reg_10;
     wire [3:0] signal_const_163;
-    wire [3:0] signal_select_499;
+    wire [3:0] signal_select_507;
     wire signal_eq_139;
     wire signal_and_387;
     wire signal_and_388;
-    wire [2:0] signal_select_500;
+    wire [2:0] signal_select_508;
     reg [2:0] signal_reg_11;
     wire [3:0] signal_const_165;
-    wire [3:0] signal_select_501;
+    wire [3:0] signal_select_509;
     wire signal_eq_140;
     wire signal_and_389;
     wire signal_and_390;
-    wire [2:0] signal_select_502;
+    wire [2:0] signal_select_510;
     reg [2:0] signal_reg_12;
     wire [3:0] signal_const_167;
-    wire [3:0] signal_select_503;
+    wire [3:0] signal_select_511;
     wire signal_eq_141;
     wire signal_and_391;
     wire signal_and_392;
-    wire [2:0] signal_select_504;
+    wire [2:0] signal_select_512;
     reg [2:0] signal_reg_13;
     wire [3:0] signal_const_169;
-    wire [3:0] signal_select_505;
+    wire [3:0] signal_select_513;
     wire signal_eq_142;
     wire signal_and_393;
     wire signal_and_394;
-    wire [2:0] signal_select_506;
+    wire [2:0] signal_select_514;
     reg [2:0] signal_reg_14;
     wire [3:0] signal_const_171;
-    wire [3:0] signal_select_507;
+    wire [3:0] signal_select_515;
     wire signal_eq_143;
     wire signal_and_395;
     wire signal_and_396;
-    wire [2:0] signal_select_508;
+    wire [2:0] signal_select_516;
     reg [2:0] signal_reg_15;
     wire [3:0] signal_const_173;
-    wire [3:0] signal_select_509;
+    wire [3:0] signal_select_517;
     wire signal_eq_144;
     wire signal_and_397;
     wire signal_and_398;
-    wire [2:0] signal_select_510;
+    wire [2:0] signal_select_518;
     reg [2:0] signal_reg_16;
-    wire [3:0] signal_select_511;
+    wire [3:0] signal_select_519;
     wire signal_eq_145;
     wire signal_wire_42;
     wire [7:0] signal_const_176;
     wire [11:0] signal_wire_43;
-    wire [7:0] signal_select_512;
+    wire [7:0] signal_select_520;
     wire signal_eq_146;
     wire signal_wire_44;
     wire host_slot;
     wire signal_and_399;
     wire signal_and_400;
     wire [31:0] signal_wire_45;
-    wire [2:0] signal_select_513;
+    wire [2:0] signal_select_521;
     reg [2:0] signal_reg_17;
     wire [3:0] signal_add;
     wire [3:0] signal_wire_46;
@@ -6442,11 +6470,11 @@ module engine (
     reg [2:0] fetch_thread;
     reg [2:0] signal_reg_18;
     wire [2:0] ex_thread;
-    reg signal_mux_113;
+    reg signal_mux_114;
     wire [300:0] signal_inst_30;
-    wire signal_select_514;
+    wire signal_select_522;
     wire signal_wire_47;
-    wire signal_mux_114;
+    wire signal_mux_115;
     wire signal_and_401;
     wire signal_and_402;
     wire signal_and_403;
@@ -6459,7 +6487,7 @@ module engine (
     wire signal_or_82;
     wire [7:0] signal_cat_76;
     wire [7:0] signal_wire_48;
-    wire signal_select_515;
+    wire signal_select_523;
     wire [15:0] signal_not_49;
     wire [15:0] signal_and_404;
     reg [15:0] prev_in;
@@ -6469,14 +6497,14 @@ module engine (
     reg [15:0] sync0;
     reg [15:0] pin_in;
     wire [81:0] signal_inst_31;
-    wire signal_select_516;
+    wire signal_select_524;
     wire [7:0] signal_cat_77;
     wire signal_wire_50;
     wire signal_wire_51;
-    wire [408:0] signal_inst_32;
-    wire signal_select_517;
+    wire [409:0] signal_inst_32;
+    wire signal_select_525;
     wire signal_or_83;
-    wire [15:0] signal_mux_115;
+    wire [15:0] signal_mux_116;
     reg [15:0] signal_reg_19;
     wire [15:0] signal_wire_52;
     assign signal_select = signal_inst[20:18];
@@ -6550,21 +6578,21 @@ module engine (
     always @* begin
         case (fetch_thread)
         0:
-            signal_mux_1 <= signal_select_368;
+            signal_mux_1 <= signal_select_376;
         1:
-            signal_mux_1 <= signal_select_367;
+            signal_mux_1 <= signal_select_375;
         2:
-            signal_mux_1 <= signal_select_366;
+            signal_mux_1 <= signal_select_374;
         3:
-            signal_mux_1 <= signal_select_365;
+            signal_mux_1 <= signal_select_373;
         4:
-            signal_mux_1 <= signal_select_364;
+            signal_mux_1 <= signal_select_372;
         5:
-            signal_mux_1 <= signal_select_363;
+            signal_mux_1 <= signal_select_371;
         6:
-            signal_mux_1 <= signal_select_362;
+            signal_mux_1 <= signal_select_370;
         default:
-            signal_mux_1 <= signal_select_361;
+            signal_mux_1 <= signal_select_369;
         endcase
     end
     assign signal_mux_2 = host_program ? signal_select_64 : signal_mux_1;
@@ -6701,7 +6729,7 @@ module engine (
     assign signal_select_80 = signal_inst_6[15:0];
     assign signal_select_81 = signal_inst_7[15:0];
     always @* begin
-        case (signal_select_415)
+        case (signal_select_423)
         0:
             signal_mux_4 <= signal_select_81;
         1:
@@ -6741,7 +6769,7 @@ module engine (
     assign signal_select_88 = signal_inst_6[16:16];
     assign signal_select_89 = signal_inst_7[16:16];
     always @* begin
-        case (signal_select_415)
+        case (signal_select_423)
         0:
             signal_mux_5 <= signal_select_89;
         1:
@@ -6777,71 +6805,71 @@ module engine (
     assign signal_and_4 = signal_cat_31 & signal_cat_22;
     assign signal_or = signal_and_4 | signal_and_2;
     assign signal_select_90 = signal_inst_16[112:112];
-    assign signal_cat_32 = { signal_select_400,
-                             signal_select_390,
-                             signal_select_369,
-                             signal_select_257,
-                             signal_select_381,
+    assign signal_cat_32 = { signal_select_408,
+                             signal_select_398,
+                             signal_select_377,
+                             signal_select_265,
+                             signal_select_389,
                              signal_select_90,
-                             signal_select_361 };
+                             signal_select_369 };
     assign signal_select_91 = signal_inst_17[112:112];
-    assign signal_cat_33 = { signal_select_403,
-                             signal_select_391,
-                             signal_select_370,
-                             signal_select_258,
-                             signal_select_382,
+    assign signal_cat_33 = { signal_select_411,
+                             signal_select_399,
+                             signal_select_378,
+                             signal_select_266,
+                             signal_select_390,
                              signal_select_91,
-                             signal_select_362 };
+                             signal_select_370 };
     assign signal_select_92 = signal_inst_18[112:112];
-    assign signal_cat_34 = { signal_select_406,
-                             signal_select_392,
-                             signal_select_371,
-                             signal_select_259,
-                             signal_select_383,
+    assign signal_cat_34 = { signal_select_414,
+                             signal_select_400,
+                             signal_select_379,
+                             signal_select_267,
+                             signal_select_391,
                              signal_select_92,
-                             signal_select_363 };
+                             signal_select_371 };
     assign signal_select_93 = signal_inst_19[112:112];
-    assign signal_cat_35 = { signal_select_409,
-                             signal_select_393,
-                             signal_select_372,
-                             signal_select_260,
-                             signal_select_384,
+    assign signal_cat_35 = { signal_select_417,
+                             signal_select_401,
+                             signal_select_380,
+                             signal_select_268,
+                             signal_select_392,
                              signal_select_93,
-                             signal_select_364 };
+                             signal_select_372 };
     assign signal_select_94 = signal_inst_20[112:112];
-    assign signal_cat_36 = { signal_select_412,
-                             signal_select_394,
-                             signal_select_373,
-                             signal_select_261,
-                             signal_select_385,
+    assign signal_cat_36 = { signal_select_420,
+                             signal_select_402,
+                             signal_select_381,
+                             signal_select_269,
+                             signal_select_393,
                              signal_select_94,
-                             signal_select_365 };
+                             signal_select_373 };
     assign signal_select_95 = signal_inst_27[112:112];
-    assign signal_cat_37 = { signal_select_475,
-                             signal_select_395,
-                             signal_select_374,
-                             signal_select_262,
-                             signal_select_386,
+    assign signal_cat_37 = { signal_select_483,
+                             signal_select_403,
+                             signal_select_382,
+                             signal_select_270,
+                             signal_select_394,
                              signal_select_95,
-                             signal_select_366 };
+                             signal_select_374 };
     assign signal_select_96 = signal_inst_29[112:112];
-    assign signal_cat_38 = { signal_select_479,
-                             signal_select_396,
-                             signal_select_375,
-                             signal_select_263,
-                             signal_select_387,
+    assign signal_cat_38 = { signal_select_487,
+                             signal_select_404,
+                             signal_select_383,
+                             signal_select_271,
+                             signal_select_395,
                              signal_select_96,
-                             signal_select_367 };
+                             signal_select_375 };
     assign signal_select_97 = signal_inst_32[112:112];
-    assign signal_cat_39 = { signal_select_480,
-                             signal_select_397,
-                             signal_select_376,
-                             signal_select_264,
-                             signal_select_388,
+    assign signal_cat_39 = { signal_select_488,
+                             signal_select_405,
+                             signal_select_384,
+                             signal_select_272,
+                             signal_select_396,
                              signal_select_97,
-                             signal_select_368 };
+                             signal_select_376 };
     always @* begin
-        case (signal_select_415)
+        case (signal_select_423)
         0:
             signal_mux_6 <= signal_cat_39;
         1:
@@ -6924,55 +6952,55 @@ module engine (
             read_program <= signal_and_8;
     end
     assign signal_mux_8 = read_program ? signal_wire_11 : rdata;
-    assign signal_mux_9 = signal_select_517 ? signal_select_240 : signal_wire;
+    assign signal_mux_9 = signal_select_525 ? signal_select_248 : signal_wire;
     assign signal_and_9 = signal_mux_9 & signal_mux_10;
-    assign signal_mux_10 = signal_select_517 ? signal_select_232 : signal_wire_1;
+    assign signal_mux_10 = signal_select_525 ? signal_select_240 : signal_wire_1;
     assign signal_not_19 = ~ signal_mux_10;
     assign signal_and_10 = signal_mux_31 & signal_not_19;
     assign signal_or_4 = signal_and_10 | signal_and_9;
-    assign signal_mux_11 = signal_select_184 ? signal_select_239 : signal_wire;
+    assign signal_mux_11 = signal_select_192 ? signal_select_247 : signal_wire;
     assign signal_and_11 = signal_mux_11 & signal_mux_12;
-    assign signal_mux_12 = signal_select_184 ? signal_select_231 : signal_wire_1;
+    assign signal_mux_12 = signal_select_192 ? signal_select_239 : signal_wire_1;
     assign signal_not_20 = ~ signal_mux_12;
     assign signal_and_12 = signal_mux_30 & signal_not_20;
     assign signal_or_5 = signal_and_12 | signal_and_11;
-    assign signal_mux_13 = signal_select_182 ? signal_select_238 : signal_wire;
+    assign signal_mux_13 = signal_select_190 ? signal_select_246 : signal_wire;
     assign signal_and_13 = signal_mux_13 & signal_mux_14;
-    assign signal_mux_14 = signal_select_182 ? signal_select_230 : signal_wire_1;
+    assign signal_mux_14 = signal_select_190 ? signal_select_238 : signal_wire_1;
     assign signal_not_21 = ~ signal_mux_14;
     assign signal_and_14 = signal_mux_29 & signal_not_21;
     assign signal_or_6 = signal_and_14 | signal_and_13;
-    assign signal_mux_15 = signal_select_181 ? signal_select_237 : signal_wire;
+    assign signal_mux_15 = signal_select_189 ? signal_select_245 : signal_wire;
     assign signal_and_15 = signal_mux_15 & signal_mux_16;
-    assign signal_mux_16 = signal_select_181 ? signal_select_229 : signal_wire_1;
+    assign signal_mux_16 = signal_select_189 ? signal_select_237 : signal_wire_1;
     assign signal_not_22 = ~ signal_mux_16;
     assign signal_and_16 = signal_mux_28 & signal_not_22;
     assign signal_or_7 = signal_and_16 | signal_and_15;
-    assign signal_mux_17 = signal_select_180 ? signal_select_236 : signal_wire;
+    assign signal_mux_17 = signal_select_188 ? signal_select_244 : signal_wire;
     assign signal_and_17 = signal_mux_17 & signal_mux_18;
-    assign signal_mux_18 = signal_select_180 ? signal_select_228 : signal_wire_1;
+    assign signal_mux_18 = signal_select_188 ? signal_select_236 : signal_wire_1;
     assign signal_not_23 = ~ signal_mux_18;
     assign signal_and_18 = signal_mux_27 & signal_not_23;
     assign signal_or_8 = signal_and_18 | signal_and_17;
-    assign signal_mux_19 = signal_select_179 ? signal_select_235 : signal_wire;
+    assign signal_mux_19 = signal_select_187 ? signal_select_243 : signal_wire;
     assign signal_and_19 = signal_mux_19 & signal_mux_20;
-    assign signal_mux_20 = signal_select_179 ? signal_select_227 : signal_wire_1;
+    assign signal_mux_20 = signal_select_187 ? signal_select_235 : signal_wire_1;
     assign signal_not_24 = ~ signal_mux_20;
     assign signal_and_20 = signal_mux_26 & signal_not_24;
     assign signal_or_9 = signal_and_20 | signal_and_19;
-    assign signal_mux_21 = signal_select_178 ? signal_select_234 : signal_wire;
+    assign signal_mux_21 = signal_select_186 ? signal_select_242 : signal_wire;
     assign signal_and_21 = signal_mux_21 & signal_mux_22;
-    assign signal_mux_22 = signal_select_178 ? signal_select_226 : signal_wire_1;
+    assign signal_mux_22 = signal_select_186 ? signal_select_234 : signal_wire_1;
     assign signal_not_25 = ~ signal_mux_22;
     assign signal_and_22 = signal_mux_25 & signal_not_25;
     assign signal_or_10 = signal_and_22 | signal_and_21;
     assign signal_select_98 = signal_inst_30[220:205];
     assign signal_wire = signal_select_98;
-    assign signal_mux_23 = signal_select_177 ? signal_select_233 : signal_wire;
+    assign signal_mux_23 = signal_select_185 ? signal_select_241 : signal_wire;
     assign signal_and_23 = signal_mux_23 & signal_mux_24;
     assign signal_select_99 = signal_inst_30[236:221];
     assign signal_wire_1 = signal_select_99;
-    assign signal_mux_24 = signal_select_177 ? signal_select_225 : signal_wire_1;
+    assign signal_mux_24 = signal_select_185 ? signal_select_233 : signal_wire_1;
     assign signal_not_26 = ~ signal_mux_24;
     assign signal_and_24 = signal_wire_52 & signal_not_26;
     assign signal_or_11 = signal_and_24 | signal_and_23;
@@ -6989,21 +7017,21 @@ module engine (
     assign signal_and_26 = signal_and_25 & signal_wire_9;
     assign signal_select_100 = signal_wire_45[9:0];
     assign signal_select_101 = signal_wire_45[15:15];
-    assign signal_eq_2 = signal_select_415 == signal_const_11;
+    assign signal_eq_2 = signal_select_423 == signal_const_11;
     assign signal_and_27 = signal_and_345 & signal_eq_2;
     assign signal_eq_3 = ex_thread == signal_const_11;
     assign signal_and_28 = ex_run & signal_eq_3;
-    assign signal_cat_60 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
+    assign signal_cat_60 = { signal_select_459,
+                             signal_select_458,
+                             signal_select_457,
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
     assign signal_select_102 = cfg_addr[1:0];
     assign signal_const_14 = 3'b111;
-    assign signal_eq_4 = signal_select_470 == signal_const_14;
+    assign signal_eq_4 = signal_select_478 == signal_const_14;
     assign signal_and_29 = cfg_write & signal_lt;
     assign signal_and_30 = signal_and_29 & signal_eq_4;
     assign signal_eq_5 = signal_mux_32 == signal_const_11;
@@ -7035,7 +7063,7 @@ module engine (
     assign signal_and_50 = signal_and_49 & signal_mux_51;
     assign signal_and_51 = signal_and_50 & signal_eq_11;
     assign signal_eq_12 = signal_mux_53 == signal_const_11;
-    assign signal_and_52 = signal_or_83 & signal_mux_114;
+    assign signal_and_52 = signal_or_83 & signal_mux_115;
     assign signal_and_53 = signal_and_52 & signal_mux_54;
     assign signal_and_54 = signal_and_53 & signal_eq_12;
     assign signal_or_12 = signal_and_54 | signal_and_51;
@@ -7075,7 +7103,7 @@ module engine (
     assign signal_and_74 = signal_and_73 & signal_mux_51;
     assign signal_and_75 = signal_and_74 & signal_eq_19;
     assign signal_eq_20 = signal_mux_53 == signal_const_23;
-    assign signal_and_76 = signal_or_83 & signal_mux_114;
+    assign signal_and_76 = signal_or_83 & signal_mux_115;
     assign signal_and_77 = signal_and_76 & signal_mux_54;
     assign signal_and_78 = signal_and_77 & signal_eq_20;
     assign signal_or_19 = signal_and_78 | signal_and_75;
@@ -7115,7 +7143,7 @@ module engine (
     assign signal_and_98 = signal_and_97 & signal_mux_51;
     assign signal_and_99 = signal_and_98 & signal_eq_27;
     assign signal_eq_28 = signal_mux_53 == signal_const_31;
-    assign signal_and_100 = signal_or_83 & signal_mux_114;
+    assign signal_and_100 = signal_or_83 & signal_mux_115;
     assign signal_and_101 = signal_and_100 & signal_mux_54;
     assign signal_and_102 = signal_and_101 & signal_eq_28;
     assign signal_or_26 = signal_and_102 | signal_and_99;
@@ -7155,7 +7183,7 @@ module engine (
     assign signal_and_122 = signal_and_121 & signal_mux_51;
     assign signal_and_123 = signal_and_122 & signal_eq_35;
     assign signal_eq_36 = signal_mux_53 == signal_const_39;
-    assign signal_and_124 = signal_or_83 & signal_mux_114;
+    assign signal_and_124 = signal_or_83 & signal_mux_115;
     assign signal_and_125 = signal_and_124 & signal_mux_54;
     assign signal_and_126 = signal_and_125 & signal_eq_36;
     assign signal_or_33 = signal_and_126 | signal_and_123;
@@ -7195,7 +7223,7 @@ module engine (
     assign signal_and_146 = signal_and_145 & signal_mux_51;
     assign signal_and_147 = signal_and_146 & signal_eq_43;
     assign signal_eq_44 = signal_mux_53 == signal_const_47;
-    assign signal_and_148 = signal_or_83 & signal_mux_114;
+    assign signal_and_148 = signal_or_83 & signal_mux_115;
     assign signal_and_149 = signal_and_148 & signal_mux_54;
     assign signal_and_150 = signal_and_149 & signal_eq_44;
     assign signal_or_40 = signal_and_150 | signal_and_147;
@@ -7235,7 +7263,7 @@ module engine (
     assign signal_and_170 = signal_and_169 & signal_mux_51;
     assign signal_and_171 = signal_and_170 & signal_eq_51;
     assign signal_eq_52 = signal_mux_53 == signal_const_55;
-    assign signal_and_172 = signal_or_83 & signal_mux_114;
+    assign signal_and_172 = signal_or_83 & signal_mux_115;
     assign signal_and_173 = signal_and_172 & signal_mux_54;
     assign signal_and_174 = signal_and_173 & signal_eq_52;
     assign signal_or_47 = signal_and_174 | signal_and_171;
@@ -7275,7 +7303,7 @@ module engine (
     assign signal_and_194 = signal_and_193 & signal_mux_51;
     assign signal_and_195 = signal_and_194 & signal_eq_59;
     assign signal_eq_60 = signal_mux_53 == signal_const_63;
-    assign signal_and_196 = signal_or_83 & signal_mux_114;
+    assign signal_and_196 = signal_or_83 & signal_mux_115;
     assign signal_and_197 = signal_and_196 & signal_mux_54;
     assign signal_and_198 = signal_and_197 & signal_eq_60;
     assign signal_or_54 = signal_and_198 | signal_and_195;
@@ -7285,62 +7313,62 @@ module engine (
     assign signal_or_58 = signal_or_57 | signal_and_183;
     assign signal_or_59 = signal_or_58 | signal_and_180;
     assign signal_or_60 = signal_or_59 | signal_and_177;
-    assign signal_mux_32 = signal_select_177 ? signal_select_193 : signal_wire_2;
+    assign signal_mux_32 = signal_select_185 ? signal_select_201 : signal_wire_2;
     assign signal_eq_61 = signal_mux_32 == signal_const_14;
-    assign signal_mux_33 = signal_select_177 ? signal_select_185 : signal_wire_3;
-    assign signal_mux_34 = signal_select_177 ? signal_select_201 : signal_wire_47;
+    assign signal_mux_33 = signal_select_185 ? signal_select_193 : signal_wire_3;
+    assign signal_mux_34 = signal_select_185 ? signal_select_209 : signal_wire_47;
     assign signal_and_199 = signal_or_69 & signal_mux_34;
     assign signal_and_200 = signal_and_199 & signal_mux_33;
     assign signal_and_201 = signal_and_200 & signal_eq_61;
-    assign signal_mux_35 = signal_select_178 ? signal_select_194 : signal_wire_2;
+    assign signal_mux_35 = signal_select_186 ? signal_select_202 : signal_wire_2;
     assign signal_eq_62 = signal_mux_35 == signal_const_14;
-    assign signal_mux_36 = signal_select_178 ? signal_select_186 : signal_wire_3;
-    assign signal_mux_37 = signal_select_178 ? signal_select_202 : signal_wire_47;
+    assign signal_mux_36 = signal_select_186 ? signal_select_194 : signal_wire_3;
+    assign signal_mux_37 = signal_select_186 ? signal_select_210 : signal_wire_47;
     assign signal_and_202 = signal_or_70 & signal_mux_37;
     assign signal_and_203 = signal_and_202 & signal_mux_36;
     assign signal_and_204 = signal_and_203 & signal_eq_62;
-    assign signal_mux_38 = signal_select_179 ? signal_select_195 : signal_wire_2;
+    assign signal_mux_38 = signal_select_187 ? signal_select_203 : signal_wire_2;
     assign signal_eq_63 = signal_mux_38 == signal_const_14;
-    assign signal_mux_39 = signal_select_179 ? signal_select_187 : signal_wire_3;
-    assign signal_mux_40 = signal_select_179 ? signal_select_203 : signal_wire_47;
+    assign signal_mux_39 = signal_select_187 ? signal_select_195 : signal_wire_3;
+    assign signal_mux_40 = signal_select_187 ? signal_select_211 : signal_wire_47;
     assign signal_and_205 = signal_or_71 & signal_mux_40;
     assign signal_and_206 = signal_and_205 & signal_mux_39;
     assign signal_and_207 = signal_and_206 & signal_eq_63;
-    assign signal_mux_41 = signal_select_180 ? signal_select_196 : signal_wire_2;
+    assign signal_mux_41 = signal_select_188 ? signal_select_204 : signal_wire_2;
     assign signal_eq_64 = signal_mux_41 == signal_const_14;
-    assign signal_mux_42 = signal_select_180 ? signal_select_188 : signal_wire_3;
-    assign signal_mux_43 = signal_select_180 ? signal_select_204 : signal_wire_47;
+    assign signal_mux_42 = signal_select_188 ? signal_select_196 : signal_wire_3;
+    assign signal_mux_43 = signal_select_188 ? signal_select_212 : signal_wire_47;
     assign signal_and_208 = signal_or_72 & signal_mux_43;
     assign signal_and_209 = signal_and_208 & signal_mux_42;
     assign signal_and_210 = signal_and_209 & signal_eq_64;
-    assign signal_mux_44 = signal_select_181 ? signal_select_197 : signal_wire_2;
+    assign signal_mux_44 = signal_select_189 ? signal_select_205 : signal_wire_2;
     assign signal_eq_65 = signal_mux_44 == signal_const_14;
-    assign signal_mux_45 = signal_select_181 ? signal_select_189 : signal_wire_3;
-    assign signal_mux_46 = signal_select_181 ? signal_select_205 : signal_wire_47;
+    assign signal_mux_45 = signal_select_189 ? signal_select_197 : signal_wire_3;
+    assign signal_mux_46 = signal_select_189 ? signal_select_213 : signal_wire_47;
     assign signal_and_211 = signal_or_73 & signal_mux_46;
     assign signal_and_212 = signal_and_211 & signal_mux_45;
     assign signal_and_213 = signal_and_212 & signal_eq_65;
-    assign signal_mux_47 = signal_select_182 ? signal_select_198 : signal_wire_2;
+    assign signal_mux_47 = signal_select_190 ? signal_select_206 : signal_wire_2;
     assign signal_eq_66 = signal_mux_47 == signal_const_14;
-    assign signal_mux_48 = signal_select_182 ? signal_select_190 : signal_wire_3;
-    assign signal_mux_49 = signal_select_182 ? signal_select_206 : signal_wire_47;
+    assign signal_mux_48 = signal_select_190 ? signal_select_198 : signal_wire_3;
+    assign signal_mux_49 = signal_select_190 ? signal_select_214 : signal_wire_47;
     assign signal_and_214 = signal_or_74 & signal_mux_49;
     assign signal_and_215 = signal_and_214 & signal_mux_48;
     assign signal_and_216 = signal_and_215 & signal_eq_66;
-    assign signal_mux_50 = signal_select_184 ? signal_select_199 : signal_wire_2;
+    assign signal_mux_50 = signal_select_192 ? signal_select_207 : signal_wire_2;
     assign signal_eq_67 = signal_mux_50 == signal_const_14;
-    assign signal_mux_51 = signal_select_184 ? signal_select_191 : signal_wire_3;
-    assign signal_mux_52 = signal_select_184 ? signal_select_207 : signal_wire_47;
+    assign signal_mux_51 = signal_select_192 ? signal_select_199 : signal_wire_3;
+    assign signal_mux_52 = signal_select_192 ? signal_select_215 : signal_wire_47;
     assign signal_and_217 = signal_or_75 & signal_mux_52;
     assign signal_and_218 = signal_and_217 & signal_mux_51;
     assign signal_and_219 = signal_and_218 & signal_eq_67;
     assign signal_select_103 = signal_inst_30[256:254];
     assign signal_wire_2 = signal_select_103;
-    assign signal_mux_53 = signal_select_517 ? signal_select_200 : signal_wire_2;
+    assign signal_mux_53 = signal_select_525 ? signal_select_208 : signal_wire_2;
     assign signal_eq_68 = signal_mux_53 == signal_const_14;
     assign signal_select_104 = signal_inst_30[257:257];
     assign signal_wire_3 = signal_select_104;
-    assign signal_mux_54 = signal_select_517 ? signal_select_192 : signal_wire_3;
+    assign signal_mux_54 = signal_select_525 ? signal_select_200 : signal_wire_3;
     assign signal_not_27 = ~ signal_wire_42;
     assign signal_and_220 = host_fifo & signal_not_27;
     assign signal_and_221 = signal_and_220 & signal_eq_78;
@@ -7551,7 +7579,7 @@ module engine (
     assign signal_and_254 = host_fifo & signal_wire_42;
     assign signal_and_255 = signal_and_254 & signal_eq_78;
     assign signal_select_123 = signal_wire_45[14:14];
-    assign signal_eq_78 = signal_select_415 == signal_const_14;
+    assign signal_eq_78 = signal_select_423 == signal_const_14;
     assign signal_and_256 = signal_and_345 & signal_eq_78;
     assign signal_and_257 = signal_and_256 & signal_select_123;
     word_fifo
@@ -7560,7 +7588,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_257),
           .push(signal_and_255),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_253),
           .head(signal_inst_8[15:0]),
           .empty(signal_inst_8[16:16]),
@@ -7573,7 +7601,7 @@ module engine (
     assign signal_and_260 = host_fifo & signal_wire_42;
     assign signal_and_261 = signal_and_260 & signal_eq_80;
     assign signal_select_125 = signal_wire_45[14:14];
-    assign signal_eq_80 = signal_select_415 == signal_const_63;
+    assign signal_eq_80 = signal_select_423 == signal_const_63;
     assign signal_and_262 = signal_and_345 & signal_eq_80;
     assign signal_and_263 = signal_and_262 & signal_select_125;
     word_fifo
@@ -7582,7 +7610,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_263),
           .push(signal_and_261),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_259),
           .head(signal_inst_9[15:0]),
           .empty(signal_inst_9[16:16]),
@@ -7595,7 +7623,7 @@ module engine (
     assign signal_and_266 = host_fifo & signal_wire_42;
     assign signal_and_267 = signal_and_266 & signal_eq_82;
     assign signal_select_127 = signal_wire_45[14:14];
-    assign signal_eq_82 = signal_select_415 == signal_const_55;
+    assign signal_eq_82 = signal_select_423 == signal_const_55;
     assign signal_and_268 = signal_and_345 & signal_eq_82;
     assign signal_and_269 = signal_and_268 & signal_select_127;
     word_fifo
@@ -7604,7 +7632,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_269),
           .push(signal_and_267),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_265),
           .head(signal_inst_10[15:0]),
           .empty(signal_inst_10[16:16]),
@@ -7617,7 +7645,7 @@ module engine (
     assign signal_and_272 = host_fifo & signal_wire_42;
     assign signal_and_273 = signal_and_272 & signal_eq_84;
     assign signal_select_129 = signal_wire_45[14:14];
-    assign signal_eq_84 = signal_select_415 == signal_const_47;
+    assign signal_eq_84 = signal_select_423 == signal_const_47;
     assign signal_and_274 = signal_and_345 & signal_eq_84;
     assign signal_and_275 = signal_and_274 & signal_select_129;
     word_fifo
@@ -7626,7 +7654,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_275),
           .push(signal_and_273),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_271),
           .head(signal_inst_11[15:0]),
           .empty(signal_inst_11[16:16]),
@@ -7639,7 +7667,7 @@ module engine (
     assign signal_and_278 = host_fifo & signal_wire_42;
     assign signal_and_279 = signal_and_278 & signal_eq_86;
     assign signal_select_131 = signal_wire_45[14:14];
-    assign signal_eq_86 = signal_select_415 == signal_const_39;
+    assign signal_eq_86 = signal_select_423 == signal_const_39;
     assign signal_and_280 = signal_and_345 & signal_eq_86;
     assign signal_and_281 = signal_and_280 & signal_select_131;
     word_fifo
@@ -7648,7 +7676,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_281),
           .push(signal_and_279),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_277),
           .head(signal_inst_12[15:0]),
           .empty(signal_inst_12[16:16]),
@@ -7661,7 +7689,7 @@ module engine (
     assign signal_and_284 = host_fifo & signal_wire_42;
     assign signal_and_285 = signal_and_284 & signal_eq_88;
     assign signal_select_133 = signal_wire_45[14:14];
-    assign signal_eq_88 = signal_select_415 == signal_const_31;
+    assign signal_eq_88 = signal_select_423 == signal_const_31;
     assign signal_and_286 = signal_and_345 & signal_eq_88;
     assign signal_and_287 = signal_and_286 & signal_select_133;
     word_fifo
@@ -7670,7 +7698,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_287),
           .push(signal_and_285),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_283),
           .head(signal_inst_13[15:0]),
           .empty(signal_inst_13[16:16]),
@@ -7683,7 +7711,7 @@ module engine (
     assign signal_and_290 = host_fifo & signal_wire_42;
     assign signal_and_291 = signal_and_290 & signal_eq_90;
     assign signal_select_135 = signal_wire_45[14:14];
-    assign signal_eq_90 = signal_select_415 == signal_const_23;
+    assign signal_eq_90 = signal_select_423 == signal_const_23;
     assign signal_and_292 = signal_and_345 & signal_eq_90;
     assign signal_and_293 = signal_and_292 & signal_select_135;
     word_fifo
@@ -7692,7 +7720,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_293),
           .push(signal_and_291),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_289),
           .head(signal_inst_14[15:0]),
           .empty(signal_inst_14[16:16]),
@@ -7711,7 +7739,7 @@ module engine (
     assign signal_and_296 = host_fifo & signal_wire_42;
     assign signal_and_297 = signal_and_296 & signal_eq_93;
     assign signal_select_139 = signal_wire_45[14:14];
-    assign signal_eq_93 = signal_select_415 == signal_const_11;
+    assign signal_eq_93 = signal_select_423 == signal_const_11;
     assign signal_and_298 = signal_and_345 & signal_eq_93;
     assign signal_and_299 = signal_and_298 & signal_select_139;
     word_fifo
@@ -7720,7 +7748,7 @@ module engine (
           .reset(signal_wire_50),
           .flush(signal_and_299),
           .push(signal_and_297),
-          .push_data(signal_select_467),
+          .push_data(signal_select_475),
           .pop(signal_and_295),
           .head(signal_inst_15[15:0]),
           .empty(signal_inst_15[16:16]),
@@ -7747,105 +7775,133 @@ module engine (
             signal_mux_57 <= signal_select_124;
         endcase
     end
-    assign signal_select_141 = signal_inst_31[81:66];
-    assign signal_select_142 = signal_inst_31[49:34];
-    assign signal_select_143 = signal_inst_31[33:18];
-    assign signal_select_144 = signal_inst_31[17:2];
-    assign signal_select_145 = signal_inst_28[81:66];
-    assign signal_select_146 = signal_inst_28[49:34];
-    assign signal_select_147 = signal_inst_28[33:18];
-    assign signal_select_148 = signal_inst_28[17:2];
-    assign signal_select_149 = signal_inst_26[81:66];
-    assign signal_select_150 = signal_inst_26[49:34];
-    assign signal_select_151 = signal_inst_26[33:18];
-    assign signal_select_152 = signal_inst_26[17:2];
-    assign signal_select_153 = signal_inst_25[81:66];
-    assign signal_select_154 = signal_inst_25[49:34];
-    assign signal_select_155 = signal_inst_25[33:18];
-    assign signal_select_156 = signal_inst_25[17:2];
-    assign signal_select_157 = signal_inst_24[81:66];
-    assign signal_select_158 = signal_inst_24[49:34];
-    assign signal_select_159 = signal_inst_24[33:18];
-    assign signal_select_160 = signal_inst_24[17:2];
-    assign signal_select_161 = signal_inst_23[81:66];
-    assign signal_select_162 = signal_inst_23[49:34];
-    assign signal_select_163 = signal_inst_23[33:18];
-    assign signal_select_164 = signal_inst_23[17:2];
-    assign signal_select_165 = signal_inst_22[81:66];
-    assign signal_select_166 = signal_inst_22[49:34];
-    assign signal_select_167 = signal_inst_22[33:18];
-    assign signal_select_168 = signal_inst_22[17:2];
-    assign signal_select_169 = signal_inst_21[81:66];
-    assign signal_select_170 = signal_inst_21[49:34];
-    assign signal_select_171 = signal_inst_21[33:18];
-    assign signal_select_172 = signal_inst_21[17:2];
-    assign signal_select_173 = cfg_addr[4:0];
+    assign signal_select_141 = signal_inst_16[409:409];
+    assign signal_select_142 = signal_inst_17[409:409];
+    assign signal_select_143 = signal_inst_18[409:409];
+    assign signal_select_144 = signal_inst_19[409:409];
+    assign signal_select_145 = signal_inst_20[409:409];
+    assign signal_select_146 = signal_inst_27[409:409];
+    assign signal_select_147 = signal_inst_29[409:409];
+    assign signal_select_148 = signal_inst_32[409:409];
     always @* begin
-        case (signal_select_173)
+        case (ex_thread)
         0:
-            signal_mux_58 <= signal_select_172;
-        1:
-            signal_mux_58 <= signal_select_171;
-        2:
-            signal_mux_58 <= signal_select_170;
-        3:
-            signal_mux_58 <= signal_select_169;
-        4:
-            signal_mux_58 <= signal_select_168;
-        5:
-            signal_mux_58 <= signal_select_167;
-        6:
-            signal_mux_58 <= signal_select_166;
-        7:
-            signal_mux_58 <= signal_select_165;
-        8:
-            signal_mux_58 <= signal_select_164;
-        9:
-            signal_mux_58 <= signal_select_163;
-        10:
-            signal_mux_58 <= signal_select_162;
-        11:
-            signal_mux_58 <= signal_select_161;
-        12:
-            signal_mux_58 <= signal_select_160;
-        13:
-            signal_mux_58 <= signal_select_159;
-        14:
-            signal_mux_58 <= signal_select_158;
-        15:
-            signal_mux_58 <= signal_select_157;
-        16:
-            signal_mux_58 <= signal_select_156;
-        17:
-            signal_mux_58 <= signal_select_155;
-        18:
-            signal_mux_58 <= signal_select_154;
-        19:
-            signal_mux_58 <= signal_select_153;
-        20:
-            signal_mux_58 <= signal_select_152;
-        21:
-            signal_mux_58 <= signal_select_151;
-        22:
-            signal_mux_58 <= signal_select_150;
-        23:
-            signal_mux_58 <= signal_select_149;
-        24:
             signal_mux_58 <= signal_select_148;
-        25:
+        1:
             signal_mux_58 <= signal_select_147;
-        26:
+        2:
             signal_mux_58 <= signal_select_146;
-        27:
+        3:
             signal_mux_58 <= signal_select_145;
-        28:
+        4:
             signal_mux_58 <= signal_select_144;
-        29:
+        5:
             signal_mux_58 <= signal_select_143;
-        30:
+        6:
             signal_mux_58 <= signal_select_142;
         default:
             signal_mux_58 <= signal_select_141;
+        endcase
+    end
+    assign signal_select_149 = signal_inst_31[81:66];
+    assign signal_select_150 = signal_inst_31[49:34];
+    assign signal_select_151 = signal_inst_31[33:18];
+    assign signal_select_152 = signal_inst_31[17:2];
+    assign signal_select_153 = signal_inst_28[81:66];
+    assign signal_select_154 = signal_inst_28[49:34];
+    assign signal_select_155 = signal_inst_28[33:18];
+    assign signal_select_156 = signal_inst_28[17:2];
+    assign signal_select_157 = signal_inst_26[81:66];
+    assign signal_select_158 = signal_inst_26[49:34];
+    assign signal_select_159 = signal_inst_26[33:18];
+    assign signal_select_160 = signal_inst_26[17:2];
+    assign signal_select_161 = signal_inst_25[81:66];
+    assign signal_select_162 = signal_inst_25[49:34];
+    assign signal_select_163 = signal_inst_25[33:18];
+    assign signal_select_164 = signal_inst_25[17:2];
+    assign signal_select_165 = signal_inst_24[81:66];
+    assign signal_select_166 = signal_inst_24[49:34];
+    assign signal_select_167 = signal_inst_24[33:18];
+    assign signal_select_168 = signal_inst_24[17:2];
+    assign signal_select_169 = signal_inst_23[81:66];
+    assign signal_select_170 = signal_inst_23[49:34];
+    assign signal_select_171 = signal_inst_23[33:18];
+    assign signal_select_172 = signal_inst_23[17:2];
+    assign signal_select_173 = signal_inst_22[81:66];
+    assign signal_select_174 = signal_inst_22[49:34];
+    assign signal_select_175 = signal_inst_22[33:18];
+    assign signal_select_176 = signal_inst_22[17:2];
+    assign signal_select_177 = signal_inst_21[81:66];
+    assign signal_select_178 = signal_inst_21[49:34];
+    assign signal_select_179 = signal_inst_21[33:18];
+    assign signal_select_180 = signal_inst_21[17:2];
+    assign signal_select_181 = cfg_addr[4:0];
+    always @* begin
+        case (signal_select_181)
+        0:
+            signal_mux_59 <= signal_select_180;
+        1:
+            signal_mux_59 <= signal_select_179;
+        2:
+            signal_mux_59 <= signal_select_178;
+        3:
+            signal_mux_59 <= signal_select_177;
+        4:
+            signal_mux_59 <= signal_select_176;
+        5:
+            signal_mux_59 <= signal_select_175;
+        6:
+            signal_mux_59 <= signal_select_174;
+        7:
+            signal_mux_59 <= signal_select_173;
+        8:
+            signal_mux_59 <= signal_select_172;
+        9:
+            signal_mux_59 <= signal_select_171;
+        10:
+            signal_mux_59 <= signal_select_170;
+        11:
+            signal_mux_59 <= signal_select_169;
+        12:
+            signal_mux_59 <= signal_select_168;
+        13:
+            signal_mux_59 <= signal_select_167;
+        14:
+            signal_mux_59 <= signal_select_166;
+        15:
+            signal_mux_59 <= signal_select_165;
+        16:
+            signal_mux_59 <= signal_select_164;
+        17:
+            signal_mux_59 <= signal_select_163;
+        18:
+            signal_mux_59 <= signal_select_162;
+        19:
+            signal_mux_59 <= signal_select_161;
+        20:
+            signal_mux_59 <= signal_select_160;
+        21:
+            signal_mux_59 <= signal_select_159;
+        22:
+            signal_mux_59 <= signal_select_158;
+        23:
+            signal_mux_59 <= signal_select_157;
+        24:
+            signal_mux_59 <= signal_select_156;
+        25:
+            signal_mux_59 <= signal_select_155;
+        26:
+            signal_mux_59 <= signal_select_154;
+        27:
+            signal_mux_59 <= signal_select_153;
+        28:
+            signal_mux_59 <= signal_select_152;
+        29:
+            signal_mux_59 <= signal_select_151;
+        30:
+            signal_mux_59 <= signal_select_150;
+        default:
+            signal_mux_59 <= signal_select_149;
         endcase
     end
     assign signal_const_104 = 8'b00000000;
@@ -7853,162 +7909,134 @@ module engine (
                              open_drain };
     assign signal_const_106 = 8'b00100001;
     assign signal_eq_94 = cfg_addr == signal_const_106;
-    assign signal_mux_59 = signal_eq_94 ? pin_in : signal_const_3;
+    assign signal_mux_60 = signal_eq_94 ? pin_in : signal_const_3;
     assign signal_const_107 = 8'b00100000;
     assign signal_eq_95 = cfg_addr == signal_const_107;
-    assign signal_mux_60 = signal_eq_95 ? signal_cat_61 : signal_mux_59;
-    assign cfg_rdata = signal_lt ? signal_mux_58 : signal_mux_60;
+    assign signal_mux_61 = signal_eq_95 ? signal_cat_61 : signal_mux_60;
+    assign cfg_rdata = signal_lt ? signal_mux_59 : signal_mux_61;
     assign signal_eq_96 = cfg_addr == signal_const_107;
     assign signal_and_300 = cfg_write & signal_eq_96;
-    assign signal_select_174 = cfg_wdata[7:0];
+    assign signal_select_182 = cfg_wdata[7:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             open_drain <= signal_const_104;
         else
             if (signal_and_300)
-                open_drain <= signal_select_174;
+                open_drain <= signal_select_182;
     end
-    assign signal_mux_61 = signal_select_517 ? signal_select_224 : signal_wire_7;
-    assign signal_and_301 = signal_mux_61 & signal_mux_62;
-    assign signal_mux_62 = signal_select_517 ? signal_select_216 : signal_wire_8;
-    assign signal_not_35 = ~ signal_mux_62;
-    assign signal_and_302 = signal_mux_83 & signal_not_35;
+    assign signal_mux_62 = signal_select_525 ? signal_select_232 : signal_wire_7;
+    assign signal_and_301 = signal_mux_62 & signal_mux_63;
+    assign signal_mux_63 = signal_select_525 ? signal_select_224 : signal_wire_8;
+    assign signal_not_35 = ~ signal_mux_63;
+    assign signal_and_302 = signal_mux_84 & signal_not_35;
     assign signal_or_61 = signal_and_302 | signal_and_301;
-    assign signal_mux_63 = signal_select_184 ? signal_select_223 : signal_wire_7;
-    assign signal_and_303 = signal_mux_63 & signal_mux_64;
-    assign signal_mux_64 = signal_select_184 ? signal_select_215 : signal_wire_8;
-    assign signal_not_36 = ~ signal_mux_64;
-    assign signal_and_304 = signal_mux_82 & signal_not_36;
+    assign signal_mux_64 = signal_select_192 ? signal_select_231 : signal_wire_7;
+    assign signal_and_303 = signal_mux_64 & signal_mux_65;
+    assign signal_mux_65 = signal_select_192 ? signal_select_223 : signal_wire_8;
+    assign signal_not_36 = ~ signal_mux_65;
+    assign signal_and_304 = signal_mux_83 & signal_not_36;
     assign signal_or_62 = signal_and_304 | signal_and_303;
-    assign signal_mux_65 = signal_select_182 ? signal_select_222 : signal_wire_7;
-    assign signal_and_305 = signal_mux_65 & signal_mux_66;
-    assign signal_mux_66 = signal_select_182 ? signal_select_214 : signal_wire_8;
-    assign signal_not_37 = ~ signal_mux_66;
-    assign signal_and_306 = signal_mux_81 & signal_not_37;
+    assign signal_mux_66 = signal_select_190 ? signal_select_230 : signal_wire_7;
+    assign signal_and_305 = signal_mux_66 & signal_mux_67;
+    assign signal_mux_67 = signal_select_190 ? signal_select_222 : signal_wire_8;
+    assign signal_not_37 = ~ signal_mux_67;
+    assign signal_and_306 = signal_mux_82 & signal_not_37;
     assign signal_or_63 = signal_and_306 | signal_and_305;
-    assign signal_mux_67 = signal_select_181 ? signal_select_221 : signal_wire_7;
-    assign signal_and_307 = signal_mux_67 & signal_mux_68;
-    assign signal_mux_68 = signal_select_181 ? signal_select_213 : signal_wire_8;
-    assign signal_not_38 = ~ signal_mux_68;
-    assign signal_and_308 = signal_mux_80 & signal_not_38;
+    assign signal_mux_68 = signal_select_189 ? signal_select_229 : signal_wire_7;
+    assign signal_and_307 = signal_mux_68 & signal_mux_69;
+    assign signal_mux_69 = signal_select_189 ? signal_select_221 : signal_wire_8;
+    assign signal_not_38 = ~ signal_mux_69;
+    assign signal_and_308 = signal_mux_81 & signal_not_38;
     assign signal_or_64 = signal_and_308 | signal_and_307;
-    assign signal_mux_69 = signal_select_180 ? signal_select_220 : signal_wire_7;
-    assign signal_and_309 = signal_mux_69 & signal_mux_70;
-    assign signal_mux_70 = signal_select_180 ? signal_select_212 : signal_wire_8;
-    assign signal_not_39 = ~ signal_mux_70;
-    assign signal_and_310 = signal_mux_79 & signal_not_39;
+    assign signal_mux_70 = signal_select_188 ? signal_select_228 : signal_wire_7;
+    assign signal_and_309 = signal_mux_70 & signal_mux_71;
+    assign signal_mux_71 = signal_select_188 ? signal_select_220 : signal_wire_8;
+    assign signal_not_39 = ~ signal_mux_71;
+    assign signal_and_310 = signal_mux_80 & signal_not_39;
     assign signal_or_65 = signal_and_310 | signal_and_309;
-    assign signal_mux_71 = signal_select_179 ? signal_select_219 : signal_wire_7;
-    assign signal_and_311 = signal_mux_71 & signal_mux_72;
-    assign signal_mux_72 = signal_select_179 ? signal_select_211 : signal_wire_8;
-    assign signal_not_40 = ~ signal_mux_72;
-    assign signal_and_312 = signal_mux_78 & signal_not_40;
+    assign signal_mux_72 = signal_select_187 ? signal_select_227 : signal_wire_7;
+    assign signal_and_311 = signal_mux_72 & signal_mux_73;
+    assign signal_mux_73 = signal_select_187 ? signal_select_219 : signal_wire_8;
+    assign signal_not_40 = ~ signal_mux_73;
+    assign signal_and_312 = signal_mux_79 & signal_not_40;
     assign signal_or_66 = signal_and_312 | signal_and_311;
-    assign signal_mux_73 = signal_select_178 ? signal_select_218 : signal_wire_7;
-    assign signal_and_313 = signal_mux_73 & signal_mux_74;
-    assign signal_mux_74 = signal_select_178 ? signal_select_210 : signal_wire_8;
-    assign signal_not_41 = ~ signal_mux_74;
-    assign signal_and_314 = signal_mux_77 & signal_not_41;
+    assign signal_mux_74 = signal_select_186 ? signal_select_226 : signal_wire_7;
+    assign signal_and_313 = signal_mux_74 & signal_mux_75;
+    assign signal_mux_75 = signal_select_186 ? signal_select_218 : signal_wire_8;
+    assign signal_not_41 = ~ signal_mux_75;
+    assign signal_and_314 = signal_mux_78 & signal_not_41;
     assign signal_or_67 = signal_and_314 | signal_and_313;
-    assign signal_select_175 = signal_inst_30[244:237];
-    assign signal_wire_7 = signal_select_175;
-    assign signal_mux_75 = signal_select_177 ? signal_select_217 : signal_wire_7;
-    assign signal_and_315 = signal_mux_75 & signal_mux_76;
-    assign signal_select_176 = signal_inst_30[252:245];
-    assign signal_wire_8 = signal_select_176;
-    assign signal_mux_76 = signal_select_177 ? signal_select_209 : signal_wire_8;
-    assign signal_not_42 = ~ signal_mux_76;
+    assign signal_select_183 = signal_inst_30[244:237];
+    assign signal_wire_7 = signal_select_183;
+    assign signal_mux_76 = signal_select_185 ? signal_select_225 : signal_wire_7;
+    assign signal_and_315 = signal_mux_76 & signal_mux_77;
+    assign signal_select_184 = signal_inst_30[252:245];
+    assign signal_wire_8 = signal_select_184;
+    assign signal_mux_77 = signal_select_185 ? signal_select_217 : signal_wire_8;
+    assign signal_not_42 = ~ signal_mux_77;
     assign signal_and_316 = signal_wire_10 & signal_not_42;
     assign signal_or_68 = signal_and_316 | signal_and_315;
     assign signal_eq_97 = ex_thread == signal_const_14;
     assign signal_and_317 = ex_run & signal_eq_97;
     assign signal_and_318 = signal_and_317 & signal_wire_9;
-    assign signal_select_177 = signal_inst_16[408:408];
-    assign signal_or_69 = signal_select_177 | signal_and_318;
-    assign signal_mux_77 = signal_or_69 ? signal_or_68 : signal_wire_10;
+    assign signal_select_185 = signal_inst_16[408:408];
+    assign signal_or_69 = signal_select_185 | signal_and_318;
+    assign signal_mux_78 = signal_or_69 ? signal_or_68 : signal_wire_10;
     assign signal_eq_98 = ex_thread == signal_const_63;
     assign signal_and_319 = ex_run & signal_eq_98;
     assign signal_and_320 = signal_and_319 & signal_wire_9;
-    assign signal_select_178 = signal_inst_17[408:408];
-    assign signal_or_70 = signal_select_178 | signal_and_320;
-    assign signal_mux_78 = signal_or_70 ? signal_or_67 : signal_mux_77;
+    assign signal_select_186 = signal_inst_17[408:408];
+    assign signal_or_70 = signal_select_186 | signal_and_320;
+    assign signal_mux_79 = signal_or_70 ? signal_or_67 : signal_mux_78;
     assign signal_eq_99 = ex_thread == signal_const_55;
     assign signal_and_321 = ex_run & signal_eq_99;
     assign signal_and_322 = signal_and_321 & signal_wire_9;
-    assign signal_select_179 = signal_inst_18[408:408];
-    assign signal_or_71 = signal_select_179 | signal_and_322;
-    assign signal_mux_79 = signal_or_71 ? signal_or_66 : signal_mux_78;
+    assign signal_select_187 = signal_inst_18[408:408];
+    assign signal_or_71 = signal_select_187 | signal_and_322;
+    assign signal_mux_80 = signal_or_71 ? signal_or_66 : signal_mux_79;
     assign signal_eq_100 = ex_thread == signal_const_47;
     assign signal_and_323 = ex_run & signal_eq_100;
     assign signal_and_324 = signal_and_323 & signal_wire_9;
-    assign signal_select_180 = signal_inst_19[408:408];
-    assign signal_or_72 = signal_select_180 | signal_and_324;
-    assign signal_mux_80 = signal_or_72 ? signal_or_65 : signal_mux_79;
+    assign signal_select_188 = signal_inst_19[408:408];
+    assign signal_or_72 = signal_select_188 | signal_and_324;
+    assign signal_mux_81 = signal_or_72 ? signal_or_65 : signal_mux_80;
     assign signal_eq_101 = ex_thread == signal_const_39;
     assign signal_and_325 = ex_run & signal_eq_101;
     assign signal_and_326 = signal_and_325 & signal_wire_9;
-    assign signal_select_181 = signal_inst_20[408:408];
-    assign signal_or_73 = signal_select_181 | signal_and_326;
-    assign signal_mux_81 = signal_or_73 ? signal_or_64 : signal_mux_80;
+    assign signal_select_189 = signal_inst_20[408:408];
+    assign signal_or_73 = signal_select_189 | signal_and_326;
+    assign signal_mux_82 = signal_or_73 ? signal_or_64 : signal_mux_81;
     assign signal_eq_102 = ex_thread == signal_const_31;
     assign signal_and_327 = ex_run & signal_eq_102;
     assign signal_and_328 = signal_and_327 & signal_wire_9;
-    assign signal_select_182 = signal_inst_27[408:408];
-    assign signal_or_74 = signal_select_182 | signal_and_328;
-    assign signal_mux_82 = signal_or_74 ? signal_or_63 : signal_mux_81;
-    assign signal_select_183 = signal_inst_30[204:204];
-    assign signal_wire_9 = signal_select_183;
+    assign signal_select_190 = signal_inst_27[408:408];
+    assign signal_or_74 = signal_select_190 | signal_and_328;
+    assign signal_mux_83 = signal_or_74 ? signal_or_63 : signal_mux_82;
+    assign signal_select_191 = signal_inst_30[204:204];
+    assign signal_wire_9 = signal_select_191;
     assign signal_eq_103 = ex_thread == signal_const_23;
     assign signal_and_329 = ex_run & signal_eq_103;
     assign signal_and_330 = signal_and_329 & signal_wire_9;
-    assign signal_select_184 = signal_inst_29[408:408];
-    assign signal_or_75 = signal_select_184 | signal_and_330;
-    assign signal_mux_83 = signal_or_75 ? signal_or_62 : signal_mux_82;
-    assign signal_mux_84 = signal_or_83 ? signal_or_61 : signal_mux_83;
+    assign signal_select_192 = signal_inst_29[408:408];
+    assign signal_or_75 = signal_select_192 | signal_and_330;
+    assign signal_mux_84 = signal_or_75 ? signal_or_62 : signal_mux_83;
+    assign signal_mux_85 = signal_or_83 ? signal_or_61 : signal_mux_84;
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg <= signal_const_104;
         else
-            signal_reg <= signal_mux_84;
+            signal_reg <= signal_mux_85;
     end
     assign signal_wire_10 = signal_reg;
     assign signal_wire_11 = program_rdata;
-    assign signal_select_185 = signal_inst_16[203:203];
-    assign signal_select_186 = signal_inst_17[203:203];
-    assign signal_select_187 = signal_inst_18[203:203];
-    assign signal_select_188 = signal_inst_19[203:203];
-    assign signal_select_189 = signal_inst_20[203:203];
-    assign signal_select_190 = signal_inst_27[203:203];
-    assign signal_select_191 = signal_inst_29[203:203];
-    assign signal_select_192 = signal_inst_32[203:203];
-    always @* begin
-        case (ex_thread)
-        0:
-            signal_mux_85 <= signal_select_192;
-        1:
-            signal_mux_85 <= signal_select_191;
-        2:
-            signal_mux_85 <= signal_select_190;
-        3:
-            signal_mux_85 <= signal_select_189;
-        4:
-            signal_mux_85 <= signal_select_188;
-        5:
-            signal_mux_85 <= signal_select_187;
-        6:
-            signal_mux_85 <= signal_select_186;
-        default:
-            signal_mux_85 <= signal_select_185;
-        endcase
-    end
-    assign signal_select_193 = signal_inst_16[202:200];
-    assign signal_select_194 = signal_inst_17[202:200];
-    assign signal_select_195 = signal_inst_18[202:200];
-    assign signal_select_196 = signal_inst_19[202:200];
-    assign signal_select_197 = signal_inst_20[202:200];
-    assign signal_select_198 = signal_inst_27[202:200];
-    assign signal_select_199 = signal_inst_29[202:200];
-    assign signal_select_200 = signal_inst_32[202:200];
+    assign signal_select_193 = signal_inst_16[203:203];
+    assign signal_select_194 = signal_inst_17[203:203];
+    assign signal_select_195 = signal_inst_18[203:203];
+    assign signal_select_196 = signal_inst_19[203:203];
+    assign signal_select_197 = signal_inst_20[203:203];
+    assign signal_select_198 = signal_inst_27[203:203];
+    assign signal_select_199 = signal_inst_29[203:203];
+    assign signal_select_200 = signal_inst_32[203:203];
     always @* begin
         case (ex_thread)
         0:
@@ -8029,14 +8057,14 @@ module engine (
             signal_mux_86 <= signal_select_193;
         endcase
     end
-    assign signal_select_201 = signal_inst_16[199:199];
-    assign signal_select_202 = signal_inst_17[199:199];
-    assign signal_select_203 = signal_inst_18[199:199];
-    assign signal_select_204 = signal_inst_19[199:199];
-    assign signal_select_205 = signal_inst_20[199:199];
-    assign signal_select_206 = signal_inst_27[199:199];
-    assign signal_select_207 = signal_inst_29[199:199];
-    assign signal_select_208 = signal_inst_32[199:199];
+    assign signal_select_201 = signal_inst_16[202:200];
+    assign signal_select_202 = signal_inst_17[202:200];
+    assign signal_select_203 = signal_inst_18[202:200];
+    assign signal_select_204 = signal_inst_19[202:200];
+    assign signal_select_205 = signal_inst_20[202:200];
+    assign signal_select_206 = signal_inst_27[202:200];
+    assign signal_select_207 = signal_inst_29[202:200];
+    assign signal_select_208 = signal_inst_32[202:200];
     always @* begin
         case (ex_thread)
         0:
@@ -8057,14 +8085,14 @@ module engine (
             signal_mux_87 <= signal_select_201;
         endcase
     end
-    assign signal_select_209 = signal_inst_16[198:191];
-    assign signal_select_210 = signal_inst_17[198:191];
-    assign signal_select_211 = signal_inst_18[198:191];
-    assign signal_select_212 = signal_inst_19[198:191];
-    assign signal_select_213 = signal_inst_20[198:191];
-    assign signal_select_214 = signal_inst_27[198:191];
-    assign signal_select_215 = signal_inst_29[198:191];
-    assign signal_select_216 = signal_inst_32[198:191];
+    assign signal_select_209 = signal_inst_16[199:199];
+    assign signal_select_210 = signal_inst_17[199:199];
+    assign signal_select_211 = signal_inst_18[199:199];
+    assign signal_select_212 = signal_inst_19[199:199];
+    assign signal_select_213 = signal_inst_20[199:199];
+    assign signal_select_214 = signal_inst_27[199:199];
+    assign signal_select_215 = signal_inst_29[199:199];
+    assign signal_select_216 = signal_inst_32[199:199];
     always @* begin
         case (ex_thread)
         0:
@@ -8085,14 +8113,14 @@ module engine (
             signal_mux_88 <= signal_select_209;
         endcase
     end
-    assign signal_select_217 = signal_inst_16[190:183];
-    assign signal_select_218 = signal_inst_17[190:183];
-    assign signal_select_219 = signal_inst_18[190:183];
-    assign signal_select_220 = signal_inst_19[190:183];
-    assign signal_select_221 = signal_inst_20[190:183];
-    assign signal_select_222 = signal_inst_27[190:183];
-    assign signal_select_223 = signal_inst_29[190:183];
-    assign signal_select_224 = signal_inst_32[190:183];
+    assign signal_select_217 = signal_inst_16[198:191];
+    assign signal_select_218 = signal_inst_17[198:191];
+    assign signal_select_219 = signal_inst_18[198:191];
+    assign signal_select_220 = signal_inst_19[198:191];
+    assign signal_select_221 = signal_inst_20[198:191];
+    assign signal_select_222 = signal_inst_27[198:191];
+    assign signal_select_223 = signal_inst_29[198:191];
+    assign signal_select_224 = signal_inst_32[198:191];
     always @* begin
         case (ex_thread)
         0:
@@ -8113,14 +8141,14 @@ module engine (
             signal_mux_89 <= signal_select_217;
         endcase
     end
-    assign signal_select_225 = signal_inst_16[182:167];
-    assign signal_select_226 = signal_inst_17[182:167];
-    assign signal_select_227 = signal_inst_18[182:167];
-    assign signal_select_228 = signal_inst_19[182:167];
-    assign signal_select_229 = signal_inst_20[182:167];
-    assign signal_select_230 = signal_inst_27[182:167];
-    assign signal_select_231 = signal_inst_29[182:167];
-    assign signal_select_232 = signal_inst_32[182:167];
+    assign signal_select_225 = signal_inst_16[190:183];
+    assign signal_select_226 = signal_inst_17[190:183];
+    assign signal_select_227 = signal_inst_18[190:183];
+    assign signal_select_228 = signal_inst_19[190:183];
+    assign signal_select_229 = signal_inst_20[190:183];
+    assign signal_select_230 = signal_inst_27[190:183];
+    assign signal_select_231 = signal_inst_29[190:183];
+    assign signal_select_232 = signal_inst_32[190:183];
     always @* begin
         case (ex_thread)
         0:
@@ -8141,14 +8169,14 @@ module engine (
             signal_mux_90 <= signal_select_225;
         endcase
     end
-    assign signal_select_233 = signal_inst_16[166:151];
-    assign signal_select_234 = signal_inst_17[166:151];
-    assign signal_select_235 = signal_inst_18[166:151];
-    assign signal_select_236 = signal_inst_19[166:151];
-    assign signal_select_237 = signal_inst_20[166:151];
-    assign signal_select_238 = signal_inst_27[166:151];
-    assign signal_select_239 = signal_inst_29[166:151];
-    assign signal_select_240 = signal_inst_32[166:151];
+    assign signal_select_233 = signal_inst_16[182:167];
+    assign signal_select_234 = signal_inst_17[182:167];
+    assign signal_select_235 = signal_inst_18[182:167];
+    assign signal_select_236 = signal_inst_19[182:167];
+    assign signal_select_237 = signal_inst_20[182:167];
+    assign signal_select_238 = signal_inst_27[182:167];
+    assign signal_select_239 = signal_inst_29[182:167];
+    assign signal_select_240 = signal_inst_32[182:167];
     always @* begin
         case (ex_thread)
         0:
@@ -8169,14 +8197,14 @@ module engine (
             signal_mux_91 <= signal_select_233;
         endcase
     end
-    assign signal_select_241 = signal_inst_16[354:339];
-    assign signal_select_242 = signal_inst_17[354:339];
-    assign signal_select_243 = signal_inst_18[354:339];
-    assign signal_select_244 = signal_inst_19[354:339];
-    assign signal_select_245 = signal_inst_20[354:339];
-    assign signal_select_246 = signal_inst_27[354:339];
-    assign signal_select_247 = signal_inst_29[354:339];
-    assign signal_select_248 = signal_inst_32[354:339];
+    assign signal_select_241 = signal_inst_16[166:151];
+    assign signal_select_242 = signal_inst_17[166:151];
+    assign signal_select_243 = signal_inst_18[166:151];
+    assign signal_select_244 = signal_inst_19[166:151];
+    assign signal_select_245 = signal_inst_20[166:151];
+    assign signal_select_246 = signal_inst_27[166:151];
+    assign signal_select_247 = signal_inst_29[166:151];
+    assign signal_select_248 = signal_inst_32[166:151];
     always @* begin
         case (ex_thread)
         0:
@@ -8197,14 +8225,14 @@ module engine (
             signal_mux_92 <= signal_select_241;
         endcase
     end
-    assign signal_select_249 = signal_inst_16[338:338];
-    assign signal_select_250 = signal_inst_17[338:338];
-    assign signal_select_251 = signal_inst_18[338:338];
-    assign signal_select_252 = signal_inst_19[338:338];
-    assign signal_select_253 = signal_inst_20[338:338];
-    assign signal_select_254 = signal_inst_27[338:338];
-    assign signal_select_255 = signal_inst_29[338:338];
-    assign signal_select_256 = signal_inst_32[338:338];
+    assign signal_select_249 = signal_inst_16[354:339];
+    assign signal_select_250 = signal_inst_17[354:339];
+    assign signal_select_251 = signal_inst_18[354:339];
+    assign signal_select_252 = signal_inst_19[354:339];
+    assign signal_select_253 = signal_inst_20[354:339];
+    assign signal_select_254 = signal_inst_27[354:339];
+    assign signal_select_255 = signal_inst_29[354:339];
+    assign signal_select_256 = signal_inst_32[354:339];
     always @* begin
         case (ex_thread)
         0:
@@ -8225,14 +8253,14 @@ module engine (
             signal_mux_93 <= signal_select_249;
         endcase
     end
-    assign signal_select_257 = signal_inst_16[133:133];
-    assign signal_select_258 = signal_inst_17[133:133];
-    assign signal_select_259 = signal_inst_18[133:133];
-    assign signal_select_260 = signal_inst_19[133:133];
-    assign signal_select_261 = signal_inst_20[133:133];
-    assign signal_select_262 = signal_inst_27[133:133];
-    assign signal_select_263 = signal_inst_29[133:133];
-    assign signal_select_264 = signal_inst_32[133:133];
+    assign signal_select_257 = signal_inst_16[338:338];
+    assign signal_select_258 = signal_inst_17[338:338];
+    assign signal_select_259 = signal_inst_18[338:338];
+    assign signal_select_260 = signal_inst_19[338:338];
+    assign signal_select_261 = signal_inst_20[338:338];
+    assign signal_select_262 = signal_inst_27[338:338];
+    assign signal_select_263 = signal_inst_29[338:338];
+    assign signal_select_264 = signal_inst_32[338:338];
     always @* begin
         case (ex_thread)
         0:
@@ -8253,14 +8281,14 @@ module engine (
             signal_mux_94 <= signal_select_257;
         endcase
     end
-    assign signal_select_265 = signal_inst_16[336:336];
-    assign signal_select_266 = signal_inst_17[336:336];
-    assign signal_select_267 = signal_inst_18[336:336];
-    assign signal_select_268 = signal_inst_19[336:336];
-    assign signal_select_269 = signal_inst_20[336:336];
-    assign signal_select_270 = signal_inst_27[336:336];
-    assign signal_select_271 = signal_inst_29[336:336];
-    assign signal_select_272 = signal_inst_32[336:336];
+    assign signal_select_265 = signal_inst_16[133:133];
+    assign signal_select_266 = signal_inst_17[133:133];
+    assign signal_select_267 = signal_inst_18[133:133];
+    assign signal_select_268 = signal_inst_19[133:133];
+    assign signal_select_269 = signal_inst_20[133:133];
+    assign signal_select_270 = signal_inst_27[133:133];
+    assign signal_select_271 = signal_inst_29[133:133];
+    assign signal_select_272 = signal_inst_32[133:133];
     always @* begin
         case (ex_thread)
         0:
@@ -8281,14 +8309,14 @@ module engine (
             signal_mux_95 <= signal_select_265;
         endcase
     end
-    assign signal_select_273 = signal_inst_16[335:335];
-    assign signal_select_274 = signal_inst_17[335:335];
-    assign signal_select_275 = signal_inst_18[335:335];
-    assign signal_select_276 = signal_inst_19[335:335];
-    assign signal_select_277 = signal_inst_20[335:335];
-    assign signal_select_278 = signal_inst_27[335:335];
-    assign signal_select_279 = signal_inst_29[335:335];
-    assign signal_select_280 = signal_inst_32[335:335];
+    assign signal_select_273 = signal_inst_16[336:336];
+    assign signal_select_274 = signal_inst_17[336:336];
+    assign signal_select_275 = signal_inst_18[336:336];
+    assign signal_select_276 = signal_inst_19[336:336];
+    assign signal_select_277 = signal_inst_20[336:336];
+    assign signal_select_278 = signal_inst_27[336:336];
+    assign signal_select_279 = signal_inst_29[336:336];
+    assign signal_select_280 = signal_inst_32[336:336];
     always @* begin
         case (ex_thread)
         0:
@@ -8309,14 +8337,14 @@ module engine (
             signal_mux_96 <= signal_select_273;
         endcase
     end
-    assign signal_select_281 = signal_inst_16[130:115];
-    assign signal_select_282 = signal_inst_17[130:115];
-    assign signal_select_283 = signal_inst_18[130:115];
-    assign signal_select_284 = signal_inst_19[130:115];
-    assign signal_select_285 = signal_inst_20[130:115];
-    assign signal_select_286 = signal_inst_27[130:115];
-    assign signal_select_287 = signal_inst_29[130:115];
-    assign signal_select_288 = signal_inst_32[130:115];
+    assign signal_select_281 = signal_inst_16[335:335];
+    assign signal_select_282 = signal_inst_17[335:335];
+    assign signal_select_283 = signal_inst_18[335:335];
+    assign signal_select_284 = signal_inst_19[335:335];
+    assign signal_select_285 = signal_inst_20[335:335];
+    assign signal_select_286 = signal_inst_27[335:335];
+    assign signal_select_287 = signal_inst_29[335:335];
+    assign signal_select_288 = signal_inst_32[335:335];
     always @* begin
         case (ex_thread)
         0:
@@ -8337,14 +8365,14 @@ module engine (
             signal_mux_97 <= signal_select_281;
         endcase
     end
-    assign signal_select_289 = signal_inst_16[114:114];
-    assign signal_select_290 = signal_inst_17[114:114];
-    assign signal_select_291 = signal_inst_18[114:114];
-    assign signal_select_292 = signal_inst_19[114:114];
-    assign signal_select_293 = signal_inst_20[114:114];
-    assign signal_select_294 = signal_inst_27[114:114];
-    assign signal_select_295 = signal_inst_29[114:114];
-    assign signal_select_296 = signal_inst_32[114:114];
+    assign signal_select_289 = signal_inst_16[130:115];
+    assign signal_select_290 = signal_inst_17[130:115];
+    assign signal_select_291 = signal_inst_18[130:115];
+    assign signal_select_292 = signal_inst_19[130:115];
+    assign signal_select_293 = signal_inst_20[130:115];
+    assign signal_select_294 = signal_inst_27[130:115];
+    assign signal_select_295 = signal_inst_29[130:115];
+    assign signal_select_296 = signal_inst_32[130:115];
     always @* begin
         case (ex_thread)
         0:
@@ -8365,14 +8393,14 @@ module engine (
             signal_mux_98 <= signal_select_289;
         endcase
     end
-    assign signal_select_297 = signal_inst_16[316:316];
-    assign signal_select_298 = signal_inst_17[316:316];
-    assign signal_select_299 = signal_inst_18[316:316];
-    assign signal_select_300 = signal_inst_19[316:316];
-    assign signal_select_301 = signal_inst_20[316:316];
-    assign signal_select_302 = signal_inst_27[316:316];
-    assign signal_select_303 = signal_inst_29[316:316];
-    assign signal_select_304 = signal_inst_32[316:316];
+    assign signal_select_297 = signal_inst_16[114:114];
+    assign signal_select_298 = signal_inst_17[114:114];
+    assign signal_select_299 = signal_inst_18[114:114];
+    assign signal_select_300 = signal_inst_19[114:114];
+    assign signal_select_301 = signal_inst_20[114:114];
+    assign signal_select_302 = signal_inst_27[114:114];
+    assign signal_select_303 = signal_inst_29[114:114];
+    assign signal_select_304 = signal_inst_32[114:114];
     always @* begin
         case (ex_thread)
         0:
@@ -8393,14 +8421,14 @@ module engine (
             signal_mux_99 <= signal_select_297;
         endcase
     end
-    assign signal_select_305 = signal_inst_16[111:96];
-    assign signal_select_306 = signal_inst_17[111:96];
-    assign signal_select_307 = signal_inst_18[111:96];
-    assign signal_select_308 = signal_inst_19[111:96];
-    assign signal_select_309 = signal_inst_20[111:96];
-    assign signal_select_310 = signal_inst_27[111:96];
-    assign signal_select_311 = signal_inst_29[111:96];
-    assign signal_select_312 = signal_inst_32[111:96];
+    assign signal_select_305 = signal_inst_16[316:316];
+    assign signal_select_306 = signal_inst_17[316:316];
+    assign signal_select_307 = signal_inst_18[316:316];
+    assign signal_select_308 = signal_inst_19[316:316];
+    assign signal_select_309 = signal_inst_20[316:316];
+    assign signal_select_310 = signal_inst_27[316:316];
+    assign signal_select_311 = signal_inst_29[316:316];
+    assign signal_select_312 = signal_inst_32[316:316];
     always @* begin
         case (ex_thread)
         0:
@@ -8421,14 +8449,14 @@ module engine (
             signal_mux_100 <= signal_select_305;
         endcase
     end
-    assign signal_select_313 = signal_inst_16[299:284];
-    assign signal_select_314 = signal_inst_17[299:284];
-    assign signal_select_315 = signal_inst_18[299:284];
-    assign signal_select_316 = signal_inst_19[299:284];
-    assign signal_select_317 = signal_inst_20[299:284];
-    assign signal_select_318 = signal_inst_27[299:284];
-    assign signal_select_319 = signal_inst_29[299:284];
-    assign signal_select_320 = signal_inst_32[299:284];
+    assign signal_select_313 = signal_inst_16[111:96];
+    assign signal_select_314 = signal_inst_17[111:96];
+    assign signal_select_315 = signal_inst_18[111:96];
+    assign signal_select_316 = signal_inst_19[111:96];
+    assign signal_select_317 = signal_inst_20[111:96];
+    assign signal_select_318 = signal_inst_27[111:96];
+    assign signal_select_319 = signal_inst_29[111:96];
+    assign signal_select_320 = signal_inst_32[111:96];
     always @* begin
         case (ex_thread)
         0:
@@ -8449,14 +8477,14 @@ module engine (
             signal_mux_101 <= signal_select_313;
         endcase
     end
-    assign signal_select_321 = signal_inst_16[79:77];
-    assign signal_select_322 = signal_inst_17[79:77];
-    assign signal_select_323 = signal_inst_18[79:77];
-    assign signal_select_324 = signal_inst_19[79:77];
-    assign signal_select_325 = signal_inst_20[79:77];
-    assign signal_select_326 = signal_inst_27[79:77];
-    assign signal_select_327 = signal_inst_29[79:77];
-    assign signal_select_328 = signal_inst_32[79:77];
+    assign signal_select_321 = signal_inst_16[299:284];
+    assign signal_select_322 = signal_inst_17[299:284];
+    assign signal_select_323 = signal_inst_18[299:284];
+    assign signal_select_324 = signal_inst_19[299:284];
+    assign signal_select_325 = signal_inst_20[299:284];
+    assign signal_select_326 = signal_inst_27[299:284];
+    assign signal_select_327 = signal_inst_29[299:284];
+    assign signal_select_328 = signal_inst_32[299:284];
     always @* begin
         case (ex_thread)
         0:
@@ -8477,14 +8505,14 @@ module engine (
             signal_mux_102 <= signal_select_321;
         endcase
     end
-    assign signal_select_329 = signal_inst_16[76:61];
-    assign signal_select_330 = signal_inst_17[76:61];
-    assign signal_select_331 = signal_inst_18[76:61];
-    assign signal_select_332 = signal_inst_19[76:61];
-    assign signal_select_333 = signal_inst_20[76:61];
-    assign signal_select_334 = signal_inst_27[76:61];
-    assign signal_select_335 = signal_inst_29[76:61];
-    assign signal_select_336 = signal_inst_32[76:61];
+    assign signal_select_329 = signal_inst_16[79:77];
+    assign signal_select_330 = signal_inst_17[79:77];
+    assign signal_select_331 = signal_inst_18[79:77];
+    assign signal_select_332 = signal_inst_19[79:77];
+    assign signal_select_333 = signal_inst_20[79:77];
+    assign signal_select_334 = signal_inst_27[79:77];
+    assign signal_select_335 = signal_inst_29[79:77];
+    assign signal_select_336 = signal_inst_32[79:77];
     always @* begin
         case (ex_thread)
         0:
@@ -8505,14 +8533,14 @@ module engine (
             signal_mux_103 <= signal_select_329;
         endcase
     end
-    assign signal_select_337 = signal_inst_16[60:45];
-    assign signal_select_338 = signal_inst_17[60:45];
-    assign signal_select_339 = signal_inst_18[60:45];
-    assign signal_select_340 = signal_inst_19[60:45];
-    assign signal_select_341 = signal_inst_20[60:45];
-    assign signal_select_342 = signal_inst_27[60:45];
-    assign signal_select_343 = signal_inst_29[60:45];
-    assign signal_select_344 = signal_inst_32[60:45];
+    assign signal_select_337 = signal_inst_16[76:61];
+    assign signal_select_338 = signal_inst_17[76:61];
+    assign signal_select_339 = signal_inst_18[76:61];
+    assign signal_select_340 = signal_inst_19[76:61];
+    assign signal_select_341 = signal_inst_20[76:61];
+    assign signal_select_342 = signal_inst_27[76:61];
+    assign signal_select_343 = signal_inst_29[76:61];
+    assign signal_select_344 = signal_inst_32[76:61];
     always @* begin
         case (ex_thread)
         0:
@@ -8533,14 +8561,14 @@ module engine (
             signal_mux_104 <= signal_select_337;
         endcase
     end
-    assign signal_select_345 = signal_inst_16[44:29];
-    assign signal_select_346 = signal_inst_17[44:29];
-    assign signal_select_347 = signal_inst_18[44:29];
-    assign signal_select_348 = signal_inst_19[44:29];
-    assign signal_select_349 = signal_inst_20[44:29];
-    assign signal_select_350 = signal_inst_27[44:29];
-    assign signal_select_351 = signal_inst_29[44:29];
-    assign signal_select_352 = signal_inst_32[44:29];
+    assign signal_select_345 = signal_inst_16[60:45];
+    assign signal_select_346 = signal_inst_17[60:45];
+    assign signal_select_347 = signal_inst_18[60:45];
+    assign signal_select_348 = signal_inst_19[60:45];
+    assign signal_select_349 = signal_inst_20[60:45];
+    assign signal_select_350 = signal_inst_27[60:45];
+    assign signal_select_351 = signal_inst_29[60:45];
+    assign signal_select_352 = signal_inst_32[60:45];
     always @* begin
         case (ex_thread)
         0:
@@ -8561,14 +8589,14 @@ module engine (
             signal_mux_105 <= signal_select_345;
         endcase
     end
-    assign signal_select_353 = signal_inst_16[28:13];
-    assign signal_select_354 = signal_inst_17[28:13];
-    assign signal_select_355 = signal_inst_18[28:13];
-    assign signal_select_356 = signal_inst_19[28:13];
-    assign signal_select_357 = signal_inst_20[28:13];
-    assign signal_select_358 = signal_inst_27[28:13];
-    assign signal_select_359 = signal_inst_29[28:13];
-    assign signal_select_360 = signal_inst_32[28:13];
+    assign signal_select_353 = signal_inst_16[44:29];
+    assign signal_select_354 = signal_inst_17[44:29];
+    assign signal_select_355 = signal_inst_18[44:29];
+    assign signal_select_356 = signal_inst_19[44:29];
+    assign signal_select_357 = signal_inst_20[44:29];
+    assign signal_select_358 = signal_inst_27[44:29];
+    assign signal_select_359 = signal_inst_29[44:29];
+    assign signal_select_360 = signal_inst_32[44:29];
     always @* begin
         case (ex_thread)
         0:
@@ -8589,14 +8617,14 @@ module engine (
             signal_mux_106 <= signal_select_353;
         endcase
     end
-    assign signal_select_361 = signal_inst_16[12:3];
-    assign signal_select_362 = signal_inst_17[12:3];
-    assign signal_select_363 = signal_inst_18[12:3];
-    assign signal_select_364 = signal_inst_19[12:3];
-    assign signal_select_365 = signal_inst_20[12:3];
-    assign signal_select_366 = signal_inst_27[12:3];
-    assign signal_select_367 = signal_inst_29[12:3];
-    assign signal_select_368 = signal_inst_32[12:3];
+    assign signal_select_361 = signal_inst_16[28:13];
+    assign signal_select_362 = signal_inst_17[28:13];
+    assign signal_select_363 = signal_inst_18[28:13];
+    assign signal_select_364 = signal_inst_19[28:13];
+    assign signal_select_365 = signal_inst_20[28:13];
+    assign signal_select_366 = signal_inst_27[28:13];
+    assign signal_select_367 = signal_inst_29[28:13];
+    assign signal_select_368 = signal_inst_32[28:13];
     always @* begin
         case (ex_thread)
         0:
@@ -8617,14 +8645,14 @@ module engine (
             signal_mux_107 <= signal_select_361;
         endcase
     end
-    assign signal_select_369 = signal_inst_16[2:2];
-    assign signal_select_370 = signal_inst_17[2:2];
-    assign signal_select_371 = signal_inst_18[2:2];
-    assign signal_select_372 = signal_inst_19[2:2];
-    assign signal_select_373 = signal_inst_20[2:2];
-    assign signal_select_374 = signal_inst_27[2:2];
-    assign signal_select_375 = signal_inst_29[2:2];
-    assign signal_select_376 = signal_inst_32[2:2];
+    assign signal_select_369 = signal_inst_16[12:3];
+    assign signal_select_370 = signal_inst_17[12:3];
+    assign signal_select_371 = signal_inst_18[12:3];
+    assign signal_select_372 = signal_inst_19[12:3];
+    assign signal_select_373 = signal_inst_20[12:3];
+    assign signal_select_374 = signal_inst_27[12:3];
+    assign signal_select_375 = signal_inst_29[12:3];
+    assign signal_select_376 = signal_inst_32[12:3];
     always @* begin
         case (ex_thread)
         0:
@@ -8645,136 +8673,164 @@ module engine (
             signal_mux_108 <= signal_select_369;
         endcase
     end
-    assign signal_select_377 = signal_wire_45[9:0];
-    assign signal_select_378 = signal_wire_45[15:15];
-    assign signal_eq_104 = signal_select_415 == signal_const_23;
+    assign signal_select_377 = signal_inst_16[2:2];
+    assign signal_select_378 = signal_inst_17[2:2];
+    assign signal_select_379 = signal_inst_18[2:2];
+    assign signal_select_380 = signal_inst_19[2:2];
+    assign signal_select_381 = signal_inst_20[2:2];
+    assign signal_select_382 = signal_inst_27[2:2];
+    assign signal_select_383 = signal_inst_29[2:2];
+    assign signal_select_384 = signal_inst_32[2:2];
+    always @* begin
+        case (ex_thread)
+        0:
+            signal_mux_109 <= signal_select_384;
+        1:
+            signal_mux_109 <= signal_select_383;
+        2:
+            signal_mux_109 <= signal_select_382;
+        3:
+            signal_mux_109 <= signal_select_381;
+        4:
+            signal_mux_109 <= signal_select_380;
+        5:
+            signal_mux_109 <= signal_select_379;
+        6:
+            signal_mux_109 <= signal_select_378;
+        default:
+            signal_mux_109 <= signal_select_377;
+        endcase
+    end
+    assign signal_select_385 = signal_wire_45[9:0];
+    assign signal_select_386 = signal_wire_45[15:15];
+    assign signal_eq_104 = signal_select_423 == signal_const_23;
     assign signal_and_331 = signal_and_345 & signal_eq_104;
     assign signal_eq_105 = ex_thread == signal_const_23;
     assign signal_and_332 = ex_run & signal_eq_105;
-    assign signal_cat_62 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_select_379 = cfg_addr[1:0];
-    assign signal_eq_106 = signal_select_470 == signal_const_63;
-    assign signal_select_380 = signal_inst_30[266:266];
-    assign signal_wire_12 = signal_select_380;
-    assign signal_select_381 = signal_inst_16[113:113];
-    assign signal_select_382 = signal_inst_17[113:113];
-    assign signal_select_383 = signal_inst_18[113:113];
-    assign signal_select_384 = signal_inst_19[113:113];
-    assign signal_select_385 = signal_inst_20[113:113];
-    assign signal_select_386 = signal_inst_27[113:113];
-    assign signal_select_387 = signal_inst_29[113:113];
-    assign signal_select_388 = signal_inst_32[113:113];
+    assign signal_cat_62 = { signal_select_459,
+                             signal_select_458,
+                             signal_select_457,
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_select_387 = cfg_addr[1:0];
+    assign signal_eq_106 = signal_select_478 == signal_const_63;
+    assign signal_select_388 = signal_inst_30[266:266];
+    assign signal_wire_12 = signal_select_388;
+    assign signal_select_389 = signal_inst_16[113:113];
+    assign signal_select_390 = signal_inst_17[113:113];
+    assign signal_select_391 = signal_inst_18[113:113];
+    assign signal_select_392 = signal_inst_19[113:113];
+    assign signal_select_393 = signal_inst_20[113:113];
+    assign signal_select_394 = signal_inst_27[113:113];
+    assign signal_select_395 = signal_inst_29[113:113];
+    assign signal_select_396 = signal_inst_32[113:113];
     always @* begin
         case (ex_thread)
         0:
-            signal_mux_109 <= signal_select_388;
-        1:
-            signal_mux_109 <= signal_select_387;
-        2:
-            signal_mux_109 <= signal_select_386;
-        3:
-            signal_mux_109 <= signal_select_385;
-        4:
-            signal_mux_109 <= signal_select_384;
-        5:
-            signal_mux_109 <= signal_select_383;
-        6:
-            signal_mux_109 <= signal_select_382;
-        default:
-            signal_mux_109 <= signal_select_381;
-        endcase
-    end
-    assign signal_not_43 = ~ signal_mux_109;
-    always @* begin
-        case (ex_thread)
-        0:
-            signal_mux_110 <= signal_select_397;
-        1:
             signal_mux_110 <= signal_select_396;
-        2:
+        1:
             signal_mux_110 <= signal_select_395;
-        3:
+        2:
             signal_mux_110 <= signal_select_394;
-        4:
+        3:
             signal_mux_110 <= signal_select_393;
-        5:
+        4:
             signal_mux_110 <= signal_select_392;
-        6:
+        5:
             signal_mux_110 <= signal_select_391;
-        default:
+        6:
             signal_mux_110 <= signal_select_390;
+        default:
+            signal_mux_110 <= signal_select_389;
         endcase
     end
-    assign signal_not_44 = ~ signal_mux_110;
-    assign signal_eq_107 = signal_select_415 == fetch_thread;
+    assign signal_not_43 = ~ signal_mux_110;
+    always @* begin
+        case (ex_thread)
+        0:
+            signal_mux_111 <= signal_select_405;
+        1:
+            signal_mux_111 <= signal_select_404;
+        2:
+            signal_mux_111 <= signal_select_403;
+        3:
+            signal_mux_111 <= signal_select_402;
+        4:
+            signal_mux_111 <= signal_select_401;
+        5:
+            signal_mux_111 <= signal_select_400;
+        6:
+            signal_mux_111 <= signal_select_399;
+        default:
+            signal_mux_111 <= signal_select_398;
+        endcase
+    end
+    assign signal_not_44 = ~ signal_mux_111;
+    assign signal_eq_107 = signal_select_423 == fetch_thread;
     assign signal_and_333 = signal_and_345 & signal_eq_107;
     assign signal_not_45 = ~ signal_and_333;
     assign signal_const_122 = 2'b01;
-    assign signal_select_389 = signal_wire_43[11:10];
-    assign signal_eq_108 = signal_select_389 == signal_const_122;
+    assign signal_select_397 = signal_wire_43[11:10];
+    assign signal_eq_108 = signal_select_397 == signal_const_122;
     assign host_program = signal_wire_44 & signal_eq_108;
     assign signal_not_46 = ~ host_program;
     assign signal_eq_109 = ex_thread == fetch_thread;
     assign signal_and_334 = ex_valid & signal_eq_109;
     assign signal_not_47 = ~ signal_and_334;
-    assign signal_select_390 = signal_inst_16[1:1];
-    assign signal_select_391 = signal_inst_17[1:1];
-    assign signal_select_392 = signal_inst_18[1:1];
-    assign signal_select_393 = signal_inst_19[1:1];
-    assign signal_select_394 = signal_inst_20[1:1];
-    assign signal_select_395 = signal_inst_27[1:1];
-    assign signal_select_396 = signal_inst_29[1:1];
-    assign signal_select_397 = signal_inst_32[1:1];
+    assign signal_select_398 = signal_inst_16[1:1];
+    assign signal_select_399 = signal_inst_17[1:1];
+    assign signal_select_400 = signal_inst_18[1:1];
+    assign signal_select_401 = signal_inst_19[1:1];
+    assign signal_select_402 = signal_inst_20[1:1];
+    assign signal_select_403 = signal_inst_27[1:1];
+    assign signal_select_404 = signal_inst_29[1:1];
+    assign signal_select_405 = signal_inst_32[1:1];
     always @* begin
         case (fetch_thread)
         0:
-            signal_mux_111 <= signal_select_397;
+            signal_mux_112 <= signal_select_405;
         1:
-            signal_mux_111 <= signal_select_396;
+            signal_mux_112 <= signal_select_404;
         2:
-            signal_mux_111 <= signal_select_395;
+            signal_mux_112 <= signal_select_403;
         3:
-            signal_mux_111 <= signal_select_394;
+            signal_mux_112 <= signal_select_402;
         4:
-            signal_mux_111 <= signal_select_393;
+            signal_mux_112 <= signal_select_401;
         5:
-            signal_mux_111 <= signal_select_392;
+            signal_mux_112 <= signal_select_400;
         6:
-            signal_mux_111 <= signal_select_391;
+            signal_mux_112 <= signal_select_399;
         default:
-            signal_mux_111 <= signal_select_390;
+            signal_mux_112 <= signal_select_398;
         endcase
     end
-    assign signal_not_48 = ~ signal_mux_111;
-    assign signal_select_398 = signal_wire_45[9:0];
-    assign signal_select_399 = signal_wire_45[15:15];
-    assign signal_eq_110 = signal_select_415 == signal_const_14;
+    assign signal_not_48 = ~ signal_mux_112;
+    assign signal_select_406 = signal_wire_45[9:0];
+    assign signal_select_407 = signal_wire_45[15:15];
+    assign signal_eq_110 = signal_select_423 == signal_const_14;
     assign signal_and_335 = signal_and_345 & signal_eq_110;
     assign signal_eq_111 = ex_thread == signal_const_14;
     assign signal_and_336 = ex_run & signal_eq_111;
-    assign signal_cat_63 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_cat_64 = { signal_select_516,
-                             signal_select_478,
-                             signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
+    assign signal_cat_63 = { signal_select_459,
+                             signal_select_458,
                              signal_select_457,
-                             signal_select_454 };
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_cat_64 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
+                             signal_select_474,
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_7
         ( .clock(signal_wire_51),
@@ -8811,8 +8867,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_335),
-          .host_run(signal_select_399),
-          .host_pc(signal_select_398),
+          .host_run(signal_select_407),
+          .host_pc(signal_select_406),
           .state$enabled(signal_inst_16[0:0]),
           .state$halted(signal_inst_16[1:1]),
           .state$fault(signal_inst_16[2:2]),
@@ -8867,30 +8923,31 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_16[403:403]),
           .after_deadline$staged$clock(signal_inst_16[406:404]),
           .after_deadline$staged$restart(signal_inst_16[407:407]),
-          .commit(signal_inst_16[408:408]) );
-    assign signal_select_400 = signal_inst_16[0:0];
-    assign signal_select_401 = signal_wire_45[9:0];
-    assign signal_select_402 = signal_wire_45[15:15];
-    assign signal_eq_112 = signal_select_415 == signal_const_63;
+          .commit(signal_inst_16[408:408]),
+          .deadline_now(signal_inst_16[409:409]) );
+    assign signal_select_408 = signal_inst_16[0:0];
+    assign signal_select_409 = signal_wire_45[9:0];
+    assign signal_select_410 = signal_wire_45[15:15];
+    assign signal_eq_112 = signal_select_423 == signal_const_63;
     assign signal_and_337 = signal_and_345 & signal_eq_112;
     assign signal_eq_113 = ex_thread == signal_const_63;
     assign signal_and_338 = ex_run & signal_eq_113;
-    assign signal_cat_65 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_cat_66 = { signal_select_516,
-                             signal_select_478,
-                             signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
+    assign signal_cat_65 = { signal_select_459,
+                             signal_select_458,
                              signal_select_457,
-                             signal_select_454 };
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_cat_66 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
+                             signal_select_474,
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_6
         ( .clock(signal_wire_51),
@@ -8927,8 +8984,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_337),
-          .host_run(signal_select_402),
-          .host_pc(signal_select_401),
+          .host_run(signal_select_410),
+          .host_pc(signal_select_409),
           .state$enabled(signal_inst_17[0:0]),
           .state$halted(signal_inst_17[1:1]),
           .state$fault(signal_inst_17[2:2]),
@@ -8983,30 +9040,31 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_17[403:403]),
           .after_deadline$staged$clock(signal_inst_17[406:404]),
           .after_deadline$staged$restart(signal_inst_17[407:407]),
-          .commit(signal_inst_17[408:408]) );
-    assign signal_select_403 = signal_inst_17[0:0];
-    assign signal_select_404 = signal_wire_45[9:0];
-    assign signal_select_405 = signal_wire_45[15:15];
-    assign signal_eq_114 = signal_select_415 == signal_const_55;
+          .commit(signal_inst_17[408:408]),
+          .deadline_now(signal_inst_17[409:409]) );
+    assign signal_select_411 = signal_inst_17[0:0];
+    assign signal_select_412 = signal_wire_45[9:0];
+    assign signal_select_413 = signal_wire_45[15:15];
+    assign signal_eq_114 = signal_select_423 == signal_const_55;
     assign signal_and_339 = signal_and_345 & signal_eq_114;
     assign signal_eq_115 = ex_thread == signal_const_55;
     assign signal_and_340 = ex_run & signal_eq_115;
-    assign signal_cat_67 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_cat_68 = { signal_select_516,
-                             signal_select_478,
-                             signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
+    assign signal_cat_67 = { signal_select_459,
+                             signal_select_458,
                              signal_select_457,
-                             signal_select_454 };
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_cat_68 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
+                             signal_select_474,
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_5
         ( .clock(signal_wire_51),
@@ -9043,8 +9101,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_339),
-          .host_run(signal_select_405),
-          .host_pc(signal_select_404),
+          .host_run(signal_select_413),
+          .host_pc(signal_select_412),
           .state$enabled(signal_inst_18[0:0]),
           .state$halted(signal_inst_18[1:1]),
           .state$fault(signal_inst_18[2:2]),
@@ -9099,30 +9157,31 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_18[403:403]),
           .after_deadline$staged$clock(signal_inst_18[406:404]),
           .after_deadline$staged$restart(signal_inst_18[407:407]),
-          .commit(signal_inst_18[408:408]) );
-    assign signal_select_406 = signal_inst_18[0:0];
-    assign signal_select_407 = signal_wire_45[9:0];
-    assign signal_select_408 = signal_wire_45[15:15];
-    assign signal_eq_116 = signal_select_415 == signal_const_47;
+          .commit(signal_inst_18[408:408]),
+          .deadline_now(signal_inst_18[409:409]) );
+    assign signal_select_414 = signal_inst_18[0:0];
+    assign signal_select_415 = signal_wire_45[9:0];
+    assign signal_select_416 = signal_wire_45[15:15];
+    assign signal_eq_116 = signal_select_423 == signal_const_47;
     assign signal_and_341 = signal_and_345 & signal_eq_116;
     assign signal_eq_117 = ex_thread == signal_const_47;
     assign signal_and_342 = ex_run & signal_eq_117;
-    assign signal_cat_69 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_cat_70 = { signal_select_516,
-                             signal_select_478,
-                             signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
+    assign signal_cat_69 = { signal_select_459,
+                             signal_select_458,
                              signal_select_457,
-                             signal_select_454 };
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_cat_70 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
+                             signal_select_474,
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_4
         ( .clock(signal_wire_51),
@@ -9159,8 +9218,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_341),
-          .host_run(signal_select_408),
-          .host_pc(signal_select_407),
+          .host_run(signal_select_416),
+          .host_pc(signal_select_415),
           .state$enabled(signal_inst_19[0:0]),
           .state$halted(signal_inst_19[1:1]),
           .state$fault(signal_inst_19[2:2]),
@@ -9215,30 +9274,31 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_19[403:403]),
           .after_deadline$staged$clock(signal_inst_19[406:404]),
           .after_deadline$staged$restart(signal_inst_19[407:407]),
-          .commit(signal_inst_19[408:408]) );
-    assign signal_select_409 = signal_inst_19[0:0];
-    assign signal_select_410 = signal_wire_45[9:0];
-    assign signal_select_411 = signal_wire_45[15:15];
-    assign signal_eq_118 = signal_select_415 == signal_const_39;
+          .commit(signal_inst_19[408:408]),
+          .deadline_now(signal_inst_19[409:409]) );
+    assign signal_select_417 = signal_inst_19[0:0];
+    assign signal_select_418 = signal_wire_45[9:0];
+    assign signal_select_419 = signal_wire_45[15:15];
+    assign signal_eq_118 = signal_select_423 == signal_const_39;
     assign signal_and_343 = signal_and_345 & signal_eq_118;
     assign signal_eq_119 = ex_thread == signal_const_39;
     assign signal_and_344 = ex_run & signal_eq_119;
-    assign signal_cat_71 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_cat_72 = { signal_select_516,
-                             signal_select_478,
-                             signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
+    assign signal_cat_71 = { signal_select_459,
+                             signal_select_458,
                              signal_select_457,
-                             signal_select_454 };
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_cat_72 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
+                             signal_select_474,
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_3
         ( .clock(signal_wire_51),
@@ -9275,8 +9335,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_343),
-          .host_run(signal_select_411),
-          .host_pc(signal_select_410),
+          .host_run(signal_select_419),
+          .host_pc(signal_select_418),
           .state$enabled(signal_inst_20[0:0]),
           .state$halted(signal_inst_20[1:1]),
           .state$fault(signal_inst_20[2:2]),
@@ -9331,95 +9391,96 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_20[403:403]),
           .after_deadline$staged$clock(signal_inst_20[406:404]),
           .after_deadline$staged$restart(signal_inst_20[407:407]),
-          .commit(signal_inst_20[408:408]) );
-    assign signal_select_412 = signal_inst_20[0:0];
-    assign signal_select_413 = signal_wire_45[9:0];
-    assign signal_select_414 = signal_wire_45[15:15];
-    assign signal_select_415 = signal_wire_43[2:0];
-    assign signal_eq_120 = signal_select_415 == signal_const_31;
+          .commit(signal_inst_20[408:408]),
+          .deadline_now(signal_inst_20[409:409]) );
+    assign signal_select_420 = signal_inst_20[0:0];
+    assign signal_select_421 = signal_wire_45[9:0];
+    assign signal_select_422 = signal_wire_45[15:15];
+    assign signal_select_423 = signal_wire_43[2:0];
+    assign signal_eq_120 = signal_select_423 == signal_const_31;
     assign signal_const_134 = 9'b000100000;
-    assign signal_select_416 = signal_wire_43[11:3];
-    assign signal_eq_121 = signal_select_416 == signal_const_134;
+    assign signal_select_424 = signal_wire_43[11:3];
+    assign signal_eq_121 = signal_select_424 == signal_const_134;
     assign host_thread_ctrl = signal_wire_44 & signal_eq_121;
     assign signal_and_345 = host_thread_ctrl & signal_wire_42;
     assign signal_and_346 = signal_and_345 & signal_eq_120;
-    assign signal_select_417 = signal_inst_30[203:203];
-    assign signal_wire_13 = signal_select_417;
-    assign signal_select_418 = signal_inst_30[202:200];
-    assign signal_wire_14 = signal_select_418;
-    assign signal_select_419 = signal_inst_30[199:199];
-    assign signal_wire_15 = signal_select_419;
-    assign signal_select_420 = signal_inst_30[198:191];
-    assign signal_wire_16 = signal_select_420;
-    assign signal_select_421 = signal_inst_30[190:183];
-    assign signal_wire_17 = signal_select_421;
-    assign signal_select_422 = signal_inst_30[182:167];
-    assign signal_wire_18 = signal_select_422;
-    assign signal_select_423 = signal_inst_30[166:151];
-    assign signal_wire_19 = signal_select_423;
-    assign signal_select_424 = signal_inst_30[150:135];
-    assign signal_wire_20 = signal_select_424;
-    assign signal_select_425 = signal_inst_30[134:134];
-    assign signal_wire_21 = signal_select_425;
-    assign signal_select_426 = signal_inst_30[133:133];
-    assign signal_wire_22 = signal_select_426;
-    assign signal_select_427 = signal_inst_30[132:132];
-    assign signal_wire_23 = signal_select_427;
-    assign signal_select_428 = signal_inst_30[131:131];
-    assign signal_wire_24 = signal_select_428;
-    assign signal_select_429 = signal_inst_30[130:115];
-    assign signal_wire_25 = signal_select_429;
-    assign signal_select_430 = signal_inst_30[114:114];
-    assign signal_wire_26 = signal_select_430;
-    assign signal_select_431 = signal_inst_30[113:113];
-    assign signal_wire_27 = signal_select_431;
-    assign signal_select_432 = signal_inst_30[112:112];
-    assign signal_wire_28 = signal_select_432;
-    assign signal_select_433 = signal_inst_30[111:96];
-    assign signal_wire_29 = signal_select_433;
-    assign signal_select_434 = signal_inst_30[95:80];
-    assign signal_wire_30 = signal_select_434;
-    assign signal_select_435 = signal_inst_30[79:77];
-    assign signal_wire_31 = signal_select_435;
-    assign signal_select_436 = signal_inst_30[76:61];
-    assign signal_wire_32 = signal_select_436;
-    assign signal_select_437 = signal_inst_30[60:45];
-    assign signal_wire_33 = signal_select_437;
-    assign signal_select_438 = signal_inst_30[44:29];
-    assign signal_wire_34 = signal_select_438;
-    assign signal_select_439 = signal_inst_30[28:13];
-    assign signal_wire_35 = signal_select_439;
-    assign signal_select_440 = signal_inst_30[12:3];
-    assign signal_wire_36 = signal_select_440;
-    assign signal_select_441 = signal_inst_30[2:2];
-    assign signal_wire_37 = signal_select_441;
-    assign signal_select_442 = signal_inst_30[1:1];
-    assign signal_wire_38 = signal_select_442;
-    assign signal_select_443 = signal_inst_30[0:0];
-    assign signal_wire_39 = signal_select_443;
+    assign signal_select_425 = signal_inst_30[203:203];
+    assign signal_wire_13 = signal_select_425;
+    assign signal_select_426 = signal_inst_30[202:200];
+    assign signal_wire_14 = signal_select_426;
+    assign signal_select_427 = signal_inst_30[199:199];
+    assign signal_wire_15 = signal_select_427;
+    assign signal_select_428 = signal_inst_30[198:191];
+    assign signal_wire_16 = signal_select_428;
+    assign signal_select_429 = signal_inst_30[190:183];
+    assign signal_wire_17 = signal_select_429;
+    assign signal_select_430 = signal_inst_30[182:167];
+    assign signal_wire_18 = signal_select_430;
+    assign signal_select_431 = signal_inst_30[166:151];
+    assign signal_wire_19 = signal_select_431;
+    assign signal_select_432 = signal_inst_30[150:135];
+    assign signal_wire_20 = signal_select_432;
+    assign signal_select_433 = signal_inst_30[134:134];
+    assign signal_wire_21 = signal_select_433;
+    assign signal_select_434 = signal_inst_30[133:133];
+    assign signal_wire_22 = signal_select_434;
+    assign signal_select_435 = signal_inst_30[132:132];
+    assign signal_wire_23 = signal_select_435;
+    assign signal_select_436 = signal_inst_30[131:131];
+    assign signal_wire_24 = signal_select_436;
+    assign signal_select_437 = signal_inst_30[130:115];
+    assign signal_wire_25 = signal_select_437;
+    assign signal_select_438 = signal_inst_30[114:114];
+    assign signal_wire_26 = signal_select_438;
+    assign signal_select_439 = signal_inst_30[113:113];
+    assign signal_wire_27 = signal_select_439;
+    assign signal_select_440 = signal_inst_30[112:112];
+    assign signal_wire_28 = signal_select_440;
+    assign signal_select_441 = signal_inst_30[111:96];
+    assign signal_wire_29 = signal_select_441;
+    assign signal_select_442 = signal_inst_30[95:80];
+    assign signal_wire_30 = signal_select_442;
+    assign signal_select_443 = signal_inst_30[79:77];
+    assign signal_wire_31 = signal_select_443;
+    assign signal_select_444 = signal_inst_30[76:61];
+    assign signal_wire_32 = signal_select_444;
+    assign signal_select_445 = signal_inst_30[60:45];
+    assign signal_wire_33 = signal_select_445;
+    assign signal_select_446 = signal_inst_30[44:29];
+    assign signal_wire_34 = signal_select_446;
+    assign signal_select_447 = signal_inst_30[28:13];
+    assign signal_wire_35 = signal_select_447;
+    assign signal_select_448 = signal_inst_30[12:3];
+    assign signal_wire_36 = signal_select_448;
+    assign signal_select_449 = signal_inst_30[2:2];
+    assign signal_wire_37 = signal_select_449;
+    assign signal_select_450 = signal_inst_30[1:1];
+    assign signal_wire_38 = signal_select_450;
+    assign signal_select_451 = signal_inst_30[0:0];
+    assign signal_wire_39 = signal_select_451;
     assign signal_eq_122 = ex_thread == signal_const_31;
     assign signal_and_347 = ex_run & signal_eq_122;
-    assign signal_select_444 = signal_inst_21[1:1];
-    assign signal_select_445 = signal_inst_22[1:1];
-    assign signal_select_446 = signal_inst_23[1:1];
-    assign signal_select_447 = signal_inst_24[1:1];
-    assign signal_select_448 = signal_inst_25[1:1];
-    assign signal_select_449 = signal_inst_26[1:1];
-    assign signal_select_450 = signal_inst_28[1:1];
-    assign signal_select_451 = signal_inst_31[1:1];
-    assign signal_cat_73 = { signal_select_451,
-                             signal_select_450,
-                             signal_select_449,
-                             signal_select_448,
-                             signal_select_447,
-                             signal_select_446,
-                             signal_select_445,
-                             signal_select_444 };
-    assign signal_select_452 = cfg_addr[1:0];
-    assign signal_eq_123 = signal_select_470 == signal_const_11;
+    assign signal_select_452 = signal_inst_21[1:1];
+    assign signal_select_453 = signal_inst_22[1:1];
+    assign signal_select_454 = signal_inst_23[1:1];
+    assign signal_select_455 = signal_inst_24[1:1];
+    assign signal_select_456 = signal_inst_25[1:1];
+    assign signal_select_457 = signal_inst_26[1:1];
+    assign signal_select_458 = signal_inst_28[1:1];
+    assign signal_select_459 = signal_inst_31[1:1];
+    assign signal_cat_73 = { signal_select_459,
+                             signal_select_458,
+                             signal_select_457,
+                             signal_select_456,
+                             signal_select_455,
+                             signal_select_454,
+                             signal_select_453,
+                             signal_select_452 };
+    assign signal_select_460 = cfg_addr[1:0];
+    assign signal_eq_123 = signal_select_478 == signal_const_11;
     assign signal_and_348 = cfg_write & signal_lt;
     assign signal_and_349 = signal_and_348 & signal_eq_123;
-    assign signal_select_453 = signal_wire_48[0:0];
+    assign signal_select_461 = signal_wire_48[0:0];
     clock_unit
         clock_0
         ( .clock(signal_wire_51),
@@ -9427,9 +9488,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_453),
+          .restart(signal_select_461),
           .write(signal_and_349),
-          .write_reg(signal_select_452),
+          .write_reg(signal_select_460),
           .write_data(cfg_wdata),
           .tick(signal_inst_21[0:0]),
           .tick_from_edge(signal_inst_21[1:1]),
@@ -9438,12 +9499,12 @@ module engine (
           .state$phase(signal_inst_21[49:34]),
           .state$count(signal_inst_21[65:50]),
           .state$capture(signal_inst_21[81:66]) );
-    assign signal_select_454 = signal_inst_21[0:0];
-    assign signal_select_455 = cfg_addr[1:0];
-    assign signal_eq_124 = signal_select_470 == signal_const_23;
+    assign signal_select_462 = signal_inst_21[0:0];
+    assign signal_select_463 = cfg_addr[1:0];
+    assign signal_eq_124 = signal_select_478 == signal_const_23;
     assign signal_and_350 = cfg_write & signal_lt;
     assign signal_and_351 = signal_and_350 & signal_eq_124;
-    assign signal_select_456 = signal_wire_48[1:1];
+    assign signal_select_464 = signal_wire_48[1:1];
     clock_unit
         clock_1
         ( .clock(signal_wire_51),
@@ -9451,9 +9512,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_456),
+          .restart(signal_select_464),
           .write(signal_and_351),
-          .write_reg(signal_select_455),
+          .write_reg(signal_select_463),
           .write_data(cfg_wdata),
           .tick(signal_inst_22[0:0]),
           .tick_from_edge(signal_inst_22[1:1]),
@@ -9462,12 +9523,12 @@ module engine (
           .state$phase(signal_inst_22[49:34]),
           .state$count(signal_inst_22[65:50]),
           .state$capture(signal_inst_22[81:66]) );
-    assign signal_select_457 = signal_inst_22[0:0];
-    assign signal_select_458 = cfg_addr[1:0];
-    assign signal_eq_125 = signal_select_470 == signal_const_31;
+    assign signal_select_465 = signal_inst_22[0:0];
+    assign signal_select_466 = cfg_addr[1:0];
+    assign signal_eq_125 = signal_select_478 == signal_const_31;
     assign signal_and_352 = cfg_write & signal_lt;
     assign signal_and_353 = signal_and_352 & signal_eq_125;
-    assign signal_select_459 = signal_wire_48[2:2];
+    assign signal_select_467 = signal_wire_48[2:2];
     clock_unit
         clock_2
         ( .clock(signal_wire_51),
@@ -9475,9 +9536,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_459),
+          .restart(signal_select_467),
           .write(signal_and_353),
-          .write_reg(signal_select_458),
+          .write_reg(signal_select_466),
           .write_data(cfg_wdata),
           .tick(signal_inst_23[0:0]),
           .tick_from_edge(signal_inst_23[1:1]),
@@ -9486,12 +9547,12 @@ module engine (
           .state$phase(signal_inst_23[49:34]),
           .state$count(signal_inst_23[65:50]),
           .state$capture(signal_inst_23[81:66]) );
-    assign signal_select_460 = signal_inst_23[0:0];
-    assign signal_select_461 = cfg_addr[1:0];
-    assign signal_eq_126 = signal_select_470 == signal_const_39;
+    assign signal_select_468 = signal_inst_23[0:0];
+    assign signal_select_469 = cfg_addr[1:0];
+    assign signal_eq_126 = signal_select_478 == signal_const_39;
     assign signal_and_354 = cfg_write & signal_lt;
     assign signal_and_355 = signal_and_354 & signal_eq_126;
-    assign signal_select_462 = signal_wire_48[3:3];
+    assign signal_select_470 = signal_wire_48[3:3];
     clock_unit
         clock_3
         ( .clock(signal_wire_51),
@@ -9499,9 +9560,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_462),
+          .restart(signal_select_470),
           .write(signal_and_355),
-          .write_reg(signal_select_461),
+          .write_reg(signal_select_469),
           .write_data(cfg_wdata),
           .tick(signal_inst_24[0:0]),
           .tick_from_edge(signal_inst_24[1:1]),
@@ -9510,12 +9571,12 @@ module engine (
           .state$phase(signal_inst_24[49:34]),
           .state$count(signal_inst_24[65:50]),
           .state$capture(signal_inst_24[81:66]) );
-    assign signal_select_463 = signal_inst_24[0:0];
-    assign signal_select_464 = cfg_addr[1:0];
-    assign signal_eq_127 = signal_select_470 == signal_const_47;
+    assign signal_select_471 = signal_inst_24[0:0];
+    assign signal_select_472 = cfg_addr[1:0];
+    assign signal_eq_127 = signal_select_478 == signal_const_47;
     assign signal_and_356 = cfg_write & signal_lt;
     assign signal_and_357 = signal_and_356 & signal_eq_127;
-    assign signal_select_465 = signal_wire_48[4:4];
+    assign signal_select_473 = signal_wire_48[4:4];
     clock_unit
         clock_4
         ( .clock(signal_wire_51),
@@ -9523,9 +9584,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_465),
+          .restart(signal_select_473),
           .write(signal_and_357),
-          .write_reg(signal_select_464),
+          .write_reg(signal_select_472),
           .write_data(cfg_wdata),
           .tick(signal_inst_25[0:0]),
           .tick_from_edge(signal_inst_25[1:1]),
@@ -9534,22 +9595,22 @@ module engine (
           .state$phase(signal_inst_25[49:34]),
           .state$count(signal_inst_25[65:50]),
           .state$capture(signal_inst_25[81:66]) );
-    assign signal_select_466 = signal_inst_25[0:0];
-    assign signal_select_467 = signal_wire_45[15:0];
-    assign signal_select_468 = signal_inst_30[282:267];
-    assign signal_wire_40 = signal_select_468;
-    assign cfg_wdata = host_cfg ? signal_select_467 : signal_wire_40;
-    assign signal_select_469 = cfg_addr[1:0];
-    assign signal_select_470 = cfg_addr[4:2];
-    assign signal_eq_128 = signal_select_470 == signal_const_55;
-    assign signal_select_471 = signal_wire_43[7:0];
-    assign signal_select_472 = signal_inst_30[265:258];
-    assign signal_wire_41 = signal_select_472;
-    assign cfg_addr = host_cfg ? signal_select_471 : signal_wire_41;
+    assign signal_select_474 = signal_inst_25[0:0];
+    assign signal_select_475 = signal_wire_45[15:0];
+    assign signal_select_476 = signal_inst_30[282:267];
+    assign signal_wire_40 = signal_select_476;
+    assign cfg_wdata = host_cfg ? signal_select_475 : signal_wire_40;
+    assign signal_select_477 = cfg_addr[1:0];
+    assign signal_select_478 = cfg_addr[4:2];
+    assign signal_eq_128 = signal_select_478 == signal_const_55;
+    assign signal_select_479 = signal_wire_43[7:0];
+    assign signal_select_480 = signal_inst_30[265:258];
+    assign signal_wire_41 = signal_select_480;
+    assign cfg_addr = host_cfg ? signal_select_479 : signal_wire_41;
     assign signal_lt = cfg_addr < signal_const_107;
     assign signal_and_358 = cfg_write & signal_lt;
     assign signal_and_359 = signal_and_358 & signal_eq_128;
-    assign signal_select_473 = signal_wire_48[5:5];
+    assign signal_select_481 = signal_wire_48[5:5];
     clock_unit
         clock_5
         ( .clock(signal_wire_51),
@@ -9557,9 +9618,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_473),
+          .restart(signal_select_481),
           .write(signal_and_359),
-          .write_reg(signal_select_469),
+          .write_reg(signal_select_477),
           .write_data(cfg_wdata),
           .tick(signal_inst_26[0:0]),
           .tick_from_edge(signal_inst_26[1:1]),
@@ -9568,15 +9629,15 @@ module engine (
           .state$phase(signal_inst_26[49:34]),
           .state$count(signal_inst_26[65:50]),
           .state$capture(signal_inst_26[81:66]) );
-    assign signal_select_474 = signal_inst_26[0:0];
-    assign signal_cat_74 = { signal_select_516,
-                             signal_select_478,
+    assign signal_select_482 = signal_inst_26[0:0];
+    assign signal_cat_74 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
                              signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
-                             signal_select_457,
-                             signal_select_454 };
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_2
         ( .clock(signal_wire_51),
@@ -9613,8 +9674,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_346),
-          .host_run(signal_select_414),
-          .host_pc(signal_select_413),
+          .host_run(signal_select_422),
+          .host_pc(signal_select_421),
           .state$enabled(signal_inst_27[0:0]),
           .state$halted(signal_inst_27[1:1]),
           .state$fault(signal_inst_27[2:2]),
@@ -9669,29 +9730,30 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_27[403:403]),
           .after_deadline$staged$clock(signal_inst_27[406:404]),
           .after_deadline$staged$restart(signal_inst_27[407:407]),
-          .commit(signal_inst_27[408:408]) );
-    assign signal_select_475 = signal_inst_27[0:0];
+          .commit(signal_inst_27[408:408]),
+          .deadline_now(signal_inst_27[409:409]) );
+    assign signal_select_483 = signal_inst_27[0:0];
     always @* begin
         case (fetch_thread)
         0:
-            signal_mux_112 <= signal_select_480;
+            signal_mux_113 <= signal_select_488;
         1:
-            signal_mux_112 <= signal_select_479;
+            signal_mux_113 <= signal_select_487;
         2:
-            signal_mux_112 <= signal_select_475;
+            signal_mux_113 <= signal_select_483;
         3:
-            signal_mux_112 <= signal_select_412;
+            signal_mux_113 <= signal_select_420;
         4:
-            signal_mux_112 <= signal_select_409;
+            signal_mux_113 <= signal_select_417;
         5:
-            signal_mux_112 <= signal_select_406;
+            signal_mux_113 <= signal_select_414;
         6:
-            signal_mux_112 <= signal_select_403;
+            signal_mux_113 <= signal_select_411;
         default:
-            signal_mux_112 <= signal_select_400;
+            signal_mux_113 <= signal_select_408;
         endcase
     end
-    assign signal_and_360 = signal_mux_112 & signal_not_48;
+    assign signal_and_360 = signal_mux_113 & signal_not_48;
     assign signal_and_361 = signal_and_360 & signal_not_47;
     assign signal_and_362 = signal_and_361 & signal_not_46;
     assign fetch = signal_and_362 & signal_not_45;
@@ -9702,19 +9764,19 @@ module engine (
             signal_reg_1 <= fetch;
     end
     assign ex_valid = signal_reg_1;
-    assign signal_and_363 = ex_valid & signal_mux_113;
+    assign signal_and_363 = ex_valid & signal_mux_114;
     assign signal_and_364 = signal_and_363 & signal_not_44;
     assign signal_and_365 = signal_and_364 & signal_not_43;
     assign ex_run = signal_and_365;
     assign signal_and_366 = ex_run & signal_wire_12;
     assign signal_const_143 = 4'b0000;
-    assign signal_select_476 = signal_wire_43[11:8];
-    assign signal_eq_129 = signal_select_476 == signal_const_143;
+    assign signal_select_484 = signal_wire_43[11:8];
+    assign signal_eq_129 = signal_select_484 == signal_const_143;
     assign host_cfg = signal_wire_44 & signal_eq_129;
     assign cfg_write = host_cfg ? signal_wire_42 : signal_and_366;
     assign signal_and_367 = cfg_write & signal_lt;
     assign signal_and_368 = signal_and_367 & signal_eq_106;
-    assign signal_select_477 = signal_wire_48[6:6];
+    assign signal_select_485 = signal_wire_48[6:6];
     clock_unit
         clock_6
         ( .clock(signal_wire_51),
@@ -9722,9 +9784,9 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_477),
+          .restart(signal_select_485),
           .write(signal_and_368),
-          .write_reg(signal_select_379),
+          .write_reg(signal_select_387),
           .write_data(cfg_wdata),
           .tick(signal_inst_28[0:0]),
           .tick_from_edge(signal_inst_28[1:1]),
@@ -9733,15 +9795,15 @@ module engine (
           .state$phase(signal_inst_28[49:34]),
           .state$count(signal_inst_28[65:50]),
           .state$capture(signal_inst_28[81:66]) );
-    assign signal_select_478 = signal_inst_28[0:0];
-    assign signal_cat_75 = { signal_select_516,
-                             signal_select_478,
+    assign signal_select_486 = signal_inst_28[0:0];
+    assign signal_cat_75 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
                              signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
-                             signal_select_457,
-                             signal_select_454 };
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     thread_unit
         thread_1
         ( .clock(signal_wire_51),
@@ -9778,8 +9840,8 @@ module engine (
           .executed$staged$clock(signal_wire_14),
           .executed$staged$restart(signal_wire_13),
           .host_write(signal_and_331),
-          .host_run(signal_select_378),
-          .host_pc(signal_select_377),
+          .host_run(signal_select_386),
+          .host_pc(signal_select_385),
           .state$enabled(signal_inst_29[0:0]),
           .state$halted(signal_inst_29[1:1]),
           .state$fault(signal_inst_29[2:2]),
@@ -9834,223 +9896,224 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_29[403:403]),
           .after_deadline$staged$clock(signal_inst_29[406:404]),
           .after_deadline$staged$restart(signal_inst_29[407:407]),
-          .commit(signal_inst_29[408:408]) );
-    assign signal_select_479 = signal_inst_29[0:0];
-    assign signal_select_480 = signal_inst_32[0:0];
+          .commit(signal_inst_29[408:408]),
+          .deadline_now(signal_inst_29[409:409]) );
+    assign signal_select_487 = signal_inst_29[0:0];
+    assign signal_select_488 = signal_inst_32[0:0];
     assign signal_const_145 = 4'b1111;
-    assign signal_select_481 = signal_wire_43[3:0];
-    assign signal_eq_130 = signal_select_481 == signal_const_145;
+    assign signal_select_489 = signal_wire_43[3:0];
+    assign signal_eq_130 = signal_select_489 == signal_const_145;
     assign signal_and_369 = host_slot & signal_wire_42;
     assign signal_and_370 = signal_and_369 & signal_eq_130;
-    assign signal_select_482 = signal_wire_45[2:0];
+    assign signal_select_490 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_2 <= signal_const_14;
         else
             if (signal_and_370)
-                signal_reg_2 <= signal_select_482;
+                signal_reg_2 <= signal_select_490;
     end
     assign signal_const_147 = 4'b1110;
-    assign signal_select_483 = signal_wire_43[3:0];
-    assign signal_eq_131 = signal_select_483 == signal_const_147;
+    assign signal_select_491 = signal_wire_43[3:0];
+    assign signal_eq_131 = signal_select_491 == signal_const_147;
     assign signal_and_371 = host_slot & signal_wire_42;
     assign signal_and_372 = signal_and_371 & signal_eq_131;
-    assign signal_select_484 = signal_wire_45[2:0];
+    assign signal_select_492 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_3 <= signal_const_63;
         else
             if (signal_and_372)
-                signal_reg_3 <= signal_select_484;
+                signal_reg_3 <= signal_select_492;
     end
     assign signal_const_149 = 4'b1101;
-    assign signal_select_485 = signal_wire_43[3:0];
-    assign signal_eq_132 = signal_select_485 == signal_const_149;
+    assign signal_select_493 = signal_wire_43[3:0];
+    assign signal_eq_132 = signal_select_493 == signal_const_149;
     assign signal_and_373 = host_slot & signal_wire_42;
     assign signal_and_374 = signal_and_373 & signal_eq_132;
-    assign signal_select_486 = signal_wire_45[2:0];
+    assign signal_select_494 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_4 <= signal_const_55;
         else
             if (signal_and_374)
-                signal_reg_4 <= signal_select_486;
+                signal_reg_4 <= signal_select_494;
     end
     assign signal_const_151 = 4'b1100;
-    assign signal_select_487 = signal_wire_43[3:0];
-    assign signal_eq_133 = signal_select_487 == signal_const_151;
+    assign signal_select_495 = signal_wire_43[3:0];
+    assign signal_eq_133 = signal_select_495 == signal_const_151;
     assign signal_and_375 = host_slot & signal_wire_42;
     assign signal_and_376 = signal_and_375 & signal_eq_133;
-    assign signal_select_488 = signal_wire_45[2:0];
+    assign signal_select_496 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_5 <= signal_const_47;
         else
             if (signal_and_376)
-                signal_reg_5 <= signal_select_488;
+                signal_reg_5 <= signal_select_496;
     end
     assign signal_const_153 = 4'b1011;
-    assign signal_select_489 = signal_wire_43[3:0];
-    assign signal_eq_134 = signal_select_489 == signal_const_153;
+    assign signal_select_497 = signal_wire_43[3:0];
+    assign signal_eq_134 = signal_select_497 == signal_const_153;
     assign signal_and_377 = host_slot & signal_wire_42;
     assign signal_and_378 = signal_and_377 & signal_eq_134;
-    assign signal_select_490 = signal_wire_45[2:0];
+    assign signal_select_498 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_6 <= signal_const_39;
         else
             if (signal_and_378)
-                signal_reg_6 <= signal_select_490;
+                signal_reg_6 <= signal_select_498;
     end
     assign signal_const_155 = 4'b1010;
-    assign signal_select_491 = signal_wire_43[3:0];
-    assign signal_eq_135 = signal_select_491 == signal_const_155;
+    assign signal_select_499 = signal_wire_43[3:0];
+    assign signal_eq_135 = signal_select_499 == signal_const_155;
     assign signal_and_379 = host_slot & signal_wire_42;
     assign signal_and_380 = signal_and_379 & signal_eq_135;
-    assign signal_select_492 = signal_wire_45[2:0];
+    assign signal_select_500 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_7 <= signal_const_31;
         else
             if (signal_and_380)
-                signal_reg_7 <= signal_select_492;
+                signal_reg_7 <= signal_select_500;
     end
     assign signal_const_157 = 4'b1001;
-    assign signal_select_493 = signal_wire_43[3:0];
-    assign signal_eq_136 = signal_select_493 == signal_const_157;
+    assign signal_select_501 = signal_wire_43[3:0];
+    assign signal_eq_136 = signal_select_501 == signal_const_157;
     assign signal_and_381 = host_slot & signal_wire_42;
     assign signal_and_382 = signal_and_381 & signal_eq_136;
-    assign signal_select_494 = signal_wire_45[2:0];
+    assign signal_select_502 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_8 <= signal_const_23;
         else
             if (signal_and_382)
-                signal_reg_8 <= signal_select_494;
+                signal_reg_8 <= signal_select_502;
     end
     assign signal_const_159 = 4'b1000;
-    assign signal_select_495 = signal_wire_43[3:0];
-    assign signal_eq_137 = signal_select_495 == signal_const_159;
+    assign signal_select_503 = signal_wire_43[3:0];
+    assign signal_eq_137 = signal_select_503 == signal_const_159;
     assign signal_and_383 = host_slot & signal_wire_42;
     assign signal_and_384 = signal_and_383 & signal_eq_137;
-    assign signal_select_496 = signal_wire_45[2:0];
+    assign signal_select_504 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_9 <= signal_const_11;
         else
             if (signal_and_384)
-                signal_reg_9 <= signal_select_496;
+                signal_reg_9 <= signal_select_504;
     end
     assign signal_const_161 = 4'b0111;
-    assign signal_select_497 = signal_wire_43[3:0];
-    assign signal_eq_138 = signal_select_497 == signal_const_161;
+    assign signal_select_505 = signal_wire_43[3:0];
+    assign signal_eq_138 = signal_select_505 == signal_const_161;
     assign signal_and_385 = host_slot & signal_wire_42;
     assign signal_and_386 = signal_and_385 & signal_eq_138;
-    assign signal_select_498 = signal_wire_45[2:0];
+    assign signal_select_506 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_10 <= signal_const_14;
         else
             if (signal_and_386)
-                signal_reg_10 <= signal_select_498;
+                signal_reg_10 <= signal_select_506;
     end
     assign signal_const_163 = 4'b0110;
-    assign signal_select_499 = signal_wire_43[3:0];
-    assign signal_eq_139 = signal_select_499 == signal_const_163;
+    assign signal_select_507 = signal_wire_43[3:0];
+    assign signal_eq_139 = signal_select_507 == signal_const_163;
     assign signal_and_387 = host_slot & signal_wire_42;
     assign signal_and_388 = signal_and_387 & signal_eq_139;
-    assign signal_select_500 = signal_wire_45[2:0];
+    assign signal_select_508 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_11 <= signal_const_63;
         else
             if (signal_and_388)
-                signal_reg_11 <= signal_select_500;
+                signal_reg_11 <= signal_select_508;
     end
     assign signal_const_165 = 4'b0101;
-    assign signal_select_501 = signal_wire_43[3:0];
-    assign signal_eq_140 = signal_select_501 == signal_const_165;
+    assign signal_select_509 = signal_wire_43[3:0];
+    assign signal_eq_140 = signal_select_509 == signal_const_165;
     assign signal_and_389 = host_slot & signal_wire_42;
     assign signal_and_390 = signal_and_389 & signal_eq_140;
-    assign signal_select_502 = signal_wire_45[2:0];
+    assign signal_select_510 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_12 <= signal_const_55;
         else
             if (signal_and_390)
-                signal_reg_12 <= signal_select_502;
+                signal_reg_12 <= signal_select_510;
     end
     assign signal_const_167 = 4'b0100;
-    assign signal_select_503 = signal_wire_43[3:0];
-    assign signal_eq_141 = signal_select_503 == signal_const_167;
+    assign signal_select_511 = signal_wire_43[3:0];
+    assign signal_eq_141 = signal_select_511 == signal_const_167;
     assign signal_and_391 = host_slot & signal_wire_42;
     assign signal_and_392 = signal_and_391 & signal_eq_141;
-    assign signal_select_504 = signal_wire_45[2:0];
+    assign signal_select_512 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_13 <= signal_const_47;
         else
             if (signal_and_392)
-                signal_reg_13 <= signal_select_504;
+                signal_reg_13 <= signal_select_512;
     end
     assign signal_const_169 = 4'b0011;
-    assign signal_select_505 = signal_wire_43[3:0];
-    assign signal_eq_142 = signal_select_505 == signal_const_169;
+    assign signal_select_513 = signal_wire_43[3:0];
+    assign signal_eq_142 = signal_select_513 == signal_const_169;
     assign signal_and_393 = host_slot & signal_wire_42;
     assign signal_and_394 = signal_and_393 & signal_eq_142;
-    assign signal_select_506 = signal_wire_45[2:0];
+    assign signal_select_514 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_14 <= signal_const_39;
         else
             if (signal_and_394)
-                signal_reg_14 <= signal_select_506;
+                signal_reg_14 <= signal_select_514;
     end
     assign signal_const_171 = 4'b0010;
-    assign signal_select_507 = signal_wire_43[3:0];
-    assign signal_eq_143 = signal_select_507 == signal_const_171;
+    assign signal_select_515 = signal_wire_43[3:0];
+    assign signal_eq_143 = signal_select_515 == signal_const_171;
     assign signal_and_395 = host_slot & signal_wire_42;
     assign signal_and_396 = signal_and_395 & signal_eq_143;
-    assign signal_select_508 = signal_wire_45[2:0];
+    assign signal_select_516 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_15 <= signal_const_31;
         else
             if (signal_and_396)
-                signal_reg_15 <= signal_select_508;
+                signal_reg_15 <= signal_select_516;
     end
     assign signal_const_173 = 4'b0001;
-    assign signal_select_509 = signal_wire_43[3:0];
-    assign signal_eq_144 = signal_select_509 == signal_const_173;
+    assign signal_select_517 = signal_wire_43[3:0];
+    assign signal_eq_144 = signal_select_517 == signal_const_173;
     assign signal_and_397 = host_slot & signal_wire_42;
     assign signal_and_398 = signal_and_397 & signal_eq_144;
-    assign signal_select_510 = signal_wire_45[2:0];
+    assign signal_select_518 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_16 <= signal_const_23;
         else
             if (signal_and_398)
-                signal_reg_16 <= signal_select_510;
+                signal_reg_16 <= signal_select_518;
     end
-    assign signal_select_511 = signal_wire_43[3:0];
-    assign signal_eq_145 = signal_select_511 == signal_const_143;
+    assign signal_select_519 = signal_wire_43[3:0];
+    assign signal_eq_145 = signal_select_519 == signal_const_143;
     assign signal_wire_42 = host$write;
     assign signal_const_176 = 8'b00010010;
     assign signal_wire_43 = host$addr;
-    assign signal_select_512 = signal_wire_43[11:4];
-    assign signal_eq_146 = signal_select_512 == signal_const_176;
+    assign signal_select_520 = signal_wire_43[11:4];
+    assign signal_eq_146 = signal_select_520 == signal_const_176;
     assign signal_wire_44 = host$valid;
     assign host_slot = signal_wire_44 & signal_eq_146;
     assign signal_and_399 = host_slot & signal_wire_42;
     assign signal_and_400 = signal_and_399 & signal_eq_145;
     assign signal_wire_45 = host$wdata;
-    assign signal_select_513 = signal_wire_45[2:0];
+    assign signal_select_521 = signal_wire_45[2:0];
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_17 <= signal_const_11;
         else
             if (signal_and_400)
-                signal_reg_17 <= signal_select_513;
+                signal_reg_17 <= signal_select_521;
     end
     assign signal_add = slot + signal_const_173;
     assign signal_wire_46 = signal_add;
@@ -10106,52 +10169,52 @@ module engine (
     always @* begin
         case (ex_thread)
         0:
-            signal_mux_113 <= signal_select_480;
+            signal_mux_114 <= signal_select_488;
         1:
-            signal_mux_113 <= signal_select_479;
+            signal_mux_114 <= signal_select_487;
         2:
-            signal_mux_113 <= signal_select_475;
+            signal_mux_114 <= signal_select_483;
         3:
-            signal_mux_113 <= signal_select_412;
+            signal_mux_114 <= signal_select_420;
         4:
-            signal_mux_113 <= signal_select_409;
+            signal_mux_114 <= signal_select_417;
         5:
-            signal_mux_113 <= signal_select_406;
+            signal_mux_114 <= signal_select_414;
         6:
-            signal_mux_113 <= signal_select_403;
+            signal_mux_114 <= signal_select_411;
         default:
-            signal_mux_113 <= signal_select_400;
+            signal_mux_114 <= signal_select_408;
         endcase
     end
     execute
         execute
-        ( .th$enabled(signal_mux_113),
-          .th$halted(signal_mux_110),
-          .th$fault(signal_mux_108),
-          .th$pc(signal_mux_107),
-          .th$regs_0(signal_mux_106),
-          .th$regs_1(signal_mux_105),
-          .th$regs_2(signal_mux_104),
-          .th$regs_3(signal_mux_103),
-          .th$clock(signal_mux_102),
-          .th$elapsed(signal_mux_101),
-          .th$target(signal_mux_100),
-          .th$armed(signal_mux_99),
-          .th$sealed(signal_mux_109),
-          .th$next_valid(signal_mux_98),
-          .th$next_dur(signal_mux_97),
-          .th$fresh(signal_mux_96),
-          .th$relaxed(signal_mux_95),
-          .th$overrun(signal_mux_94),
-          .th$ev(signal_mux_93),
-          .th$snapshot(signal_mux_92),
-          .th$staged$value(signal_mux_91),
-          .th$staged$mask(signal_mux_90),
-          .th$staged$oe(signal_mux_89),
-          .th$staged$oe_mask(signal_mux_88),
-          .th$staged$clock_valid(signal_mux_87),
-          .th$staged$clock(signal_mux_86),
-          .th$staged$restart(signal_mux_85),
+        ( .th$enabled(signal_mux_114),
+          .th$halted(signal_mux_111),
+          .th$fault(signal_mux_109),
+          .th$pc(signal_mux_108),
+          .th$regs_0(signal_mux_107),
+          .th$regs_1(signal_mux_106),
+          .th$regs_2(signal_mux_105),
+          .th$regs_3(signal_mux_104),
+          .th$clock(signal_mux_103),
+          .th$elapsed(signal_mux_102),
+          .th$target(signal_mux_101),
+          .th$armed(signal_mux_100),
+          .th$sealed(signal_mux_110),
+          .th$next_valid(signal_mux_99),
+          .th$next_dur(signal_mux_98),
+          .th$fresh(signal_mux_97),
+          .th$relaxed(signal_mux_96),
+          .th$overrun(signal_mux_95),
+          .th$ev(signal_mux_94),
+          .th$snapshot(signal_mux_93),
+          .th$staged$value(signal_mux_92),
+          .th$staged$mask(signal_mux_91),
+          .th$staged$oe(signal_mux_90),
+          .th$staged$oe_mask(signal_mux_89),
+          .th$staged$clock_valid(signal_mux_88),
+          .th$staged$clock(signal_mux_87),
+          .th$staged$restart(signal_mux_86),
           .instr(signal_wire_11),
           .pin_in(pin_in),
           .pin_out(signal_wire_52),
@@ -10159,6 +10222,7 @@ module engine (
           .open_drain(open_drain),
           .cfg_rdata(cfg_rdata),
           .cfg_busy(host_cfg),
+          .deadline_now(signal_mux_58),
           .pull_data(signal_mux_57),
           .pull_empty(signal_mux_56),
           .push_full(signal_mux_55),
@@ -10203,10 +10267,10 @@ module engine (
           .push(signal_inst_30[283:283]),
           .push_data(signal_inst_30[299:284]),
           .pull(signal_inst_30[300:300]) );
-    assign signal_select_514 = signal_inst_30[253:253];
-    assign signal_wire_47 = signal_select_514;
-    assign signal_mux_114 = signal_select_517 ? signal_select_208 : signal_wire_47;
-    assign signal_and_401 = signal_or_83 & signal_mux_114;
+    assign signal_select_522 = signal_inst_30[253:253];
+    assign signal_wire_47 = signal_select_522;
+    assign signal_mux_115 = signal_select_525 ? signal_select_216 : signal_wire_47;
+    assign signal_and_401 = signal_or_83 & signal_mux_115;
     assign signal_and_402 = signal_and_401 & signal_mux_54;
     assign signal_and_403 = signal_and_402 & signal_eq_68;
     assign signal_or_76 = signal_and_403 | signal_and_219;
@@ -10225,7 +10289,7 @@ module engine (
                              signal_or_25,
                              signal_or_18 };
     assign signal_wire_48 = signal_cat_76;
-    assign signal_select_515 = signal_wire_48[7:7];
+    assign signal_select_523 = signal_wire_48[7:7];
     assign signal_not_49 = ~ pin_in;
     assign signal_and_404 = signal_not_49 & prev_in;
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
@@ -10256,7 +10320,7 @@ module engine (
           .pin_in(pin_in),
           .rise(signal_and_405),
           .fall(signal_and_404),
-          .restart(signal_select_515),
+          .restart(signal_select_523),
           .write(signal_and_30),
           .write_reg(signal_select_102),
           .write_data(cfg_wdata),
@@ -10267,15 +10331,15 @@ module engine (
           .state$phase(signal_inst_31[49:34]),
           .state$count(signal_inst_31[65:50]),
           .state$capture(signal_inst_31[81:66]) );
-    assign signal_select_516 = signal_inst_31[0:0];
-    assign signal_cat_77 = { signal_select_516,
-                             signal_select_478,
+    assign signal_select_524 = signal_inst_31[0:0];
+    assign signal_cat_77 = { signal_select_524,
+                             signal_select_486,
+                             signal_select_482,
                              signal_select_474,
-                             signal_select_466,
-                             signal_select_463,
-                             signal_select_460,
-                             signal_select_457,
-                             signal_select_454 };
+                             signal_select_471,
+                             signal_select_468,
+                             signal_select_465,
+                             signal_select_462 };
     assign signal_wire_50 = reset;
     assign signal_wire_51 = clock;
     thread_unit
@@ -10370,15 +10434,16 @@ module engine (
           .after_deadline$staged$clock_valid(signal_inst_32[403:403]),
           .after_deadline$staged$clock(signal_inst_32[406:404]),
           .after_deadline$staged$restart(signal_inst_32[407:407]),
-          .commit(signal_inst_32[408:408]) );
-    assign signal_select_517 = signal_inst_32[408:408];
-    assign signal_or_83 = signal_select_517 | signal_and_26;
-    assign signal_mux_115 = signal_or_83 ? signal_or_4 : signal_mux_31;
+          .commit(signal_inst_32[408:408]),
+          .deadline_now(signal_inst_32[409:409]) );
+    assign signal_select_525 = signal_inst_32[408:408];
+    assign signal_or_83 = signal_select_525 | signal_and_26;
+    assign signal_mux_116 = signal_or_83 ? signal_or_4 : signal_mux_31;
     always @(posedge signal_wire_51 or posedge signal_wire_50) begin
         if (signal_wire_50)
             signal_reg_19 <= signal_const_3;
         else
-            signal_reg_19 <= signal_mux_115;
+            signal_reg_19 <= signal_mux_116;
     end
     assign signal_wire_52 = signal_reg_19;
     assign pin_out = signal_wire_52;
@@ -10413,262 +10478,262 @@ module engine (
     assign state$ex_valid = ex_valid;
     assign state$ex_thread = ex_thread;
     assign state$ex_instr = signal_mux;
-    assign state$clocks$limit_0 = signal_select_172;
-    assign state$clocks$ctrl_0 = signal_select_171;
-    assign state$clocks$phase_0 = signal_select_170;
+    assign state$clocks$limit_0 = signal_select_180;
+    assign state$clocks$ctrl_0 = signal_select_179;
+    assign state$clocks$phase_0 = signal_select_178;
     assign state$clocks$count_0 = signal_select_63;
-    assign state$clocks$capture_0 = signal_select_169;
-    assign state$clocks$limit_1 = signal_select_168;
-    assign state$clocks$ctrl_1 = signal_select_167;
-    assign state$clocks$phase_1 = signal_select_166;
+    assign state$clocks$capture_0 = signal_select_177;
+    assign state$clocks$limit_1 = signal_select_176;
+    assign state$clocks$ctrl_1 = signal_select_175;
+    assign state$clocks$phase_1 = signal_select_174;
     assign state$clocks$count_1 = signal_select_62;
-    assign state$clocks$capture_1 = signal_select_165;
-    assign state$clocks$limit_2 = signal_select_164;
-    assign state$clocks$ctrl_2 = signal_select_163;
-    assign state$clocks$phase_2 = signal_select_162;
+    assign state$clocks$capture_1 = signal_select_173;
+    assign state$clocks$limit_2 = signal_select_172;
+    assign state$clocks$ctrl_2 = signal_select_171;
+    assign state$clocks$phase_2 = signal_select_170;
     assign state$clocks$count_2 = signal_select_61;
-    assign state$clocks$capture_2 = signal_select_161;
-    assign state$clocks$limit_3 = signal_select_160;
-    assign state$clocks$ctrl_3 = signal_select_159;
-    assign state$clocks$phase_3 = signal_select_158;
+    assign state$clocks$capture_2 = signal_select_169;
+    assign state$clocks$limit_3 = signal_select_168;
+    assign state$clocks$ctrl_3 = signal_select_167;
+    assign state$clocks$phase_3 = signal_select_166;
     assign state$clocks$count_3 = signal_select_60;
-    assign state$clocks$capture_3 = signal_select_157;
-    assign state$clocks$limit_4 = signal_select_156;
-    assign state$clocks$ctrl_4 = signal_select_155;
-    assign state$clocks$phase_4 = signal_select_154;
+    assign state$clocks$capture_3 = signal_select_165;
+    assign state$clocks$limit_4 = signal_select_164;
+    assign state$clocks$ctrl_4 = signal_select_163;
+    assign state$clocks$phase_4 = signal_select_162;
     assign state$clocks$count_4 = signal_select_59;
-    assign state$clocks$capture_4 = signal_select_153;
-    assign state$clocks$limit_5 = signal_select_152;
-    assign state$clocks$ctrl_5 = signal_select_151;
-    assign state$clocks$phase_5 = signal_select_150;
+    assign state$clocks$capture_4 = signal_select_161;
+    assign state$clocks$limit_5 = signal_select_160;
+    assign state$clocks$ctrl_5 = signal_select_159;
+    assign state$clocks$phase_5 = signal_select_158;
     assign state$clocks$count_5 = signal_select_58;
-    assign state$clocks$capture_5 = signal_select_149;
-    assign state$clocks$limit_6 = signal_select_148;
-    assign state$clocks$ctrl_6 = signal_select_147;
-    assign state$clocks$phase_6 = signal_select_146;
+    assign state$clocks$capture_5 = signal_select_157;
+    assign state$clocks$limit_6 = signal_select_156;
+    assign state$clocks$ctrl_6 = signal_select_155;
+    assign state$clocks$phase_6 = signal_select_154;
     assign state$clocks$count_6 = signal_select_57;
-    assign state$clocks$capture_6 = signal_select_145;
-    assign state$clocks$limit_7 = signal_select_144;
-    assign state$clocks$ctrl_7 = signal_select_143;
-    assign state$clocks$phase_7 = signal_select_142;
+    assign state$clocks$capture_6 = signal_select_153;
+    assign state$clocks$limit_7 = signal_select_152;
+    assign state$clocks$ctrl_7 = signal_select_151;
+    assign state$clocks$phase_7 = signal_select_150;
     assign state$clocks$count_7 = signal_select_56;
-    assign state$clocks$capture_7 = signal_select_141;
-    assign state$threads$enabled_0 = signal_select_480;
-    assign state$threads$halted_0 = signal_select_397;
-    assign state$threads$fault_0 = signal_select_376;
-    assign state$threads$pc_0 = signal_select_368;
-    assign state$threads$regs_0_0 = signal_select_360;
-    assign state$threads$regs_1_0 = signal_select_352;
-    assign state$threads$regs_2_0 = signal_select_344;
-    assign state$threads$regs_3_0 = signal_select_336;
-    assign state$threads$clock_0 = signal_select_328;
+    assign state$clocks$capture_7 = signal_select_149;
+    assign state$threads$enabled_0 = signal_select_488;
+    assign state$threads$halted_0 = signal_select_405;
+    assign state$threads$fault_0 = signal_select_384;
+    assign state$threads$pc_0 = signal_select_376;
+    assign state$threads$regs_0_0 = signal_select_368;
+    assign state$threads$regs_1_0 = signal_select_360;
+    assign state$threads$regs_2_0 = signal_select_352;
+    assign state$threads$regs_3_0 = signal_select_344;
+    assign state$threads$clock_0 = signal_select_336;
     assign state$threads$elapsed_0 = signal_select_55;
-    assign state$threads$target_0 = signal_select_312;
+    assign state$threads$target_0 = signal_select_320;
     assign state$threads$armed_0 = signal_select_97;
-    assign state$threads$sealed_0 = signal_select_388;
-    assign state$threads$next_valid_0 = signal_select_296;
-    assign state$threads$next_dur_0 = signal_select_288;
+    assign state$threads$sealed_0 = signal_select_396;
+    assign state$threads$next_valid_0 = signal_select_304;
+    assign state$threads$next_dur_0 = signal_select_296;
     assign state$threads$fresh_0 = signal_select_54;
     assign state$threads$relaxed_0 = signal_select_53;
-    assign state$threads$overrun_0 = signal_select_264;
+    assign state$threads$overrun_0 = signal_select_272;
     assign state$threads$ev_0 = signal_select_52;
     assign state$threads$snapshot_0 = signal_select_51;
-    assign state$threads$staged$value_0 = signal_select_240;
-    assign state$threads$staged$mask_0 = signal_select_232;
-    assign state$threads$staged$oe_0 = signal_select_224;
-    assign state$threads$staged$oe_mask_0 = signal_select_216;
-    assign state$threads$staged$clock_valid_0 = signal_select_208;
-    assign state$threads$staged$clock_0 = signal_select_200;
-    assign state$threads$staged$restart_0 = signal_select_192;
-    assign state$threads$enabled_1 = signal_select_479;
-    assign state$threads$halted_1 = signal_select_396;
-    assign state$threads$fault_1 = signal_select_375;
-    assign state$threads$pc_1 = signal_select_367;
-    assign state$threads$regs_0_1 = signal_select_359;
-    assign state$threads$regs_1_1 = signal_select_351;
-    assign state$threads$regs_2_1 = signal_select_343;
-    assign state$threads$regs_3_1 = signal_select_335;
-    assign state$threads$clock_1 = signal_select_327;
+    assign state$threads$staged$value_0 = signal_select_248;
+    assign state$threads$staged$mask_0 = signal_select_240;
+    assign state$threads$staged$oe_0 = signal_select_232;
+    assign state$threads$staged$oe_mask_0 = signal_select_224;
+    assign state$threads$staged$clock_valid_0 = signal_select_216;
+    assign state$threads$staged$clock_0 = signal_select_208;
+    assign state$threads$staged$restart_0 = signal_select_200;
+    assign state$threads$enabled_1 = signal_select_487;
+    assign state$threads$halted_1 = signal_select_404;
+    assign state$threads$fault_1 = signal_select_383;
+    assign state$threads$pc_1 = signal_select_375;
+    assign state$threads$regs_0_1 = signal_select_367;
+    assign state$threads$regs_1_1 = signal_select_359;
+    assign state$threads$regs_2_1 = signal_select_351;
+    assign state$threads$regs_3_1 = signal_select_343;
+    assign state$threads$clock_1 = signal_select_335;
     assign state$threads$elapsed_1 = signal_select_50;
-    assign state$threads$target_1 = signal_select_311;
+    assign state$threads$target_1 = signal_select_319;
     assign state$threads$armed_1 = signal_select_96;
-    assign state$threads$sealed_1 = signal_select_387;
-    assign state$threads$next_valid_1 = signal_select_295;
-    assign state$threads$next_dur_1 = signal_select_287;
+    assign state$threads$sealed_1 = signal_select_395;
+    assign state$threads$next_valid_1 = signal_select_303;
+    assign state$threads$next_dur_1 = signal_select_295;
     assign state$threads$fresh_1 = signal_select_49;
     assign state$threads$relaxed_1 = signal_select_48;
-    assign state$threads$overrun_1 = signal_select_263;
+    assign state$threads$overrun_1 = signal_select_271;
     assign state$threads$ev_1 = signal_select_47;
     assign state$threads$snapshot_1 = signal_select_46;
-    assign state$threads$staged$value_1 = signal_select_239;
-    assign state$threads$staged$mask_1 = signal_select_231;
-    assign state$threads$staged$oe_1 = signal_select_223;
-    assign state$threads$staged$oe_mask_1 = signal_select_215;
-    assign state$threads$staged$clock_valid_1 = signal_select_207;
-    assign state$threads$staged$clock_1 = signal_select_199;
-    assign state$threads$staged$restart_1 = signal_select_191;
-    assign state$threads$enabled_2 = signal_select_475;
-    assign state$threads$halted_2 = signal_select_395;
-    assign state$threads$fault_2 = signal_select_374;
-    assign state$threads$pc_2 = signal_select_366;
-    assign state$threads$regs_0_2 = signal_select_358;
-    assign state$threads$regs_1_2 = signal_select_350;
-    assign state$threads$regs_2_2 = signal_select_342;
-    assign state$threads$regs_3_2 = signal_select_334;
-    assign state$threads$clock_2 = signal_select_326;
+    assign state$threads$staged$value_1 = signal_select_247;
+    assign state$threads$staged$mask_1 = signal_select_239;
+    assign state$threads$staged$oe_1 = signal_select_231;
+    assign state$threads$staged$oe_mask_1 = signal_select_223;
+    assign state$threads$staged$clock_valid_1 = signal_select_215;
+    assign state$threads$staged$clock_1 = signal_select_207;
+    assign state$threads$staged$restart_1 = signal_select_199;
+    assign state$threads$enabled_2 = signal_select_483;
+    assign state$threads$halted_2 = signal_select_403;
+    assign state$threads$fault_2 = signal_select_382;
+    assign state$threads$pc_2 = signal_select_374;
+    assign state$threads$regs_0_2 = signal_select_366;
+    assign state$threads$regs_1_2 = signal_select_358;
+    assign state$threads$regs_2_2 = signal_select_350;
+    assign state$threads$regs_3_2 = signal_select_342;
+    assign state$threads$clock_2 = signal_select_334;
     assign state$threads$elapsed_2 = signal_select_45;
-    assign state$threads$target_2 = signal_select_310;
+    assign state$threads$target_2 = signal_select_318;
     assign state$threads$armed_2 = signal_select_95;
-    assign state$threads$sealed_2 = signal_select_386;
-    assign state$threads$next_valid_2 = signal_select_294;
-    assign state$threads$next_dur_2 = signal_select_286;
+    assign state$threads$sealed_2 = signal_select_394;
+    assign state$threads$next_valid_2 = signal_select_302;
+    assign state$threads$next_dur_2 = signal_select_294;
     assign state$threads$fresh_2 = signal_select_44;
     assign state$threads$relaxed_2 = signal_select_43;
-    assign state$threads$overrun_2 = signal_select_262;
+    assign state$threads$overrun_2 = signal_select_270;
     assign state$threads$ev_2 = signal_select_42;
     assign state$threads$snapshot_2 = signal_select_41;
-    assign state$threads$staged$value_2 = signal_select_238;
-    assign state$threads$staged$mask_2 = signal_select_230;
-    assign state$threads$staged$oe_2 = signal_select_222;
-    assign state$threads$staged$oe_mask_2 = signal_select_214;
-    assign state$threads$staged$clock_valid_2 = signal_select_206;
-    assign state$threads$staged$clock_2 = signal_select_198;
-    assign state$threads$staged$restart_2 = signal_select_190;
-    assign state$threads$enabled_3 = signal_select_412;
-    assign state$threads$halted_3 = signal_select_394;
-    assign state$threads$fault_3 = signal_select_373;
-    assign state$threads$pc_3 = signal_select_365;
-    assign state$threads$regs_0_3 = signal_select_357;
-    assign state$threads$regs_1_3 = signal_select_349;
-    assign state$threads$regs_2_3 = signal_select_341;
-    assign state$threads$regs_3_3 = signal_select_333;
-    assign state$threads$clock_3 = signal_select_325;
+    assign state$threads$staged$value_2 = signal_select_246;
+    assign state$threads$staged$mask_2 = signal_select_238;
+    assign state$threads$staged$oe_2 = signal_select_230;
+    assign state$threads$staged$oe_mask_2 = signal_select_222;
+    assign state$threads$staged$clock_valid_2 = signal_select_214;
+    assign state$threads$staged$clock_2 = signal_select_206;
+    assign state$threads$staged$restart_2 = signal_select_198;
+    assign state$threads$enabled_3 = signal_select_420;
+    assign state$threads$halted_3 = signal_select_402;
+    assign state$threads$fault_3 = signal_select_381;
+    assign state$threads$pc_3 = signal_select_373;
+    assign state$threads$regs_0_3 = signal_select_365;
+    assign state$threads$regs_1_3 = signal_select_357;
+    assign state$threads$regs_2_3 = signal_select_349;
+    assign state$threads$regs_3_3 = signal_select_341;
+    assign state$threads$clock_3 = signal_select_333;
     assign state$threads$elapsed_3 = signal_select_40;
-    assign state$threads$target_3 = signal_select_309;
+    assign state$threads$target_3 = signal_select_317;
     assign state$threads$armed_3 = signal_select_94;
-    assign state$threads$sealed_3 = signal_select_385;
-    assign state$threads$next_valid_3 = signal_select_293;
-    assign state$threads$next_dur_3 = signal_select_285;
+    assign state$threads$sealed_3 = signal_select_393;
+    assign state$threads$next_valid_3 = signal_select_301;
+    assign state$threads$next_dur_3 = signal_select_293;
     assign state$threads$fresh_3 = signal_select_39;
     assign state$threads$relaxed_3 = signal_select_38;
-    assign state$threads$overrun_3 = signal_select_261;
+    assign state$threads$overrun_3 = signal_select_269;
     assign state$threads$ev_3 = signal_select_37;
     assign state$threads$snapshot_3 = signal_select_36;
-    assign state$threads$staged$value_3 = signal_select_237;
-    assign state$threads$staged$mask_3 = signal_select_229;
-    assign state$threads$staged$oe_3 = signal_select_221;
-    assign state$threads$staged$oe_mask_3 = signal_select_213;
-    assign state$threads$staged$clock_valid_3 = signal_select_205;
-    assign state$threads$staged$clock_3 = signal_select_197;
-    assign state$threads$staged$restart_3 = signal_select_189;
-    assign state$threads$enabled_4 = signal_select_409;
-    assign state$threads$halted_4 = signal_select_393;
-    assign state$threads$fault_4 = signal_select_372;
-    assign state$threads$pc_4 = signal_select_364;
-    assign state$threads$regs_0_4 = signal_select_356;
-    assign state$threads$regs_1_4 = signal_select_348;
-    assign state$threads$regs_2_4 = signal_select_340;
-    assign state$threads$regs_3_4 = signal_select_332;
-    assign state$threads$clock_4 = signal_select_324;
+    assign state$threads$staged$value_3 = signal_select_245;
+    assign state$threads$staged$mask_3 = signal_select_237;
+    assign state$threads$staged$oe_3 = signal_select_229;
+    assign state$threads$staged$oe_mask_3 = signal_select_221;
+    assign state$threads$staged$clock_valid_3 = signal_select_213;
+    assign state$threads$staged$clock_3 = signal_select_205;
+    assign state$threads$staged$restart_3 = signal_select_197;
+    assign state$threads$enabled_4 = signal_select_417;
+    assign state$threads$halted_4 = signal_select_401;
+    assign state$threads$fault_4 = signal_select_380;
+    assign state$threads$pc_4 = signal_select_372;
+    assign state$threads$regs_0_4 = signal_select_364;
+    assign state$threads$regs_1_4 = signal_select_356;
+    assign state$threads$regs_2_4 = signal_select_348;
+    assign state$threads$regs_3_4 = signal_select_340;
+    assign state$threads$clock_4 = signal_select_332;
     assign state$threads$elapsed_4 = signal_select_35;
-    assign state$threads$target_4 = signal_select_308;
+    assign state$threads$target_4 = signal_select_316;
     assign state$threads$armed_4 = signal_select_93;
-    assign state$threads$sealed_4 = signal_select_384;
-    assign state$threads$next_valid_4 = signal_select_292;
-    assign state$threads$next_dur_4 = signal_select_284;
+    assign state$threads$sealed_4 = signal_select_392;
+    assign state$threads$next_valid_4 = signal_select_300;
+    assign state$threads$next_dur_4 = signal_select_292;
     assign state$threads$fresh_4 = signal_select_34;
     assign state$threads$relaxed_4 = signal_select_33;
-    assign state$threads$overrun_4 = signal_select_260;
+    assign state$threads$overrun_4 = signal_select_268;
     assign state$threads$ev_4 = signal_select_32;
     assign state$threads$snapshot_4 = signal_select_31;
-    assign state$threads$staged$value_4 = signal_select_236;
-    assign state$threads$staged$mask_4 = signal_select_228;
-    assign state$threads$staged$oe_4 = signal_select_220;
-    assign state$threads$staged$oe_mask_4 = signal_select_212;
-    assign state$threads$staged$clock_valid_4 = signal_select_204;
-    assign state$threads$staged$clock_4 = signal_select_196;
-    assign state$threads$staged$restart_4 = signal_select_188;
-    assign state$threads$enabled_5 = signal_select_406;
-    assign state$threads$halted_5 = signal_select_392;
-    assign state$threads$fault_5 = signal_select_371;
-    assign state$threads$pc_5 = signal_select_363;
-    assign state$threads$regs_0_5 = signal_select_355;
-    assign state$threads$regs_1_5 = signal_select_347;
-    assign state$threads$regs_2_5 = signal_select_339;
-    assign state$threads$regs_3_5 = signal_select_331;
-    assign state$threads$clock_5 = signal_select_323;
+    assign state$threads$staged$value_4 = signal_select_244;
+    assign state$threads$staged$mask_4 = signal_select_236;
+    assign state$threads$staged$oe_4 = signal_select_228;
+    assign state$threads$staged$oe_mask_4 = signal_select_220;
+    assign state$threads$staged$clock_valid_4 = signal_select_212;
+    assign state$threads$staged$clock_4 = signal_select_204;
+    assign state$threads$staged$restart_4 = signal_select_196;
+    assign state$threads$enabled_5 = signal_select_414;
+    assign state$threads$halted_5 = signal_select_400;
+    assign state$threads$fault_5 = signal_select_379;
+    assign state$threads$pc_5 = signal_select_371;
+    assign state$threads$regs_0_5 = signal_select_363;
+    assign state$threads$regs_1_5 = signal_select_355;
+    assign state$threads$regs_2_5 = signal_select_347;
+    assign state$threads$regs_3_5 = signal_select_339;
+    assign state$threads$clock_5 = signal_select_331;
     assign state$threads$elapsed_5 = signal_select_30;
-    assign state$threads$target_5 = signal_select_307;
+    assign state$threads$target_5 = signal_select_315;
     assign state$threads$armed_5 = signal_select_92;
-    assign state$threads$sealed_5 = signal_select_383;
-    assign state$threads$next_valid_5 = signal_select_291;
-    assign state$threads$next_dur_5 = signal_select_283;
+    assign state$threads$sealed_5 = signal_select_391;
+    assign state$threads$next_valid_5 = signal_select_299;
+    assign state$threads$next_dur_5 = signal_select_291;
     assign state$threads$fresh_5 = signal_select_29;
     assign state$threads$relaxed_5 = signal_select_28;
-    assign state$threads$overrun_5 = signal_select_259;
+    assign state$threads$overrun_5 = signal_select_267;
     assign state$threads$ev_5 = signal_select_27;
     assign state$threads$snapshot_5 = signal_select_26;
-    assign state$threads$staged$value_5 = signal_select_235;
-    assign state$threads$staged$mask_5 = signal_select_227;
-    assign state$threads$staged$oe_5 = signal_select_219;
-    assign state$threads$staged$oe_mask_5 = signal_select_211;
-    assign state$threads$staged$clock_valid_5 = signal_select_203;
-    assign state$threads$staged$clock_5 = signal_select_195;
-    assign state$threads$staged$restart_5 = signal_select_187;
-    assign state$threads$enabled_6 = signal_select_403;
-    assign state$threads$halted_6 = signal_select_391;
-    assign state$threads$fault_6 = signal_select_370;
-    assign state$threads$pc_6 = signal_select_362;
-    assign state$threads$regs_0_6 = signal_select_354;
-    assign state$threads$regs_1_6 = signal_select_346;
-    assign state$threads$regs_2_6 = signal_select_338;
-    assign state$threads$regs_3_6 = signal_select_330;
-    assign state$threads$clock_6 = signal_select_322;
+    assign state$threads$staged$value_5 = signal_select_243;
+    assign state$threads$staged$mask_5 = signal_select_235;
+    assign state$threads$staged$oe_5 = signal_select_227;
+    assign state$threads$staged$oe_mask_5 = signal_select_219;
+    assign state$threads$staged$clock_valid_5 = signal_select_211;
+    assign state$threads$staged$clock_5 = signal_select_203;
+    assign state$threads$staged$restart_5 = signal_select_195;
+    assign state$threads$enabled_6 = signal_select_411;
+    assign state$threads$halted_6 = signal_select_399;
+    assign state$threads$fault_6 = signal_select_378;
+    assign state$threads$pc_6 = signal_select_370;
+    assign state$threads$regs_0_6 = signal_select_362;
+    assign state$threads$regs_1_6 = signal_select_354;
+    assign state$threads$regs_2_6 = signal_select_346;
+    assign state$threads$regs_3_6 = signal_select_338;
+    assign state$threads$clock_6 = signal_select_330;
     assign state$threads$elapsed_6 = signal_select_25;
-    assign state$threads$target_6 = signal_select_306;
+    assign state$threads$target_6 = signal_select_314;
     assign state$threads$armed_6 = signal_select_91;
-    assign state$threads$sealed_6 = signal_select_382;
-    assign state$threads$next_valid_6 = signal_select_290;
-    assign state$threads$next_dur_6 = signal_select_282;
+    assign state$threads$sealed_6 = signal_select_390;
+    assign state$threads$next_valid_6 = signal_select_298;
+    assign state$threads$next_dur_6 = signal_select_290;
     assign state$threads$fresh_6 = signal_select_24;
     assign state$threads$relaxed_6 = signal_select_23;
-    assign state$threads$overrun_6 = signal_select_258;
+    assign state$threads$overrun_6 = signal_select_266;
     assign state$threads$ev_6 = signal_select_22;
     assign state$threads$snapshot_6 = signal_select_21;
-    assign state$threads$staged$value_6 = signal_select_234;
-    assign state$threads$staged$mask_6 = signal_select_226;
-    assign state$threads$staged$oe_6 = signal_select_218;
-    assign state$threads$staged$oe_mask_6 = signal_select_210;
-    assign state$threads$staged$clock_valid_6 = signal_select_202;
-    assign state$threads$staged$clock_6 = signal_select_194;
-    assign state$threads$staged$restart_6 = signal_select_186;
-    assign state$threads$enabled_7 = signal_select_400;
-    assign state$threads$halted_7 = signal_select_390;
-    assign state$threads$fault_7 = signal_select_369;
-    assign state$threads$pc_7 = signal_select_361;
-    assign state$threads$regs_0_7 = signal_select_353;
-    assign state$threads$regs_1_7 = signal_select_345;
-    assign state$threads$regs_2_7 = signal_select_337;
-    assign state$threads$regs_3_7 = signal_select_329;
-    assign state$threads$clock_7 = signal_select_321;
+    assign state$threads$staged$value_6 = signal_select_242;
+    assign state$threads$staged$mask_6 = signal_select_234;
+    assign state$threads$staged$oe_6 = signal_select_226;
+    assign state$threads$staged$oe_mask_6 = signal_select_218;
+    assign state$threads$staged$clock_valid_6 = signal_select_210;
+    assign state$threads$staged$clock_6 = signal_select_202;
+    assign state$threads$staged$restart_6 = signal_select_194;
+    assign state$threads$enabled_7 = signal_select_408;
+    assign state$threads$halted_7 = signal_select_398;
+    assign state$threads$fault_7 = signal_select_377;
+    assign state$threads$pc_7 = signal_select_369;
+    assign state$threads$regs_0_7 = signal_select_361;
+    assign state$threads$regs_1_7 = signal_select_353;
+    assign state$threads$regs_2_7 = signal_select_345;
+    assign state$threads$regs_3_7 = signal_select_337;
+    assign state$threads$clock_7 = signal_select_329;
     assign state$threads$elapsed_7 = signal_select_20;
-    assign state$threads$target_7 = signal_select_305;
+    assign state$threads$target_7 = signal_select_313;
     assign state$threads$armed_7 = signal_select_90;
-    assign state$threads$sealed_7 = signal_select_381;
-    assign state$threads$next_valid_7 = signal_select_289;
-    assign state$threads$next_dur_7 = signal_select_281;
+    assign state$threads$sealed_7 = signal_select_389;
+    assign state$threads$next_valid_7 = signal_select_297;
+    assign state$threads$next_dur_7 = signal_select_289;
     assign state$threads$fresh_7 = signal_select_19;
     assign state$threads$relaxed_7 = signal_select_18;
-    assign state$threads$overrun_7 = signal_select_257;
+    assign state$threads$overrun_7 = signal_select_265;
     assign state$threads$ev_7 = signal_select_17;
     assign state$threads$snapshot_7 = signal_select_16;
-    assign state$threads$staged$value_7 = signal_select_233;
-    assign state$threads$staged$mask_7 = signal_select_225;
-    assign state$threads$staged$oe_7 = signal_select_217;
-    assign state$threads$staged$oe_mask_7 = signal_select_209;
-    assign state$threads$staged$clock_valid_7 = signal_select_201;
-    assign state$threads$staged$clock_7 = signal_select_193;
-    assign state$threads$staged$restart_7 = signal_select_185;
+    assign state$threads$staged$value_7 = signal_select_241;
+    assign state$threads$staged$mask_7 = signal_select_233;
+    assign state$threads$staged$oe_7 = signal_select_225;
+    assign state$threads$staged$oe_mask_7 = signal_select_217;
+    assign state$threads$staged$clock_valid_7 = signal_select_209;
+    assign state$threads$staged$clock_7 = signal_select_201;
+    assign state$threads$staged$restart_7 = signal_select_193;
     assign state$to_thread_count_0 = signal_select_15;
     assign state$to_thread_count_1 = signal_select_14;
     assign state$to_thread_count_2 = signal_select_13;

@@ -85,6 +85,32 @@ let%expect_test "a thread that cannot keep up is marked late, and its changes la
   [%expect {| ((cycles_between_changes (32 32 32 32 32)) (late (0))) |}]
 ;;
 
+let%expect_test "a thread that gets there in the very cycle of its deadline is on time" =
+  (* A tick is one cycle. With every slot, the two instructions of the loop take 4 cycles,
+     so a duration of 4 is the shortest the thread can keep: it then finishes each instant
+     in the cycle of its deadline, never earlier. *)
+  let run duration =
+    let source = String.substr_replace_all toggle ~pattern:"for 10" ~with_:[%string "for %{duration#Int}"] in
+    let model = start ~clock_period:1 source in
+    let trace = run model ~cycles:200 ~pins:(fun () -> 0) in
+    print_s
+      [%message
+        ""
+          (duration : int)
+          ~cycles_between_changes:
+            (List.dedup_and_sort ~compare:Int.compare (intervals (changes trace ~pin:0)) : int list)
+          ~late:(overruns model : int list)]
+  in
+  run 5;
+  [%expect {| ((duration 5) (cycles_between_changes (5)) (late ())) |}];
+  run 4;
+  [%expect {| ((duration 4) (cycles_between_changes (4)) (late ())) |}];
+  (* One cycle fewer cannot be kept: the changes come every 4 cycles, and the thread is
+     marked late. *)
+  run 3;
+  [%expect {| ((duration 3) (cycles_between_changes (4)) (late (0))) |}]
+;;
+
 let%expect_test "an input is read as it was on the deadline, not when the instruction runs" =
   let source =
     {|

@@ -17,6 +17,7 @@ module I = struct
     ; open_drain : 'a [@bits bidirectional_bits]
     ; cfg_rdata : 'a [@bits word_bits]
     ; cfg_busy : 'a (** the host is using the configuration space in this cycle *)
+    ; deadline_now : 'a (** the thread's deadline is this very cycle *)
     ; pull_data : 'a [@bits word_bits] (** the next word from the host *)
     ; pull_empty : 'a
     ; push_full : 'a
@@ -299,7 +300,7 @@ let create scope (i : _ I.t) : _ O.t =
   (* No deadline is pending: it has passed, or the timebase is fresh. Whatever is staged
      is applied now. *)
   let%hw commit_now = has_duration &: ~:(th.armed) in
-  let late = ~:fresh &: ~:staged_is_empty in
+  let late = ~:fresh &: ~:(i.deadline_now) &: ~:staged_is_empty in
   let missed = ~:fresh &: (duration <>:. 0) &: (elapsed >=: duration) in
   let executed =
     { th with

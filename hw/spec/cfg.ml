@@ -43,7 +43,9 @@ module Clock_ctrl = struct
   module On_edge = struct
     type t =
       | Ignore
-      | Resync (** set the count to the phase register, without ticking *)
+      | Resync
+      (** set the count to the phase register, without ticking: an edge in the very cycle
+          of a tick drops that tick *)
       | Tick (** tick now and restart the count *)
     [@@deriving sexp_of, compare, equal, enumerate]
   end

@@ -155,7 +155,7 @@ let%expect_test "how fast it can go" =
         ~thread_has_every_slot:(2 * fastest every_slot : int)
         ~thread_has_one_slot_in_eight:(2 * fastest one_slot_in_eight : int)];
   [%expect {|
-    ("fastest SPI clock, in chip clock cycles per bit" (thread_has_every_slot 18)
-     (thread_has_one_slot_in_eight 66))
+    ("fastest SPI clock, in chip clock cycles per bit" (thread_has_every_slot 14)
+     (thread_has_one_slot_in_eight 60))
     |}]
 ;;

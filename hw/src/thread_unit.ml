@@ -31,6 +31,9 @@ module O = struct
     (** the state after this cycle's deadline step, which is what an instruction
         executing in this cycle sees *)
     ; commit : 'a (** the changes in [state.staged] are applied in this cycle *)
+    ; deadline_now : 'a
+    (** the deadline is this cycle and the thread has not finished its instant: an
+        instruction that finishes it in this cycle is still on time *)
     }
   [@@deriving hardcaml]
 end
@@ -76,7 +79,7 @@ let create
     Thread.Of_signal.mux2 host_write (Thread.Of_signal.mux2 host_run started stopped) stepped
   in
   Thread.Of_signal.assign q (Thread.Of_signal.reg spec ~reset_to:Thread.reset_value next);
-  { state = q; after_deadline; commit }
+  { state = q; after_deadline; commit; deadline_now = deadline &: ~:(q.sealed) }
 ;;
 
 let hierarchical ?instance scope =

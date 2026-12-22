@@ -66,7 +66,9 @@ let create scope ({ clocking; pin_in; rise; fall; restart; write; write_reg; wri
          @@ mux2 wrap (zero word_bits)
          @@ mux2 advance (count +:. 1) count);
   let%hw capture = reg spec ~enable:(edge_tick |: resync) count in
-  { tick = wrap |: edge_tick
+  (* An edge that re-aligns the clock does not tick, even in the cycle in which the count
+     would have wrapped. *)
+  { tick = (wrap &: ~:resync) |: edge_tick
   ; tick_from_edge = edge_tick
   ; state = { limit; ctrl; phase; count; capture }
   }

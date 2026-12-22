@@ -248,6 +248,8 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
        ; open_drain
        ; cfg_rdata
        ; cfg_busy = host_cfg
+       ; deadline_now =
+           mux ex_thread (List.map threads ~f:(fun thread -> thread.deadline_now))
        ; pull_data =
            mux ex_thread (List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.head))
        ; pull_empty =

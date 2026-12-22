@@ -198,6 +198,43 @@ loop:   set   uio1, t    for 1
   [%expect {| (tick_cycles (1 99 199 299 372 472 572 672 747 847 947 1047)) |}]
 ;;
 
+let%expect_test "an edge that re-aligns a clock in the very cycle of a tick drops that tick" =
+  (* As above: ticks every 100 cycles, and a falling edge moves the next tick to 40 cycles
+     after it. The clock would tick on cycle 399, and the edge reaches it one cycle
+     earlier, in that very cycle, or one cycle later. A receiver that samples a line on
+     each tick, and re-aligns on the line's edges, must not sample twice around one
+     edge. *)
+  let run ~falling_edge =
+    let _, trace, _ =
+      run_and_collect
+        ~source:{|
+loop:   set   uio1, t    for 1
+        jmp   loop
+|}
+        ~configure:(fun model ->
+          Model.configure_clock
+            model
+            ~clock:0
+            ~period:100
+            ~phase:60
+            { system with on_edge = Resync; polarity = Falling; pin = ui 0 })
+        ~pins:(fun cycle ->
+          Bool.to_int (pulses ~falling_edges:[ falling_edge ] ~low:10 cycle) lsl ui 0)
+        ~cycles:700
+    in
+    let ticks = List.filter (changes trace ~pin:1) ~f:(fun cycle -> cycle > 250) in
+    print_s [%message "" (falling_edge : int) (ticks : int list)]
+  in
+  run ~falling_edge:396;
+  [%expect {| ((falling_edge 396) (ticks (299 438 538 638))) |}];
+  (* In the very cycle: the tick on 399 is dropped. *)
+  run ~falling_edge:397;
+  [%expect {| ((falling_edge 397) (ticks (299 439 539 639))) |}];
+  (* One cycle later the tick has already happened, and the next comes 41 cycles after it. *)
+  run ~falling_edge:398;
+  [%expect {| ((falling_edge 398) (ticks (299 399 440 540 640))) |}]
+;;
+
 let%expect_test "a thread that cannot keep up is flagged" =
   let model = Model.create () in
   load model (program "uart_tx.s");

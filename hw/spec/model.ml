@@ -16,7 +16,9 @@
    - An instruction that looks at pins waits for the deadline first, and sees the sample
      taken on it.
    - A thread that reaches the end of an instant after its deadline has passed is late:
-     its staged changes are applied at once and its [overrun] flag is set.
+     its staged changes are applied at once and its [overrun] flag is set. An instant
+     that ends in the deadline's own cycle is on time: its changes land on that cycle
+     all the same.
    - [rebase], and starting a thread, make the next commit "fresh": it happens at once,
      is not late, and time is counted from it. *)
 
@@ -83,10 +85,17 @@ module Clock = struct
     let capture = if edge_tick || resync then t.count else t.capture in
     if ctrl.enable && not gate_open then note "clock: held by its gate";
     if advance && not counts_system then note "clock: counted a pin edge";
-    if wrap && not edge_tick then note "clock: tick";
+    (* An edge that re-aligns the clock does not tick, even in the cycle in which the
+       count would have wrapped: the tick comes where the new count puts it. *)
+    let wrap_tick = wrap && not resync in
+    if wrap_tick && not edge_tick then note "clock: tick";
     if edge_tick then note "clock: tick forced by a pin edge";
     if resync then note "clock: re-aligned by a pin edge";
-    { next = { t with count; capture }; tick = wrap || edge_tick; tick_from_edge = edge_tick }
+    if resync && wrap then note "clock: re-aligned in the cycle of a tick, which is dropped";
+    { next = { t with count; capture }
+    ; tick = wrap_tick || edge_tick
+    ; tick_from_edge = edge_tick
+    }
   ;;
 end
 
@@ -125,7 +134,7 @@ module Thread = struct
     (** if the thread misses the pending deadline, time restarts instead of the thread
         being late *)
     ; overrun : bool (** the thread was late at least once *)
-    ; ev : bool (** the tick that made the last deadline came from a pin edge *)
+    ; ev : bool (** the tick that made the last deadline was forced by a pin edge *)
     ; snapshot : int (** the input pins as they were on the last deadline *)
     ; staged : Staged.t
     }
@@ -310,10 +319,11 @@ let stage_pin t (staged : Staged.t) ~pin (level : Level.t) : Staged.t =
 
 (** Runs the instruction in the execute stage for thread [index]. [th] is the thread
     after this cycle's [Thread.deadline_step], so the instruction sees a deadline that
-    falls in this very cycle. [cfg_busy] says that the host is using the configuration
-    space in this cycle. Returns the thread's next state, the changes it commits in this
-    cycle if any, and a configuration write if it makes one. *)
-let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
+    falls in this very cycle; [deadline_now] says that one did. [cfg_busy] says that the
+    host is using the configuration space in this cycle. Returns the thread's next state,
+    the changes it commits in this cycle if any, and a configuration write if it makes
+    one. *)
+let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur } : Isa.t) =
   if Op.needs_snapshot op && th.armed
   then (
     (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
@@ -448,8 +458,8 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
         { th' with sealed = true; next_valid = true; next_dur = d }, commit, !cfg_write
       | Some d ->
         (* No deadline is pending: it has passed, or the timebase is fresh. Whatever is
-           staged is applied now. *)
-        let late = (not th'.fresh) && not (Staged.is_empty th'.staged) in
+           staged is applied now. If the deadline is this very cycle, now is on time. *)
+        let late = (not th'.fresh) && (not deadline_now) && not (Staged.is_empty th'.staged) in
         let missed = (not th'.fresh) && d <> 0 && th'.elapsed >= d in
         let restart_time = th'.fresh || missed in
         let fresh = th'.fresh in
@@ -462,6 +472,8 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ({ op; dur } : Isa.t) =
            then "duration: late with changes staged"
            else if missed
            then "duration: a whole duration behind"
+           else if deadline_now && not (Staged.is_empty th'.staged)
+           then "duration: just in time, in the deadline's own cycle"
            else "duration: deadline passed, nothing lost");
         let th', commit' = Thread.take_staged th' in
         ( { th' with
@@ -637,10 +649,18 @@ let step_host t ~pins ~(host : Host.Op.t option) =
       if (not before.enabled) || before.halted || before.sealed
       then None
       else (
-        if before.armed && not threads.(index).armed
-        then note "execute: in the very cycle of the thread's deadline";
+        (* The thread is not sealed, so only its deadline can have disarmed it. *)
+        let deadline_now = before.armed && not threads.(index).armed in
+        if deadline_now then note "execute: in the very cycle of the thread's deadline";
         let th, commit, cfg =
-          execute t ~index ~th:threads.(index) ~pin_in ~cfg_busy (Isa.decode t.ex_instr)
+          execute
+            t
+            ~index
+            ~th:threads.(index)
+            ~pin_in
+            ~cfg_busy
+            ~deadline_now
+            (Isa.decode t.ex_instr)
         in
         threads.(index) <- th;
         Option.iter commit ~f:(fun commit -> commits := (index, commit) :: !commits);
