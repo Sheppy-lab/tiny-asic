@@ -566,6 +566,83 @@ The same program runs on the hardware description next to the model, and through
 real SPI link in the chip-level simulation, which GitHub repeats on the gates of the
 finished layout.
 
+## The moves the programs are made of
+
+The programs above are put together from a few moves, each of two to five instructions.
+
+**A bit of exact length.** A duration on the instruction that changes the pin.
+
+```
+        out   TX, 1      for 1    ; uart_tx.s: one tick is one bit
+```
+
+**Sleep until an edge, then count from it.** A clock object that ticks on the pin's
+edge wakes the thread, and `use ..., restart` starts another clock counting from that
+same cycle.
+
+```
+        use   EDGE
+        rebase
+        nop              for 1    ; uart_rx.s: sleep until the start bit's edge
+        use   HALF, restart       ; half bit times, counted from the edge
+        li    x, 8       for 3    ; one and a half bits on: the middle of the first bit
+```
+
+**Look at a pin at exact moments.** A look (`in`, `jpin`, `jnpin`) sees the pins as they
+were on the deadline, and a duration on the look itself sets the next deadline.
+
+```
+bit:    in    RX, 1      for 2    ; uart_rx.s: a sample every bit time
+low:    jnpin WIRE, low  for 2    ; onewire_sensor.s: every 2 us, has the master let go?
+```
+
+**Wait for an edge, but not for ever.** A clock object can tick on an edge and also by
+itself when none has come for a set time. `jev` tells which it was.
+
+```
+quiet:  nop              for 1    ; dali_lamp.s: until the bus has been still for a bit
+        jev   quiet               ;   time and a half
+```
+
+**Answer an edge within a few cycles.** Give the answer to `out` before the edge comes
+and sleep on a clock that ticks on it. The hardware changes the pin on the tick: 3
+cycles after the edge in `onewire_sensor.s`.
+
+**A pin held for a length of time.** A clock object that counts only while the pin is
+low, and starts again at each falling edge, ticks when the pin has been low for that
+long and at no other time: the reset pulse in `onewire_sensor.s`.
+
+**Do something on a deadline with an instruction that does not wait.** `cfgw`, `st`,
+`push`, `start` and `stop` run as soon as the thread gets to them. A look in front of
+them makes the thread wait for the deadline first.
+
+```
+        nop              for 16   ; ir_remote.s: 9 ms of light,
+        jev   dark                ;   and when they are over
+dark:   li    y, 0
+        cfgw  CARRIER.out, y      ;   the carrier goes off
+```
+
+**Begin at a moment nobody chose.** After a wait for the host or for a pin, `rebase`
+starts time again, and `use ..., restart` puts the first tick a whole period away.
+
+```
+        use   Q, restart          ; ps2_keyboard.s: quarters of a clock period, from now
+        rebase
+```
+
+**One thread switches another.** `start` and `stop`: chip select in `spi_memory.s`,
+START and STOP in `i2c_memory.s`, the reset pulse in `onewire_sensor.s`, the trigger in
+`logic_analyser.s`. The thread that is interrupted has no code for it.
+
+**A checksum without code.** A CRC object follows the bits a thread shifts in or out:
+CRC-16 in `uart_tx_crc.s` and `usb_device.s`, CRC-15 in `can_node.s`, CRC-8 in
+`onewire_sensor.s`, and with the polynomial 1 a parity bit in `ps2_keyboard.s`.
+
+**Bytes from thread to thread.** Memory cells: two rings of 16 in `uart_spi_bridge.s`,
+a frame for the sending thread in `can_node.s`, a ring of 256 samples in
+`logic_analyser.s`.
+
 ## How fast
 
 The chip's clock is 50 MHz and a thread runs at most one instruction every two cycles,
