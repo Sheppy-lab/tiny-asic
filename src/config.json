@@ -128,6 +128,12 @@
   "//": "what powers it.",
   "ERROR_ON_ILLEGAL_OVERLAPS": 0,
 
+  "//": "OpenROAD's IR drop report also takes those stripes for shorts where they cross the gap",
+  "//": "between a block's two supply rails (PSM-0043), and stops the flow. It does so here and on",
+  "//": "Tiny Tapeout's own example of the block. The blocks' power connections are checked by LVS,",
+  "//": "and the finished layout by the precheck's KLayout rule deck.",
+  "RUN_IRDROP_REPORT": 0,
+
   "//": "Configuration docs: https://librelane.readthedocs.io/en/latest/reference/configuration.html",
 
   "//": "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!",

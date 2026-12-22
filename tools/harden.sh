@@ -14,12 +14,6 @@
 #   tools/harden.sh run     copy the project and lay it out (this checkout is never touched)
 #   tools/harden.sh         setup (if needed) followed by run
 #
-# One step of CI's flow is switched off here, in the COPIED src/config.json: the IR drop report.
-# The OpenROAD in nixpkgs is newer than the one in CI's LibreLane image, and its power grid check
-# takes the stripes that cross the memory blocks for shorts (PSM-0043) and stops the flow, on
-# Tiny Tapeout's own example of the block too. The blocks' power connections are still checked
-# here by LVS.
-#
 # Environment overrides: TT_HARDEN_HOME (where everything is installed and run; default
 # ~/.cache/tt-harden), SRC_PROJECT (project to copy from; default this checkout), PROJECT (working
 # copy; a second copy lets two runs coexist), TT_TOOLS_SRC (a local clone of tt-support-tools to
@@ -157,10 +151,6 @@ run() {
   rsync -a --delete --exclude '/tt/' --exclude '/runs/' --exclude '_build/' --exclude '/tt_submission/' \
     --exclude '/test/sim_build/' "$SRC_PROJECT/" "$PROJECT/"
   cd "$PROJECT"
-
-  log "setting \"RUN_IRDROP_REPORT\": 0 in the copied src/config.json (see the top of this file)"
-  sed -i '0,/^{/s//{\n  "RUN_IRDROP_REPORT": 0,/' src/config.json
-  grep -n '"RUN_IRDROP_REPORT"' src/config.json
 
   # tt_tool.py --create-user-config reads the ports with yowasp-yosys, whose WASI sandbox mounts its
   # own temp dir over /tmp. A project that lives under /tmp is therefore invisible to it unless it is
