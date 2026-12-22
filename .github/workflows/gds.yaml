@@ -26,6 +26,25 @@ jobs:
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
+      # The layout's reports are kept with the run as a download. This prints the part that
+      # says whether the layout meets timing, and by how much, where the log shows it.
+      - name: Timing report
+        if: always()
+        run: |
+          sta=$(ls -d runs/wokwi/*-openroad-stapostpnr 2>/dev/null | tail -1)
+          if [ -z "$sta" ]; then echo "No timing report: the layout stopped before it."; exit 0; fi
+          cat "$sta/summary.rpt"
+          for corner in nom_fast_1p32V_m40C nom_typ_1p20V_25C nom_slow_1p08V_125C; do
+            for kind in min max; do
+              echo "== $corner, $kind: paths with less than 0.15 ns to spare (slack, from, to)"
+              awk '/^Startpoint/ {from = $2} /^Endpoint/ {to = $2}
+                   /slack \(/ {if ($1 < 0.15) print $1, from, to}' "$sta/$corner/$kind.rpt" | head -400
+            done
+            echo "== $corner: the three worst hold paths"
+            awk '/^Startpoint/ {n++} n >= 1 && n <= 3' "$sta/$corner/min.rpt"
+            cat "$sta/$corner/skew.min.rpt"
+          done
+
   precheck:
     needs: gds
     runs-on: ubuntu-26.04
