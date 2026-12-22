@@ -1,0 +1,184 @@
+# Verification
+
+The chip cannot be changed once it is made, so most of the work in this project is
+checking. This page says what is checked, how, what the checks found, and what they
+do not cover.
+
+## The method: one definition, checked four ways
+
+`hw/spec/model.ml` is a plain OCaml program that says what every register of the
+machine holds after every clock cycle. It is the definition of the machine: the
+reference documents describe it, the assembler targets it, and the hardware has to
+match it. Everything else is compared with it.
+
+| Level | What runs | Compared with | Tests |
+| --- | --- | --- | --- |
+| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 83, in `hw/spec_test/` |
+| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 14, in `hw/test/` |
+| 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 9, in `test/test.py` |
+| 4. The layout | The netlist of placed and routed cells, through the pins | The same 9 tests | on GitHub, after each layout |
+
+Run them with `make test` (levels 1 to 3). GitHub runs all four on every push.
+
+The levels answer different questions. Level 1 asks whether the machine as defined can
+do a protocol at all, and whether its rules for time say what they should. Level 2
+asks whether the circuit is that machine. Levels 3 and 4 ask whether what is sent to
+be made is still that circuit.
+
+## Level 1: is the machine right?
+
+**The rules for time, one small test each** (`test_timing.ml`, `test_clocks.ml`).
+What happens to a thread that is early, exactly on time, one cycle late, a whole
+duration late; an edge that arrives in the cycle a clock ticks; a clock that is
+restarted while a thread waits on it. These are the cases where a wrong rule gives a
+protocol that works on the bench and fails once a day.
+
+**Each example program, against a model of the other side.** The models are written
+from the protocols' specifications, apart from the programs, and check timing as well
+as data:
+
+| Program | The other side, and what it checks |
+| --- | --- |
+| UART | Measures every bit that is sent; the waveform must be the same under every schedule; a receiving thread wired to the sending one |
+| UART that finds the speed | Senders from 1,200 to a million baud; a sender whose clock drifts; a sender that changes speed |
+| SPI master | A device that answers; the fastest clock at which every byte is right and no thread is late |
+| I2C master | A device that holds the clock low; an address nobody answers |
+| 1-Wire master | A temperature sensor: its serial number, its temperature and their CRC; an empty bus |
+| LED driver | Measures the length of every bit, with a fast host and with a slow one |
+| VGA | Measures every sync pulse and every line, and prints the picture |
+| USB device | A model of a PC's port: reset, the requests a PC makes to find a keyboard, bad checksums, packets for other devices, clocks 1.75 % apart, jitter |
+| SPI memory | A master that also gives up half way through a byte |
+| I2C memory | A master that also sends STOP and START in the middle of a byte |
+
+**Checksums against published values** (`test_crc.ml`). The CRC objects compute nine
+CRCs whose results for the text `123456789` are published, among them USB's two,
+CAN's and the ones on SD cards.
+
+**The assembler** (`test_isa.ml`). Random instructions are encoded, decoded and
+printed, and what is printed is assembled again: each step must give back what the
+one before started with.
+
+## Level 2: is the circuit that machine?
+
+The hardware description's registers are records with the same fields as the model's.
+A test harness (`hw/test/lockstep.ml`) gives both the same pin levels and the same
+accesses from the host in every cycle, and stops at the first cycle in which any
+register differs, naming the register.
+
+**Random programs** (`test_random.ml`). 60 runs of 4,000 cycles. Each run has random
+programs on all eight threads, random clock settings, random levels on the pins and a
+host that reads and writes random registers at random moments. The generator is
+tilted towards collisions: threads write the clock objects other threads are waiting
+on, the host restarts threads in the middle of instructions.
+
+A random test is only as good as what it happens to reach. So the model notes each
+interesting thing it does, 76 kinds in all, and the test prints how often each
+happened:
+
+```
+deadline: on time, the next duration starts      6242
+duration: just in time, in the deadline's own cycle      98
+clock: re-aligned in the cycle of a tick, which is dropped   17819
+crc: a bit from a thread lost to the host's write       2
+fetch: dropped, a thread restarts or stops the thread      47
+```
+
+A line that reads 0 is a case no test reaches. There are none. The table is part of
+the test's expected output, so a change that makes a case unreachable shows up as a
+failed test.
+
+**Every instruction word** (`test_decode.ml`). Every opcode with every function code,
+defined or not, through hardware and model: 2,048 words, 500 of which are no
+instruction. Such a word must stop its thread with the fault flag and change nothing
+else.
+
+**Whole programs** (`test_lockstep.ml`, `test_together.ml`, `test_usb_hw.ml`,
+`test_memory_chips_hw.ml`). The example programs run on the hardware next to the
+model, with the same models of the other side as at level 1: UART, SPI, I2C and the
+LEDs, then all of those at once on one chip, then the USB device being found by its
+PC, then the SPI and I2C memories.
+
+**The SPI link** (`test_chip.ml`). Random transactions at random clock speeds,
+including ones that are cut off in the middle.
+
+## Levels 3 and 4: is what gets made that circuit?
+
+`test/test.py` talks to the chip only through its pins, as the microcontroller on the
+demo board will: it loads programs over SPI and watches the pins. It runs on the
+generated Verilog with IHP's own simulation model of the memory blocks, which the
+OCaml tests do not have. Nine tests: a UART transmission measured bit by bit, CRC
+objects with a clock that drives a pin, FIFOs, the program memory read back in
+full, memory cells in the flip-flops and in the blocks, the USB device answering the
+packets a PC sends, and the SPI memory.
+
+On GitHub the same tests run again on the netlist that comes out of the layout, with
+the cells' real simulation models (`gds.yaml`). That catches what synthesis or layout
+could break and what an RTL simulation cannot see, such as a register without a reset.
+
+**With the memory blocks dead.** The tests run once more with the blocks replaced by
+ones that give only unknown values. Programs in the first 16 words, which are also
+kept in flip-flops, must still run. This is the fallback if the blocks do not work on
+the real chip.
+
+## Mutation testing: are the tests any good?
+
+`hw/mutation/mutate.py` plants one small bug at a time in the hardware description
+(swaps an operator, drops a negation, swaps 0 and 1) and runs the tests. A bug
+that no test notices is either a hole in the tests or a change that makes no
+difference.
+
+In the run of 20 December the tests caught 352 of 356 planted bugs. All four that
+survived were looked at:
+
+- Two were a hole. The hardware could have accepted an undefined ALU function or
+  branch condition as a valid one, and no test would have seen it, because the random
+  programs only contained instructions the assembler can produce. `test_decode.ml` was
+  written to close it, and words that are no instruction were added to the random
+  programs.
+- Two change the value the SPI inputs' synchronisers take on reset, which cannot be
+  seen from outside.
+
+Details are in [`hw/mutation/RESULTS.md`](../hw/mutation/RESULTS.md). That run was
+before the memory instructions, the CRC objects and `start` and `stop` were added; it
+will be repeated on the final design.
+
+## What the checks found
+
+| Found by | What |
+| --- | --- |
+| Writing the SPI master | `rebase` with a deadline pending did nothing, so a thread that had waited for the host was marked late at some clock speeds and not at others. The rule was changed. |
+| Writing protocols against the model | A thread that finished in the very cycle of its deadline was marked late. Fixing it took the SPI master's fastest clock from 18 to 14 cycles for a bit. |
+| The same | An edge that re-aligned a clock in the cycle its count wrapped made it tick as well, so a receiver sampled twice around one edge. |
+| Mutation testing | The hole in instruction decoding above. |
+| Reading the memory blocks' model | A block that writes does not read; the OCaml description of the blocks did. Nothing used the word, but the description was made exact so that the tests would fail if anything ever did. |
+| Writing the SPI and I2C memory examples | A thread was started on clock 0 whatever clock offset the host had given it. |
+| Timing reports from the layout | A memory block takes 5 ns to read, and the paths that follow had 2.9 ns to spare. So the blocks are clocked on the falling edge. |
+
+The first three are defects in the rules, not in the circuit: hardware and model
+agreed, and both were wrong. Only writing real protocols finds those, which is why
+there are fourteen example programs and not three.
+
+## The layout
+
+For each layout the tools check:
+
+| Check | Result for the current layout |
+| --- | --- |
+| Timing at three corners (slow: 1.08 V, 125 °C; typical; fast: 1.32 V, -40 °C) | Met at 50 MHz, with 1.05 ns to spare at the slow corner; hold met at all three |
+| Layout against netlist (LVS) | Match |
+| Antenna rules | No violations |
+| Design rules, and Tiny Tapeout's precheck | Run by GitHub's layout workflow |
+| Slew and capacitance limits | One output of a memory block drives 65.1 fF against a limit of 64 fF at the typical and fast corners |
+
+## What is not verified
+
+- **Nothing has run on an FPGA or on silicon.** Everything above is simulation.
+- **USB against a real PC.** The PC is a model written from the specification. Real
+  hosts differ in timing and in the order of their requests. The electrical side
+  (3.3 V levels on the pins, the 1.5 kΩ pull-up, cable) is outside the chip and not
+  simulated.
+- **The memory blocks on silicon.** They are simulated with IHP's model. If they fail,
+  programs of up to 16 words still run.
+- **Inputs that change at the clock edge.** Every input passes two flip-flops before
+  it is used, which is the usual protection; it is not simulated.
+- **Speeds above 50 MHz**, and the chip's behaviour outside the three corners.

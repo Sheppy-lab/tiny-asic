@@ -19,6 +19,8 @@ every run.
 | [`shift_out.s`](../hw/programs/shift_out.s) | 7 | Serial output | One program, three behaviours, by changing what its clock is |
 | [`vga.s`](../hw/programs/vga.s) | 85 | A picture on a VGA monitor | One thread drawing 640 by 480 at 60 Hz from a bitmap in memory cells |
 | [`usb_device.s`](../hw/programs/usb_device.s) | 222 | Low-speed USB device | Three threads; clock recovery, bit stuffing, CRC and answers on time. See [usb.md](usb.md) |
+| [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
+| [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
 Five of them (LEDs, UART both ways, SPI, I2C) also run together, each on its own thread
@@ -79,6 +81,44 @@ serial number: 28 4a 91 07 d6 01 3c 49
 scratchpad: 91 01 4b 46 7f ff 0f 10 25
 temperature: 25.0625 degrees
 ```
+
+## The chip as a memory chip
+
+The programs above are the master's side of their protocols. `spi_memory.s` and
+`i2c_memory.s` are the other side: the chip answers a master the way a small serial
+EEPROM does, with 128 bytes kept in memory cells. The host loads the program and starts
+it; after that every byte is handled on the chip. The bytes are what the cells held
+before: the chip's memory is not cleared by reset.
+
+The device's side is the harder one, because the master decides when things happen.
+It can raise chip select in the middle of a byte. It can send a START in the middle of
+a transfer. A thread in the middle of a byte is waiting for its next clock edge and
+cannot be told. So each program has two threads: one waits for the event and, when it
+comes, starts the other from the top with `start`, or stops it with `stop`.
+
+For I2C the event is "SDA changes while SCL is high". That is one clock object: it
+counts the edges of SDA and is gated by SCL, so it ticks on START and STOP and on
+nothing else, and the thread that watches is nine instructions long.
+
+```
+written:             AAAAAAAAAAAAA
+read back:           "Hello, I2C!"
+another chip's address:      ---
+```
+
+The tests are models of the master. They write and read back, give up transfers half
+way through a byte, send a START in the middle of a byte the chip is sending, and then
+check that the next transfer is answered correctly. They also run each program at
+rising speeds. The fastest clock at which every byte was right and no thread was late:
+
+| | One slot in eight | Every second slot |
+| --- | --- | --- |
+| SPI memory | 400 kHz | 1.4 MHz |
+| I2C memory | 400 kHz | 1.5 MHz |
+
+A session with each also runs on the hardware description next to the model
+(`hw/test/test_memory_chips_hw.ml`), and the SPI one through the chip's pins on the
+generated Verilog (`test_spi_memory` in `test/test.py`).
 
 ## One program, any clock
 

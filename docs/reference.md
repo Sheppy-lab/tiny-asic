@@ -167,6 +167,33 @@ more than a FIFO holds.
 | `push rs` | Sends `rs` to the host. Waits while four words are already waiting |
 | `pull rd` | Takes a word from the host into `rd`. Waits until there is one |
 
+### Threads
+
+| Instruction | Does |
+| --- | --- |
+| `start self+N, target` | Resets the thread N after this one and starts it at `target`, as the host does when it starts a thread |
+| `stop self+N` | Stops that thread where it is |
+
+`self` is the thread that runs the instruction, `self+1` the next one, and so on round
+from thread 7 to thread 0, so a program does not depend on which threads the host gives
+it.
+
+These are for what can happen at any moment: chip select going up, I2C's START and
+STOP, a bus reset, a timeout. A thread in the middle of a byte is waiting for its next
+bit and cannot be told. So a second thread waits for the event, on a clock object set
+up to tick on it, and starts the first again from the top. A thread that is started has
+its registers at zero, nothing remembered for its pins, and its time in the state
+`rebase` leaves; its FIFOs keep what they hold.
+
+Like `cfgw`, they act when they are executed, and a thread works ahead of its deadline.
+To act on an event, wait for it first with an instruction that looks at pins:
+
+```
+watch:  nop              for 1    ; until the next edge of chip select
+        jpin  CS, off             ; waits for that edge, then looks which way it went
+        start self+1, frame
+```
+
 ### Clocks, CRCs and the rest
 
 | Instruction | Does |
@@ -205,6 +232,7 @@ label:  mnemonic operand, operand   for duration   ; comment
 | Labels | Anywhere an address is wanted. `@label` is twice the address: a cell number |
 | `.def NAME text` | `NAME` then stands for one operand: `.def TX uo4`, `.def BIT c0`. `BIT.limit` is then the limit register of whatever clock `BIT` is |
 | `.data a, b, ...` | Memory cells with these values, two to a word. An odd number is filled up with a zero |
+| Threads | `self`, `self+1` to `self+7`, for `start` and `stop` |
 | `-def NAME=TEXT` | Replaces a `.def` of the program, so that a program written for one pin or clock can be assembled for another |
 | `-origin ADDRESS` | The address of the program's first word, to put several programs in the memory |
 
@@ -342,7 +370,8 @@ Offsets, 0x108 + t: bits 3-0 are added to every pin number the thread's program 
 bits 6-4 to every clock number, including the clock in the name of a clock's register.
 One copy of a program can then run on several threads, each with its own pins and
 clock. Pin numbers wrap from 15 to 0 and clock numbers from 7 to 0. Numbers a program
-computes are not moved, and neither is the `c0` a thread counts before its first `use`.
+computes are not moved. A thread that is started counts time in the clock its program
+would call `c0`.
 
 The host makes at most one access in a cycle and never waits. An access to the program
 memory takes that cycle's fetch.
@@ -403,7 +432,8 @@ are numbered in that order, from 0.
 | 21 | `jr` | `rs` 23-22 |
 | 22 | `ld` | `rd` 23-22, `ra` 21-20, `+` 19 |
 | 23 | `st` | `rs` 23-22, `ra` 21-20, `+` 19 |
-| 24-31 | No instruction | |
+| 24 | `start`, `stop` | which thread (N) 26-24, start 23, target 17-8 |
+| 25-31 | No instruction | |
 
 Targets are 10 bits and the memory has 256 words, so addresses repeat every 256. Bits an
 instruction does not use are ignored.

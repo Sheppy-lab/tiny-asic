@@ -14,12 +14,15 @@ memory of 256 instructions, held in two of IHP's memory blocks; the first 16 are
 as well, so that a small program runs even if the blocks do not work on the real chip. The hardware
 is tested cycle by cycle against a reference model.
 
-Twelve example programs run on it, each tested against a model of what is on the other end of
-the wires: UART (one that finds the sender's speed by itself), SPI, I2C, 1-Wire, addressable
-LEDs, a picture on a VGA monitor, and a low-speed USB device that a simulated PC finds and uses
-as a keyboard.
+Fourteen example programs run on it, each tested against a model of what is on the other end
+of the wires: UART (one that finds the sender's speed by itself), SPI and I2C from both sides
+(as a master, and as a memory chip that a master reads and writes), 1-Wire, addressable LEDs,
+a picture on a VGA monitor, and a low-speed USB device that a simulated PC finds and uses as a
+keyboard.
 
 - [Project datasheet](docs/info.md)
+- [Architecture](docs/architecture.md): how the hardware keeps exact time for eight threads on one processor, and why it is shaped this way
+- [Verification](docs/verification.md): what is checked, how, what the checks found, and what they do not cover
 - [Reference](docs/reference.md): time, instructions, assembler, clock and CRC objects, registers, the SPI link
 - [Example programs](docs/examples.md)
 - [The USB device](docs/usb.md)

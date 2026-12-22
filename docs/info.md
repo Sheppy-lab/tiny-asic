@@ -9,46 +9,95 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-This project is a work in progress: a reprogrammable protocol emulator, a small chip whose programs
-read pins, drive pins and keep time precisely enough to speak serial protocols such as UART, SPI and
-I2C.
+This chip speaks serial protocols that are loaded into it as small programs. It has run
+(in simulation) UART, SPI and I2C from both sides, 1-Wire, addressable LEDs, a picture
+on a VGA monitor and a low-speed USB keyboard, and several of them at once.
 
-The chip runs up to eight small programs ("threads") at once on one shared processor. What makes it
-suit protocols is how it treats time:
+It is a processor built around time. Up to eight programs ("threads") share one small
+processor, and three things let each of them keep exact timing while they do:
 
-- There are eight **clock objects**. Each ticks every so many cycles of the chip's clock, or on
-  edges of a pin, and a pin edge can restart or re-align one. A thread counts time in ticks of the
-  clock object it has chosen.
-- Every instruction can say how long it lasts, in ticks: `set tx, 0 for 1` drives a pin low and
-  holds it for one tick. Pin changes are applied, and input pins sampled, on the exact clock cycle a
-  duration ends, however the threads share the processor. A thread that cannot keep up is flagged
-  rather than silently late.
+- Eight **clock objects** say what a unit of time is. A clock object ticks every so
+  many cycles of the chip's clock, or on edges of a pin, or on a count that the edges
+  of a pin put right. A thread counts time in ticks of the clock object it has chosen.
+- **Every instruction can say how long it lasts**, in ticks: `set TX, 0 for 1` drives a
+  pin low and holds it for one tick.
+- **Deadline hardware** for each thread changes the pins, and samples them, on the exact
+  clock cycle a duration ends, whatever the processor is doing in that cycle. A thread
+  that cannot keep up is flagged, not silently late.
 
-A host (for example the demo board's microcontroller) loads programs, sets up the clock objects,
-starts threads and exchanges data with them through small FIFOs, all over SPI.
+This is a UART transmitter, complete:
 
-The program memory holds 256 instructions, in two of IHP's 256 x 16-bit memory blocks. The first
-16 are kept in flip-flops as well and are read from there, so a program that fits in them does not
+```
+        use   c0                  ; c0 ticks once in a bit time
+        set   TX, 1      for 1    ; idle
+next:   pull  osr                 ; wait for a byte from the host
+        use   c0, restart
+        rebase
+        set   TX, 0      for 1    ; start bit
+        li    x, 8
+bit:    out   TX, 1      for 1    ; eight data bits
+        djnz  x, bit
+        set   TX, 1      for 1    ; stop bit
+        jmp   next
+```
+
+Set the clock object to count edges of a pin and the same program is a shift register
+clocked from outside. Start it on three threads with different clock objects and it is
+three UARTs at three speeds.
+
+There are also two CRC objects that follow the bits a thread sends or receives, FIFOs
+between each thread and the host, and instructions with which one thread starts and
+stops another (for chip select, I2C's START and STOP, a USB bus reset). Programs can
+read and write the program memory as data, for tables and buffers.
+
+A host, for example the demo board's microcontroller, loads the programs, sets up the
+clock objects, starts threads and exchanges data with them, all over SPI.
+
+The program memory holds 256 instructions, in two of IHP's 256 x 16-bit memory blocks.
+The first 16 are kept in flip-flops as well, so a program that fits in them does not
 depend on the blocks.
 
-The hardware is written in [Hardcaml](https://github.com/janestreet/hardcaml) (see `hw/`), which
-generates the Verilog in `src/project.v`. The instruction set, the host's registers and the SPI
-protocol are defined in `hw/spec/`, together with a reference model that the hardware is tested
-against cycle by cycle.
+The hardware is written in [Hardcaml](https://github.com/janestreet/hardcaml). It is
+tested against a reference model, register for register on every clock cycle.
+
+More in the repository:
+[architecture](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/architecture.md),
+[reference](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/reference.md)
+(instructions, assembler, registers),
+[example programs](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/examples.md),
+[the USB device](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/usb.md),
+[verification](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/verification.md).
 
 ## How to test
 
-Set the clock to 50 MHz and reset the design. Then, as the SPI host (mode 0, chip select on `ui[0]`,
-clock on `ui[1]`, data in on `ui[2]`, data out on `uo[3]`, at most 6 MHz):
+Set the clock to 50 MHz and reset the design. Then, as the SPI host (mode 0, chip select
+on `ui[0]`, clock on `ui[1]`, data in on `ui[2]`, data out on `uo[3]`, at most 6 MHz):
 
-1. Write the words of `test/programs/uart_tx.hex` to the program memory, starting at address `0x400`.
-2. Set clock object 0 to tick once per UART bit: write the bit time in clock cycles, minus one, to
-   register `0x000`, and `1` to register `0x001`.
-3. Start thread 0 by writing `0xC000` to register `0x100`.
-4. Write bytes to register `0x110`. Each appears on `uo[4]` as an 8N1 UART frame.
+1. Write the words of `test/programs/uart_tx.hex` to the program memory: send the bytes
+   `A4 00`, then each word as four bytes, most significant first.
+2. Set clock object 0 to tick once in a UART bit: write the bit time in clock cycles,
+   less one, to register `0x000` (bytes `C0 00`, then the value as two bytes), and `1`
+   to register `0x001` (bytes `C0 01 00 01`). For 115,200 baud the value is 433.
+3. Start thread 0: write `0xC000` to register `0x100` (bytes `C1 00 C0 00`).
+4. Write bytes to register `0x110` (bytes `C1 10 00 xx`). Each appears on `uo[4]` as a
+   UART frame of 8 data bits with no parity.
 
-`test/test.py` does exactly this in simulation.
+This program is 11 words long and so runs from the flip-flops alone.
+
+`test/test.py` does exactly this in simulation. The other programs in `test/programs/`
+are loaded the same way; [the examples page](https://github.com/sheppy-lab/tiny-asic/blob/HEAD/docs/examples.md)
+says which clock objects each needs.
 
 ## External hardware
 
-None.
+None for the test above: a USB-to-serial adapter or a logic analyser on `uo[4]` shows
+the result.
+
+The other examples use what their protocol needs:
+
+| Example | Needs |
+| --- | --- |
+| SPI, I2C, 1-Wire | The device or master to talk to; pull-up resistors for I2C and 1-Wire |
+| LEDs | A strip of WS2812 LEDs on the data pin |
+| VGA | A VGA connector with resistors on `uio[0]` to `uio[2]` (red, green, blue), `uio[3]` (vertical sync) and `uio[7]` (horizontal sync) |
+| USB keyboard | A USB cable with D+ on `uio[0]` and D- on `uio[1]`, and 1.5 kΩ from D- to 3.3 V |
