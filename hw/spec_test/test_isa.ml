@@ -194,6 +194,7 @@ let%expect_test "the example programs give no warnings" =
     spi_master.s: 0
     uart_rx.s: 0
     uart_tx.s: 0
+    uart_tx_crc.s: 0
     ws2812.s: 0
     |}]
 ;;
@@ -228,7 +229,7 @@ let%expect_test "registers of the configuration space have names" =
   show "cfgw nothing, x";
   [%expect {|
     line 1: expected a clock (c0-c7), got "c9"
-    line 1: expected limit, ctrl, phase or capture after the dot, got "speed"
+    line 1: expected limit, ctrl, phase, capture or out after the dot, got "speed"
     line 1: expected a number or a label, got "nothing"
     |}]
 ;;

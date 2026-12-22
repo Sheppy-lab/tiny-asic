@@ -82,6 +82,18 @@ module Clock = struct
     ; phase : 'a [@bits word_bits]
     ; count : 'a [@bits word_bits]
     ; capture : 'a [@bits word_bits]
+    ; out : 'a [@bits Isa.field_bits Cfg.Clock_out.Layout.all]
+    (** the register of [Cfg.Clock_out] *)
+    ; level : 'a (** the level the clock drives its pin to *)
+    }
+  [@@deriving hardcaml]
+end
+
+module Crc = struct
+  type 'a t =
+    { value : 'a [@bits word_bits]
+    ; poly : 'a [@bits word_bits]
+    ; ctrl : 'a [@bits Isa.field_bits Cfg.Crc_ctrl.Layout.all]
     }
   [@@deriving hardcaml]
 end

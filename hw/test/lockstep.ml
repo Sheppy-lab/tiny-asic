@@ -71,9 +71,12 @@ let model_state (m : Model.t) : int All_state.t =
         }
     }
   in
-  let clock ({ limit; ctrl; phase; count; capture } : Model.Clock.t) : int State.Clock.t =
-    { limit; ctrl; phase; count; capture }
+  let clock ({ limit; ctrl; phase; count; capture; out; level } : Model.Clock.t)
+    : int State.Clock.t
+    =
+    { limit; ctrl; phase; count; capture; out; level = bool level }
   in
+  let crc ({ value; poly; ctrl } : Model.Crc.t) : int State.Crc.t = { value; poly; ctrl } in
   { sync0 = m.sync0
   ; pin_in = m.sync1
   ; prev_in = m.prev_in
@@ -86,10 +89,12 @@ let model_state (m : Model.t) : int All_state.t =
   ; ex_thread = m.ex_thread
   ; ex_instr = (if m.ex_valid then m.ex_instr else 0)
   ; clocks = Array.to_list m.clocks |> List.map ~f:clock
+  ; crcs = Array.to_list m.crcs |> List.map ~f:crc
   ; threads = Array.to_list m.threads |> List.map ~f:thread
   ; to_thread_count = Array.to_list m.to_thread |> List.map ~f:Queue.length
   ; to_host_count = Array.to_list m.to_host |> List.map ~f:Queue.length
   ; lost = m.lost
+  ; bases = Array.to_list m.bases |> List.map ~f:Host.Thread_base.to_int
   ; load_valid = bool (Option.is_some m.load)
   ; load_thread = Option.value_map m.load ~default:0 ~f:(fun load -> load.thread)
   ; load_reg = Option.value_map m.load ~default:0 ~f:(fun load -> Isa.Reg.to_int load.reg)

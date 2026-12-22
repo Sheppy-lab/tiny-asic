@@ -156,3 +156,118 @@ let%expect_test "the transmitter's waveform is the same under every schedule" =
     every other slot                              identical
     |}]
 ;;
+
+(* {1 One copy of a program on several threads} *)
+
+let%expect_test "three transmitters from one copy of the program, each at its own speed" =
+  let model = Model.create () in
+  load model (program "uart_tx.s");
+  (* The program names pin uo4 and clock c0. Thread t gets pin uo(4 + t), clock c(t). *)
+  let speeds = [ 434; 100; 37 ] in
+  List.iteri speeds ~f:(fun thread bit_cycles ->
+    Model.configure_clock model ~clock:thread ~period:bit_cycles system;
+    Model.set_thread_base model ~thread { pin = thread; clock = thread };
+    Model.start_thread model ~thread ~pc:0);
+  Model.set_slot_table model (Array.init Params.num_slots ~f:(fun slot -> slot % 3));
+  let messages = [ "one"; "second"; "the third" ] in
+  let to_send =
+    List.map messages ~f:(fun message ->
+      Queue.of_list (String.to_list message |> List.map ~f:Char.to_int))
+  in
+  let trace =
+    run model ~cycles:(35 * 434) ~pins:(fun () ->
+      List.iteri to_send ~f:(fun thread queue ->
+        match Queue.peek queue with
+        | Some byte ->
+          if Model.host_push model ~thread byte then ignore (Queue.dequeue_exn queue : int)
+        | None -> ());
+      0)
+  in
+  List.iteri speeds ~f:(fun thread bit_cycles ->
+    let sent = decode_uart (levels trace ~pin:(tx_pin + thread)) ~bit_cycles in
+    printf
+      "pin uo%d, %3d cycles a bit: %S\n"
+      (4 + thread)
+      bit_cycles
+      (String.of_char_list (List.map sent ~f:Char.of_int_exn)));
+  print_s [%message "" ~overruns:(overruns model : int list)];
+  [%expect {|
+    pin uo4, 434 cycles a bit: "one"
+    pin uo5, 100 cycles a bit: "second"
+    pin uo6,  37 cycles a bit: "the third"
+    (overruns ())
+    |}]
+;;
+
+let%expect_test "a thread's clock offset moves the registers of the clocks it names" =
+  let model = Model.create () in
+  load
+    model
+    (Asm.assemble_exn
+       {|
+        li    x, 123
+        cfgw  c0.limit, x         ; the thread's own clock
+        cfgw  c1.phase, x         ; and the next one
+        cfgw  c7.out, x
+        cfgr  y, c0.limit
+        push  y
+        cfgw  crc0.poly, x        ; not a clock: stays where it is
+        halt
+|});
+  Model.set_thread_base model ~thread:0 { pin = 0; clock = 6 };
+  Model.start_thread model ~thread:0 ~pc:0;
+  let (_ : int array) = run model ~cycles:100 ~pins:(fun () -> 0) in
+  let written =
+    List.filter_map (List.range 0 0x40) ~f:(fun addr ->
+      match Model.cfg_read model ~addr with
+      | 0 -> None
+      | value -> Some (sprintf "%02x: %d" addr value))
+  in
+  (* c6.limit is 0x18, c7.phase 0x1e, c5.out 0x35, crc0.poly 0x29. *)
+  print_s
+    [%message
+      "" (written : string list) ~read_back:(Model.host_pop model ~thread:0 : int option)];
+  [%expect {| ((written ("18: 123" "1e: 123" "29: 123" "35: 27")) (read_back (123))) |}]
+;;
+
+let%expect_test "a thread's pin offset moves the pins it reads, tests and drives" =
+  let model = Model.create () in
+  load
+    model
+    (Asm.assemble_exn
+       {|
+wait:   jnpin ui0, wait  for 1    ; wait for the input to go high
+        in    ui0, 2
+        push  isr
+        set   uio1, 1
+        out   uio6, 3    for 1    ; three pins from the low bits of osr
+        halt
+|});
+  Model.configure_clock model ~clock:0 ~period:2 system;
+  let run_with ~base ~input =
+    Model.set_thread_base model ~thread:0 { pin = base; clock = 0 };
+    Model.start_thread model ~thread:0 ~pc:0;
+    Model.cfg_write model ~addr:Cfg.out_clear 0xFFFF;
+    Model.cfg_write model ~addr:Cfg.drive_clear 0xFF;
+    Model.set_slot_table model (Array.create ~len:Params.num_slots 0);
+    (* osr is zero after a start, so [out] drives its three pins low. *)
+    let (_ : int array) = run model ~cycles:40 ~pins:(fun () -> input) in
+    printf
+      "offset %2d: read %04x, out %04x, driven %02x\n"
+      base
+      (Option.value_exn (Model.host_pop model ~thread:0))
+      (Model.pin_out model)
+      (Model.pin_oe model)
+  in
+  (* Inputs: pin 8 is ui0. With offset 3 the program watches pin 11, and reads 11 and 12. *)
+  run_with ~base:0 ~input:0b0000_0011_0000_0000;
+  run_with ~base:3 ~input:0b0001_1000_0000_0000;
+  (* Pin numbers wrap: with offset 9, ui0 is pin 1 and [in] reads pins 1 and 2; uio6 is
+     pin 15, and [out] goes on to pins 0 and 1. *)
+  run_with ~base:9 ~input:0b0000_0000_0000_0110;
+  [%expect {|
+    offset  0: read c000, out 0002, driven c2
+    offset  3: read c000, out 0010, driven 10
+    offset  9: read c000, out 0400, driven 03
+    |}]
+;;

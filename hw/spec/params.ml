@@ -9,6 +9,9 @@ let num_threads = 8
 (** Clock objects. *)
 let num_clocks = 8
 
+(** CRC objects. *)
+let num_crcs = 2
+
 (** Registers per thread: x, y, isr, osr. *)
 let num_regs = 4
 

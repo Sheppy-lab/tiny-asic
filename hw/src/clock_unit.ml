@@ -16,6 +16,7 @@ module I = struct
     ; restart : 'a (** a thread restarts the count *)
     ; write : 'a (** one of this clock's registers is written *)
     ; write_reg : 'a [@bits 2]
+    ; write_out : 'a (** this clock's [Cfg.Clock_out] register is written *)
     ; write_data : 'a [@bits word_bits]
     }
   [@@deriving hardcaml]
@@ -30,7 +31,9 @@ module O = struct
   [@@deriving hardcaml]
 end
 
-let create scope ({ clocking; pin_in; rise; fall; restart; write; write_reg; write_data } : _ I.t)
+let create
+  scope
+  ({ clocking; pin_in; rise; fall; restart; write; write_reg; write_out; write_data } : _ I.t)
   : _ O.t
   =
   let spec = Clocking.to_spec clocking in
@@ -68,10 +71,20 @@ let create scope ({ clocking; pin_in; rise; fall; restart; write; write_reg; wri
   let%hw capture = reg spec ~enable:(edge_tick |: resync) count in
   (* An edge that re-aligns the clock does not tick, even in the cycle in which the count
      would have wrapped. *)
-  { tick = (wrap &: ~:resync) |: edge_tick
-  ; tick_from_edge = edge_tick
-  ; state = { limit; ctrl; phase; count; capture }
-  }
+  let tick = (wrap &: ~:resync) |: edge_tick in
+  (* The clock's own pin: its level changes on every tick while the output is enabled,
+     and is low whenever it is not. *)
+  let module Out = Cfg.Clock_out.Layout in
+  let out_field field = Isa.field_bits field, snd field in
+  let%hw out =
+    let bits, low = out_field Out.all in
+    reg spec ~enable:write_out write_data.:[low + bits - 1, low]
+  in
+  let enable_bit = fst Out.enable - snd Out.all in
+  let drives = out.:(enable_bit) in
+  let drives_next = mux2 write_out write_data.:(fst Out.enable) drives in
+  let%hw level = reg_fb spec ~width:1 ~f:(fun level -> drives_next &: (level ^: (tick &: drives))) in
+  { tick; tick_from_edge = edge_tick; state = { limit; ctrl; phase; count; capture; out; level } }
 ;;
 
 let hierarchical ?instance scope =

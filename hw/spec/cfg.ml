@@ -54,6 +54,116 @@ let drive_set = 0x24
 
 let drive_clear = 0x25
 
+(** Each CRC object has four registers.
+
+    A CRC object is a 16-bit shift register with feedback. A bit fed to it shifts [value]
+    right by one place; if the bit that falls off the end differs from the bit fed in,
+    [poly] is exclusive-ored into the result:
+
+    {v value <- (value >> 1) ^ (if (value & 1) <> bit then poly else 0) v}
+
+    That computes any CRC of 16 bits or fewer, one bit at a time, in the order the bits
+    arrive. [poly] is the CRC's polynomial with its bits in reverse order, in the low end
+    of the register: 0xA001 for the CRC-16 of USB and Modbus, 0x8408 for CRC-CCITT, 0x8C
+    for the CRC-8 of 1-Wire, 0x48 for the CRC-7 of SD cards, 1 for parity. Fed nothing
+    but zeros it is a pseudo-random sequence generator.
+
+    Bits come from two places. The object can follow a thread: every [in] and [out] that
+    thread executes feeds it the bit of the instruction's first pin. And anything written
+    to [feed] feeds it bit 0 of what was written. *)
+module Crc_reg = struct
+  type t =
+    | Value (** the shift register; write it to start a new CRC *)
+    | Poly
+    | Ctrl
+    | Feed (** write only *)
+  [@@deriving sexp_of, compare, equal, enumerate]
+
+  let name = function
+    | Value -> "value"
+    | Poly -> "poly"
+    | Ctrl -> "ctrl"
+    | Feed -> "feed"
+  ;;
+
+  let offset = function
+    | Value -> 0
+    | Poly -> 1
+    | Ctrl -> 2
+    | Feed -> 3
+  ;;
+
+  let base = 0x28
+  let addr ~crc t = base + (crc * 4) + offset t
+end
+
+(** Which of a thread's bits a CRC object follows. *)
+module Crc_ctrl = struct
+  type t =
+    { follow_in : bool (** the bits the thread reads with [in] *)
+    ; follow_out : bool (** the bits the thread sends with [out] *)
+    ; thread : int
+    }
+  [@@deriving sexp_of, compare, equal]
+
+  let default = { follow_in = false; follow_out = false; thread = 0 }
+
+  module Layout = struct
+    let follow_in = 0, 0
+    let follow_out = 1, 1
+    let thread = 4, 2
+    let all = 4, 0
+  end
+
+  let to_int { follow_in; follow_out; thread } =
+    let put = Isa.put in
+    put Layout.follow_in (Bool.to_int follow_in)
+    lor put Layout.follow_out (Bool.to_int follow_out)
+    lor put Layout.thread thread
+  ;;
+
+  let of_int v =
+    let get field = Isa.get field v in
+    { follow_in = get Layout.follow_in = 1
+    ; follow_out = get Layout.follow_out = 1
+    ; thread = get Layout.thread
+    }
+  ;;
+end
+
+(** One register per clock object: the clock can drive a pin by itself. While [enable] is
+    set the pin is an output, whatever the threads have made of it, and changes level on
+    every tick of the clock: a square wave of two ticks per period, starting low. That
+    reaches rates no thread can, up to half the chip's clock.
+
+    If several clocks drive one pin, the lowest-numbered clock has it. *)
+module Clock_out = struct
+  type t =
+    { enable : bool
+    ; pin : int (** an output pin number: 0-7 bidirectional, 8-15 output pins *)
+    }
+  [@@deriving sexp_of, compare, equal]
+
+  let default = { enable = false; pin = 0 }
+  let base = 0x30
+  let addr ~clock = base + clock
+
+  module Layout = struct
+    let pin = 3, 0
+    let enable = 4, 4
+    let all = 4, 0
+
+    (** Read only: the level the clock is driving, or would drive. *)
+    let level = 15, 15
+  end
+
+  let to_int { enable; pin } =
+    Isa.put Layout.pin pin lor Isa.put Layout.enable (Bool.to_int enable)
+  ;;
+
+  let of_int v = { enable = Isa.get Layout.enable v = 1; pin = Isa.get Layout.pin v }
+end
+
 (** The registers that are not part of a clock object, by name. *)
 let named =
   [ "open_drain", open_drain
@@ -63,6 +173,9 @@ let named =
   ; "drive_set", drive_set
   ; "drive_clear", drive_clear
   ]
+  @ List.concat_map (List.range 0 Params.num_crcs) ~f:(fun crc ->
+    List.map Crc_reg.all ~f:(fun reg ->
+      sprintf "crc%d.%s" crc (Crc_reg.name reg), Crc_reg.addr ~crc reg))
 ;;
 
 (** What a clock object is. *)

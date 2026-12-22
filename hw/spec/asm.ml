@@ -170,16 +170,27 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | None -> fail "expected a clock (c0-c%d), got %S" (Params.num_clocks - 1) token
   in
   (* A register of the configuration space: a number, a name such as out_set, or a
-     register of a clock object such as c3.limit. The clock can be a name from .def, so
-     that BIT.limit follows BIT to whichever clock it stands for. *)
+     register of a clock or CRC object such as c3.limit or crc0.value. The object can be
+     a name from .def, so that BIT.limit follows BIT to whichever clock it stands for. *)
   let cfg_addr token =
     match String.lsplit2 token ~on:'.' with
-    | Some (c, register) ->
-      (match
-         List.find Cfg.Clock_reg.all ~f:(fun r -> String.equal (Cfg.Clock_reg.name r) register)
-       with
-       | Some register -> Cfg.Clock_reg.addr ~clock:(clock (resolve c)) register
-       | None -> fail "expected limit, ctrl, phase or capture after the dot, got %S" register)
+    | Some (object_, register) ->
+      let object_ = resolve object_ in
+      (match indexed ~prefix:"crc" ~count:Params.num_crcs object_ with
+       | Some crc ->
+         (match
+            List.find Cfg.Crc_reg.all ~f:(fun r -> String.equal (Cfg.Crc_reg.name r) register)
+          with
+          | Some register -> Cfg.Crc_reg.addr ~crc register
+          | None -> fail "expected value, poly, ctrl or feed after the dot, got %S" register)
+       | None ->
+         let clock = clock object_ in
+         (match
+            List.find Cfg.Clock_reg.all ~f:(fun r -> String.equal (Cfg.Clock_reg.name r) register)
+          with
+          | Some register -> Cfg.Clock_reg.addr ~clock register
+          | None when String.equal register "out" -> Cfg.Clock_out.addr ~clock
+          | None -> fail "expected limit, ctrl, phase, capture or out after the dot, got %S" register))
     | None ->
       (match List.Assoc.find Cfg.named token ~equal:String.equal with
        | Some addr -> addr

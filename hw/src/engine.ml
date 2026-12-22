@@ -44,10 +44,12 @@ module All_state = struct
     ; ex_thread : 'a [@bits thread_index_bits]
     ; ex_instr : 'a [@bits instruction_bits] (** zero unless [ex_valid] *)
     ; clocks : 'a Clock.t list [@length Params.num_clocks]
+    ; crcs : 'a Crc.t list [@length Params.num_crcs]
     ; threads : 'a Thread.t list [@length Params.num_threads]
     ; to_thread_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
     ; to_host_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
     ; lost : 'a [@bits Params.num_threads]
+    ; bases : 'a list [@length Params.num_threads] [@bits Host.Thread_base.bits]
     ; load_valid : 'a (** a word read from the memory is on its way to a register *)
     ; load_thread : 'a [@bits thread_index_bits] (** zero unless [load_valid], like ... *)
     ; load_reg : 'a [@bits reg_index_bits]
@@ -109,6 +111,9 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     host_in ~base:(Host.thread_ctrl ~thread:0) ~size:Params.num_threads
   in
   let%hw host_fifo = host_in ~base:(Host.fifo ~thread:0) ~size:Params.num_threads in
+  let%hw host_thread_base =
+    host_in ~base:(Host.thread_base ~thread:0) ~size:Params.num_threads
+  in
   let host_at addr = host.valid &: (host.addr ==:. addr) in
   let%hw host_fifo_status = host_at Host.fifo_status in
   let%hw host_fifo_lost = host_at Host.fifo_lost in
@@ -122,8 +127,8 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     host_writes_thread_ctrl &: ~:(host.wdata.:(Host.Thread_ctrl.keep_bit))
   in
   (* {1 Signals defined further down} *)
-  let pin_out = wire pin_bits in
-  let pin_oe = wire bidirectional_bits in
+  let%hw pin_out = wire pin_bits in
+  let%hw pin_oe = wire bidirectional_bits in
   let clock_restart = wire Params.num_clocks in
   let ex = Execute.O.Of_signal.wires () in
   let load_valid = wire 1 in
@@ -156,7 +161,34 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         ; restart = clock_restart.:(index)
         ; write = cfg_write &: cfg_is_clock &: (cfg_clock ==:. index)
         ; write_reg = cfg_addr.:[clock_reg_bits - 1, 0]
+        ; write_out = cfg_write &: (cfg_addr ==:. Cfg.Clock_out.addr ~clock:index)
         ; write_data = cfg_wdata
+        })
+  in
+  let cfg_in ~base ~size =
+    assert (Int.is_pow2 size && base % size = 0);
+    cfg_addr.:[width cfg_addr - 1, Int.ceil_log2 size] ==:. base / size
+  in
+  let crc_reg_bits = Int.ceil_log2 (List.length Cfg.Crc_reg.all) in
+  let crc_regs = Params.num_crcs * List.length Cfg.Crc_reg.all in
+  let cfg_is_crc = cfg_in ~base:Cfg.Crc_reg.base ~size:crc_regs in
+  let cfg_is_clock_out = cfg_in ~base:Cfg.Clock_out.base ~size:Params.num_clocks in
+  let crcs =
+    List.init Params.num_crcs ~f:(fun index ->
+      Crc_unit.hierarchical
+        ~instance:[%string "crc_%{index#Int}"]
+        scope
+        { clocking
+        ; write =
+            cfg_write
+            &: cfg_is_crc
+            &: (cfg_addr.:[Int.ceil_log2 crc_regs - 1, crc_reg_bits] ==:. index)
+        ; write_reg = cfg_addr.:[crc_reg_bits - 1, 0]
+        ; write_data = cfg_wdata
+        ; serial = ex_run &: ex.serial
+        ; serial_from_out = ex.serial_from_out
+        ; serial_bit = ex.serial_bit
+        ; serial_thread = ex_thread
         })
   in
   let%hw open_drain =
@@ -177,7 +209,24 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
           | Phase -> clock.state.phase
           | Capture -> clock.state.capture))
     in
+    let crc_regs =
+      List.concat_map crcs ~f:(fun crc ->
+        List.sort Cfg.Crc_reg.all ~compare:(Comparable.lift Int.compare ~f:Cfg.Crc_reg.offset)
+        |> List.map ~f:(function
+          | Value -> crc.state.value
+          | Poly -> crc.state.poly
+          | Ctrl -> uresize crc.state.ctrl ~width:word_bits
+          | Feed -> zero word_bits))
+    in
+    let clock_outs =
+      (* The layout of [Cfg.Clock_out]. *)
+      List.map clocks ~f:(fun clock ->
+        let () = assert (snd Cfg.Clock_out.Layout.all = 0) in
+        clock.state.level @: uresize clock.state.out ~width:(word_bits - 1))
+    in
     mux2 cfg_is_clock (mux cfg_addr.:[clock_reg_bits + clock_index_bits - 1, 0] clock_regs)
+    @@ mux2 cfg_is_crc (mux cfg_addr.:[Int.ceil_log2 (List.length crc_regs) - 1, 0] crc_regs)
+    @@ mux2 cfg_is_clock_out (mux cfg_addr.:[clock_index_bits - 1, 0] clock_outs)
     @@ mux2 (cfg_addr ==:. Cfg.open_drain) (uresize open_drain ~width:word_bits)
     @@ mux2 (cfg_addr ==:. Cfg.pins_now) pin_in
     @@ mux2 ((cfg_addr ==:. Cfg.out_set) |: (cfg_addr ==:. Cfg.out_clear)) pin_out
@@ -211,6 +260,20 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         })
   in
   let states = List.map threads ~f:(fun thread -> thread.state) in
+  (* Each thread's pin and clock offsets, which only the host changes. *)
+  let bases =
+    List.init Params.num_threads ~f:(fun index ->
+      reg
+        spec
+        ~enable:(host_thread_base &: host.write &: (host_thread ==:. index))
+        host.wdata.:[Host.Thread_base.bits - 1, 0])
+  in
+  let () =
+    let module B = Host.Thread_base in
+    assert (B.pin_shift = 0 && B.clock_shift = pin_index_bits);
+    assert (B.bits = pin_index_bits + clock_index_bits)
+  in
+  let base = mux ex_thread bases in
   (* {1 FIFOs between the host and each thread} *)
   let fifos =
     List.init Params.num_threads ~f:(fun index ->
@@ -291,6 +354,8 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
        ; program_busy = host_program
        ; deadline_now =
            mux ex_thread (List.map threads ~f:(fun thread -> thread.deadline_now))
+       ; pin_base = base.:[pin_index_bits - 1, 0]
+       ; clock_base = base.:[Host.Thread_base.bits - 1, pin_index_bits]
        ; pull_data =
            mux ex_thread (List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.head))
        ; pull_empty =
@@ -411,6 +476,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         ; { valid = host_at Host.fifo_levels_to_host; value = word (levels to_host) }
         ; { valid = host_at Host.fifo_levels_from_host; value = word (levels to_thread) }
         ; { valid = host_slot; value = word slot_entry }
+        ; { valid = host_thread_base; value = word (mux host_thread bases) }
         ]
     in
     let reads = host.valid &: ~:(host.write) in
@@ -419,8 +485,30 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     let%hw read_program = reg spec (host_program &: ~:(host.write)) in
     mux2 read_program program_rdata rdata
   in
-  { pin_out
-  ; pin_oe
+  (* A clock that drives a pin by itself has it, whatever the threads have set; of
+     several such clocks, the lowest-numbered. *)
+  let module Out = Cfg.Clock_out.Layout in
+  let clock_pin =
+    List.init Params.num_pins ~f:(fun pin ->
+      List.map clocks ~f:(fun clock ->
+        let out = clock.state.out in
+        { With_valid.valid = out.:(fst Out.enable) &: (out.:[fst Out.pin, snd Out.pin] ==:. pin)
+        ; value = clock.state.level
+        })
+      |> priority_select)
+  in
+  let pads_out =
+    List.mapi clock_pin ~f:(fun pin (clock : _ With_valid.t) ->
+      mux2 clock.valid clock.value pin_out.:(pin))
+    |> concat_lsb
+  in
+  let pads_oe =
+    List.mapi (List.take clock_pin Params.num_bidirectional_pins) ~f:(fun pin clock ->
+      clock.valid |: pin_oe.:(pin))
+    |> concat_lsb
+  in
+  { pin_out = pads_out
+  ; pin_oe = pads_oe
   ; host_rdata
   ; program =
       { addr =
@@ -447,10 +535,12 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
       ; ex_thread
       ; ex_instr = mux2 ex_valid program_rdata (zero instruction_bits)
       ; clocks = List.map clocks ~f:(fun clock -> clock.state)
+      ; crcs = List.map crcs ~f:(fun crc -> crc.state)
       ; threads = states
       ; to_thread_count = List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
       ; to_host_count = List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
       ; lost
+      ; bases
       ; load_valid
       ; load_thread = mux2 load_valid load_thread (zero thread_index_bits)
       ; load_reg = mux2 load_valid load_reg (zero reg_index_bits)

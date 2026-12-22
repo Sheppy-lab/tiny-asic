@@ -7,6 +7,7 @@
    {v
    0x000-0x0FF  the configuration space of cfg.ml, exactly as threads see it
    0x100+t      thread t: write to start or stop it, read its status
+   0x108+t      thread t's offsets: what is added to its pin and clock numbers
    0x110+t      thread t's FIFOs: write sends it a word, read takes a word it sent
    0x118        which FIFOs can be read and written, for all threads at once
    0x119        which threads have lost a word the host sent while their FIFO was full
@@ -38,6 +39,7 @@ end
 
 let cfg_size = 0x100
 let thread_ctrl ~thread = 0x100 + thread
+let thread_base ~thread = 0x108 + thread
 let fifo ~thread = 0x110 + thread
 let fifo_status = 0x118
 let fifo_lost = 0x119
@@ -82,6 +84,43 @@ module Thread_ctrl = struct
     ; pc = v land Params.pc_mask
     }
   ;;
+end
+
+(** A thread's offsets: numbers added to every pin number and every clock number its
+    program names, so that one copy of a program can run on several threads at once,
+    each on its own pins and its own clock. Both are zero after reset, and starting or
+    stopping the thread leaves them as they are.
+
+    Pin numbers wrap from 15 to 0, clock numbers from 7 to 0. The clock offset also moves
+    the configuration-space addresses of a clock's own registers (cN.limit and so on), so
+    that a program which changes its clock's speed follows its clock. Numbers the program
+    computes or loads are data, and do not move: the pin numbers inside a clock's ctrl
+    register, for one. *)
+module Thread_base = struct
+  type t =
+    { pin : int
+    ; clock : int
+    }
+  [@@deriving sexp_of, compare, equal]
+
+  let none = { pin = 0; clock = 0 }
+  let pin_shift = 0
+  let clock_shift = 4
+  let bits = 7
+
+  let to_int { pin; clock } =
+    ((pin land (Params.num_pins - 1)) lsl pin_shift)
+    lor ((clock land (Params.num_clocks - 1)) lsl clock_shift)
+  ;;
+
+  let of_int v =
+    { pin = (v lsr pin_shift) land (Params.num_pins - 1)
+    ; clock = (v lsr clock_shift) land (Params.num_clocks - 1)
+    }
+  ;;
+
+  let pin t n = (n + t.pin) land (Params.num_pins - 1)
+  let clock t n = (n + t.clock) land (Params.num_clocks - 1)
 end
 
 (** What the host reads from a thread's control register. *)

@@ -35,10 +35,24 @@ module Clock = struct
     ; phase : int
     ; count : int
     ; capture : int
+    ; out : int (** the register of [Cfg.Clock_out] *)
+    ; level : bool (** the level the clock drives its pin to *)
     }
   [@@deriving sexp_of, equal]
 
-  let reset = { limit = 0; ctrl = 0; phase = 0; count = 0; capture = 0 }
+  let reset =
+    { limit = 0; ctrl = 0; phase = 0; count = 0; capture = 0; out = 0; level = false }
+  ;;
+
+  let drives t = (Cfg.Clock_out.of_int t.out).enable
+  let out_pin t = (Cfg.Clock_out.of_int t.out).pin
+
+  let write_out t value =
+    let out = value land Isa.put Cfg.Clock_out.Layout.all (-1) in
+    { t with out; level = t.level && (Cfg.Clock_out.of_int out).enable }
+  ;;
+
+  let read_out t = t.out lor Isa.put Cfg.Clock_out.Layout.level (Bool.to_int t.level)
 
   module Result = struct
     type nonrec t =
@@ -92,10 +106,34 @@ module Clock = struct
     if edge_tick then note "clock: tick forced by a pin edge";
     if resync then note "clock: re-aligned by a pin edge";
     if resync && wrap then note "clock: re-aligned in the cycle of a tick, which is dropped";
-    { next = { t with count; capture }
-    ; tick = wrap_tick || edge_tick
+    let tick = wrap_tick || edge_tick in
+    if tick && drives t then note "clock: changes the level of its pin";
+    { next = { t with count; capture; level = drives t && Bool.( <> ) t.level tick }
+    ; tick
     ; tick_from_edge = edge_tick
     }
+  ;;
+end
+
+module Crc = struct
+  type t =
+    { value : int
+    ; poly : int
+    ; ctrl : int
+    }
+  [@@deriving sexp_of, equal]
+
+  let reset = { value = 0; poly = 0; ctrl = 0 }
+
+  let feed t bit =
+    let feedback = Bool.( <> ) (t.value land 1 = 1) bit in
+    { t with value = (t.value lsr 1) lxor if feedback then t.poly else 0 }
+  ;;
+
+  (** Whether it takes the bit of an [in] ([from_out] false) or [out] of [thread]. *)
+  let follows t ~thread ~from_out =
+    let ctrl = Cfg.Crc_ctrl.of_int t.ctrl in
+    ctrl.thread = thread && if from_out then ctrl.follow_out else ctrl.follow_in
   ;;
 end
 
@@ -223,6 +261,12 @@ module Request = struct
         { cell : int
         ; value : int
         }
+    | Serial_bit of
+        { from_out : bool
+        ; bit : bool
+        }
+    (** the bit of the first pin of an [in] or [out], for the CRC objects that follow
+        the thread *)
 end
 
 (** A word read from the memory, on its way to a register. *)
@@ -244,7 +288,9 @@ type t =
   ; mutable pin_oe : int
   ; mutable open_drain : int
   ; clocks : Clock.t array
+  ; crcs : Crc.t array
   ; threads : Thread.t array
+  ; bases : Host.Thread_base.t array (** each thread's pin and clock offsets *)
   ; mutable slot : int
   ; slot_table : int array
   ; mutable ex_valid : bool
@@ -270,7 +316,9 @@ let create () =
   ; pin_oe = 0
   ; open_drain = 0
   ; clocks = Array.create ~len:Params.num_clocks Clock.reset
+  ; crcs = Array.create ~len:Params.num_crcs Crc.reset
   ; threads = Array.create ~len:Params.num_threads Thread.reset
+  ; bases = Array.create ~len:Params.num_threads Host.Thread_base.none
   ; slot = 0
   ; slot_table = Array.init Params.num_slots ~f:(fun i -> i % Params.num_threads)
   ; ex_valid = false
@@ -304,6 +352,16 @@ let cfg_read t ~addr =
   then t.pin_out
   else if addr = Cfg.drive_set || addr = Cfg.drive_clear
   then t.pin_oe
+  else if addr >= Cfg.Crc_reg.base && addr < Cfg.Crc_reg.base + (4 * Params.num_crcs)
+  then (
+    let crc = t.crcs.((addr - Cfg.Crc_reg.base) / 4) in
+    match addr % 4 with
+    | 0 -> crc.value
+    | 1 -> crc.poly
+    | 2 -> crc.ctrl
+    | _ -> 0)
+  else if addr >= Cfg.Clock_out.base && addr < Cfg.Clock_out.base + Params.num_clocks
+  then Clock.read_out t.clocks.(addr - Cfg.Clock_out.base)
   else 0
 ;;
 
@@ -329,6 +387,20 @@ let cfg_write t ~addr value =
   then t.pin_oe <- t.pin_oe lor (value land 0xFF)
   else if addr = Cfg.drive_clear
   then t.pin_oe <- t.pin_oe land lnot value
+  else if addr >= Cfg.Crc_reg.base && addr < Cfg.Crc_reg.base + (4 * Params.num_crcs)
+  then (
+    let i = (addr - Cfg.Crc_reg.base) / 4 in
+    let crc = t.crcs.(i) in
+    t.crcs.(i)
+    <- (match addr % 4 with
+        | 0 -> { crc with value }
+        | 1 -> { crc with poly = value }
+        | 2 -> { crc with ctrl = value land Isa.put Cfg.Crc_ctrl.Layout.all (-1) }
+        | _ -> Crc.feed crc (bit value 0)))
+  else if addr >= Cfg.Clock_out.base && addr < Cfg.Clock_out.base + Params.num_clocks
+  then (
+    let i = addr - Cfg.Clock_out.base in
+    t.clocks.(i) <- Clock.write_out t.clocks.(i) value)
 ;;
 
 (* {1 Executing one instruction} *)
@@ -377,6 +449,36 @@ let execute
   ~deadline_now
   ({ op; dur } : Isa.t)
   =
+  (* The thread's offsets move the pin and clock numbers of the instruction. *)
+  let base = t.bases.(index) in
+  let op : Op.t =
+    let pin = Host.Thread_base.pin base in
+    let cfg addr =
+      let moved ~first ~per_clock =
+        let clock = Host.Thread_base.clock base ((addr - first) / per_clock) in
+        first + (clock * per_clock) + ((addr - first) % per_clock)
+      in
+      let within ~first ~per_clock =
+        addr >= first && addr < first + (Params.num_clocks * per_clock)
+      in
+      let clock_regs = List.length Cfg.Clock_reg.all in
+      if within ~first:0 ~per_clock:clock_regs
+      then moved ~first:0 ~per_clock:clock_regs
+      else if within ~first:Cfg.Clock_out.base ~per_clock:1
+      then moved ~first:Cfg.Clock_out.base ~per_clock:1
+      else addr
+    in
+    match op with
+    | Set s -> Set { s with pin = pin s.pin }
+    | Out o -> Out { o with pin = pin o.pin }
+    | In i -> In { i with pin = pin i.pin }
+    | Jpin j -> Jpin { j with pin = pin j.pin }
+    | Use u -> Use { u with clock = Host.Thread_base.clock base u.clock }
+    | Cfg_write w -> Cfg_write { w with addr = cfg w.addr }
+    | Cfg_read r -> Cfg_read { r with addr = cfg r.addr }
+    | Nop | Li _ | Alu _ | Jmp _ | Br _ | Djnz _ | Jev _ | Jfifo _ | Jal _ | Jr _ | Load _
+    | Store _ | Push _ | Pull _ | Rebase | Halt | Illegal -> op
+  in
   if Op.needs_snapshot op && th.armed
   then (
     (* Wait for the deadline. Anything staged so far in this instant is applied on it. *)
@@ -422,6 +524,7 @@ let execute
          | Msb_first -> osr lsr (16 - count), osr lsl count
        in
        set Osr osr;
+       request := Some (Serial_bit { from_out = true; bit = bit bits 0 });
        for i = 0 to count - 1 do
          let pin = (pin + i) land (Params.num_pins - 1) in
          staged := stage_pin t !staged ~pin (if bit bits i then High else Low)
@@ -432,6 +535,7 @@ let execute
          if bit th.snapshot ((pin + i) land (Params.num_pins - 1))
          then data := !data lor (1 lsl i)
        done;
+       request := Some (Serial_bit { from_out = false; bit = bit !data 0 });
        let isr = get Isr in
        set
          Isr
@@ -627,7 +731,10 @@ let host_read t ~addr =
          (match Queue.peek t.to_host.(thread) with
           | Some word -> Host.fifo_valid lor word
           | None -> 0)
-       | None -> 0))
+       | None ->
+         (match thread_of addr ~base:(Host.thread_base ~thread:0) with
+          | Some thread -> Host.Thread_base.to_int t.bases.(thread)
+          | None -> 0)))
 ;;
 
 (** Whether a host write to [addr] has any effect, decided on the state at the start of
@@ -673,7 +780,10 @@ let host_write t ~addr ~data =
     | None ->
       (match thread_of addr ~base:(Host.fifo ~thread:0) with
        | Some thread -> Queue.enqueue t.to_thread.(thread) (m16 data)
-       | None -> ()))
+       | None ->
+         (match thread_of addr ~base:(Host.thread_base ~thread:0) with
+          | Some thread -> t.bases.(thread) <- Host.Thread_base.of_int data
+          | None -> ())))
 ;;
 
 (* {1 One clock cycle} *)
@@ -790,7 +900,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
           ; value = (if high_half then word lsr Params.word_bits else word) land Params.word_mask
           } )
     | Some (Store _) -> true, None
-    | Some (Cfg_write _) | None -> false, None
+    | Some (Cfg_write _ | Serial_bit _) | None -> false, None
   in
   (* Fetch stage. A thread cannot fetch in the cycle it executes: its pc is changing. *)
   let fetch_thread = t.slot_table.(t.slot) in
@@ -845,6 +955,22 @@ let step_host t ~pins ~(host : Host.Op.t option) =
      <- (if cell_is_high_half cell
          then word land Params.word_mask lor (value lsl Params.word_bits)
          else word land lnot Params.word_mask lor value)
+   | Some (Serial_bit { from_out; bit }) ->
+     (* A value the host writes in this very cycle wins, and so does a bit it feeds. *)
+     let host_has crc =
+       match host_write_request with
+       | Some (addr, _) ->
+         addr = Cfg.Crc_reg.addr ~crc Value || addr = Cfg.Crc_reg.addr ~crc Feed
+       | None -> false
+     in
+     Array.iteri t.crcs ~f:(fun i crc ->
+       if Crc.follows crc ~thread:t.ex_thread ~from_out
+       then
+         if host_has i
+         then note "crc: a bit from a thread lost to the host's write"
+         else (
+           note "crc: took a bit from a thread";
+           t.crcs.(i) <- Crc.feed crc bit))
    | Some (Load _) | None -> ());
   t.load <- load;
   t.ex_valid <- ex_valid;
@@ -907,7 +1033,43 @@ let configure_clock t ~clock ~period ?(phase = 0) (ctrl : Cfg.Clock_ctrl.t) =
   cfg_write t ~addr:(Cfg.Clock_reg.addr ~clock Ctrl) (Cfg.Clock_ctrl.to_int ctrl)
 ;;
 
+let set_thread_base t ~thread (base : Host.Thread_base.t) =
+  host_write t ~addr:(Host.thread_base ~thread) ~data:(Host.Thread_base.to_int base)
+;;
+
+let configure_crc t ~crc ~poly ?(value = 0) (ctrl : Cfg.Crc_ctrl.t) =
+  host_write t ~addr:(Cfg.Crc_reg.addr ~crc Poly) ~data:poly;
+  host_write t ~addr:(Cfg.Crc_reg.addr ~crc Value) ~data:value;
+  host_write t ~addr:(Cfg.Crc_reg.addr ~crc Ctrl) ~data:(Cfg.Crc_ctrl.to_int ctrl)
+;;
+
+let crc_value t ~crc = t.crcs.(crc).value
+
+let configure_clock_out t ~clock (out : Cfg.Clock_out.t) =
+  host_write t ~addr:(Cfg.Clock_out.addr ~clock) ~data:(Cfg.Clock_out.to_int out)
+;;
+
 let cycle t = t.cycle
-let pin_out t = t.pin_out
-let pin_oe t = t.pin_oe
+(** The pins a clock drives by itself: for each, the lowest-numbered such clock. *)
+let clock_pins t =
+  Array.foldi t.clocks ~init:[] ~f:(fun _ pins (clock : Clock.t) ->
+    let pin = Clock.out_pin clock in
+    if Clock.drives clock && not (List.Assoc.mem pins pin ~equal:Int.equal)
+    then (pin, clock.level) :: pins
+    else pins)
+;;
+
+(** The output levels at the pins: what the threads have set, except where a clock
+    drives the pin. *)
+let pin_out t =
+  List.fold (clock_pins t) ~init:t.pin_out ~f:(fun out (pin, level) ->
+    let b = 1 lsl pin in
+    if level then out lor b else out land lnot b)
+;;
+
+(** The bidirectional pins the chip drives. *)
+let pin_oe t =
+  List.fold (clock_pins t) ~init:t.pin_oe ~f:(fun oe (pin, _) ->
+    if pin < Params.num_bidirectional_pins then oe lor (1 lsl pin) else oe)
+;;
 let thread t index = t.threads.(index)

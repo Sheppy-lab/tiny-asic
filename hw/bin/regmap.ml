@@ -54,6 +54,15 @@ let () =
   hex "OUT_CLEAR" Cfg.out_clear;
   hex "DRIVE_SET" Cfg.drive_set;
   hex "DRIVE_CLEAR" Cfg.drive_clear;
+  hex ~note:"+ CRC_REGS * crc" "CRC" Cfg.Crc_reg.base;
+  int "CRC_REGS" (List.length Cfg.Crc_reg.all);
+  List.iter Cfg.Crc_reg.all ~f:(fun reg ->
+    int ("CRC_" ^ String.uppercase (Cfg.Crc_reg.name reg)) (Cfg.Crc_reg.offset reg));
+  bit "CRC_FOLLOW_IN" (snd Cfg.Crc_ctrl.Layout.follow_in);
+  bit "CRC_FOLLOW_OUT" (snd Cfg.Crc_ctrl.Layout.follow_out);
+  int "CRC_THREAD_SHIFT" (snd Cfg.Crc_ctrl.Layout.thread);
+  hex ~note:"+ clock" "CLOCK_OUT" Cfg.Clock_out.base;
+  bit "CLOCK_OUT_ENABLE" (snd Cfg.Clock_out.Layout.enable);
   section "The clock control register";
   (let open Cfg.Clock_ctrl in
    bit "CLOCK_ENABLE" (snd Layout.enable);
@@ -68,6 +77,8 @@ let () =
    int "CLOCK_GATE_PIN_SHIFT" (snd Layout.gate_pin));
   section "Host registers (hw/spec/host.ml)";
   hex ~note:"+ thread" "THREAD_CTRL" (Host.thread_ctrl ~thread:0);
+  hex ~note:"+ thread" "THREAD_BASE" (Host.thread_base ~thread:0);
+  int "THREAD_BASE_CLOCK_SHIFT" Host.Thread_base.clock_shift;
   hex ~note:"+ thread" "FIFO" (Host.fifo ~thread:0);
   hex "FIFO_STATUS" Host.fifo_status;
   hex "FIFO_LOST" Host.fifo_lost;

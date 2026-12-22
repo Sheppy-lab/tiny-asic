@@ -247,3 +247,150 @@ let%expect_test "a thread that cannot keep up is flagged" =
   print_s [%message "" ~overruns:(overruns model : int list)];
   [%expect {| (overruns (0)) |}]
 ;;
+
+(* {1 A clock that drives a pin by itself} *)
+
+let changes levels =
+  List.filter (List.range 1 (Array.length levels)) ~f:(fun i ->
+    not (Bool.equal levels.(i) levels.(i - 1)))
+;;
+
+let%expect_test "a clock drives a pin: a square wave of two ticks per period, starting low" =
+  let wave ~period =
+    let model = Model.create () in
+    Model.configure_clock model ~clock:3 ~period Cfg.Clock_ctrl.default;
+    Model.configure_clock_out model ~clock:3 { enable = true; pin = 12 };
+    let trace = run model ~cycles:16 ~pins:(fun () -> 0) in
+    Array.to_list (levels trace ~pin:12)
+    |> List.map ~f:(fun level -> if level then "1" else "0")
+    |> String.concat
+  in
+  (* A clock that ticks in every cycle gives half the chip's clock: 25 MHz from 50. *)
+  printf "ticks every cycle  %s\n" (wave ~period:1);
+  printf "every 2 cycles     %s\n" (wave ~period:2);
+  printf "every 3 cycles     %s\n" (wave ~period:3);
+  [%expect {|
+    ticks every cycle  1010101010101010
+    every 2 cycles     0110011001100110
+    every 3 cycles     0011100011100011
+    |}]
+;;
+
+let%expect_test "the clock's pin and a thread's pins change in the same cycles" =
+  let model = Model.create () in
+  load model (Asm.assemble_exn "use c0, restart\nloop: set uo5, t for 1\n jmp loop");
+  Model.set_slot_table model (Array.create ~len:Params.num_slots 0);
+  Model.configure_clock model ~clock:0 ~period:7 Cfg.Clock_ctrl.default;
+  Model.configure_clock_out model ~clock:0 { enable = true; pin = 12 };
+  Model.start_thread model ~thread:0 ~pc:0;
+  let trace = run model ~cycles:60 ~pins:(fun () -> 0) in
+  print_s
+    [%message
+      ""
+        ~clock_pin:(changes (levels trace ~pin:12) : int list)
+        ~thread_pin:(changes (levels trace ~pin:13) : int list)
+        ~overruns:(overruns model : int list)];
+  [%expect {|
+    ((clock_pin (10 17 24 31 38 45 52 59))
+     (thread_pin (3 10 17 24 31 38 45 52 59)) (overruns ()))
+    |}]
+;;
+
+let%expect_test "a clock has its pin whatever the threads do with it, and gives it back" =
+  let model = Model.create () in
+  (* The thread releases the bidirectional pin 2 and holds pin 3 high. *)
+  load model (Asm.assemble_exn "set uio2, z\n set uio3, 1 for 1\n halt");
+  Model.configure_clock model ~clock:1 ~period:2 Cfg.Clock_ctrl.default;
+  Model.configure_clock model ~clock:5 ~period:3 Cfg.Clock_ctrl.default;
+  Model.start_thread model ~thread:0 ~pc:0;
+  let show what =
+    let trace = run model ~cycles:12 ~pins:(fun () -> 0) in
+    let wave pin =
+      Array.to_list (levels trace ~pin)
+      |> List.map ~f:(fun level -> if level then "1" else "0")
+      |> String.concat
+    in
+    printf "%-28s pin 2 %s  pin 3 %s  driven %02x\n" what (wave 2) (wave 3) (Model.pin_oe model)
+  in
+  show "no clock on a pin";
+  Model.configure_clock_out model ~clock:5 { enable = true; pin = 2 };
+  show "clock 5 on pin 2";
+  (* The lowest-numbered clock wins a pin. *)
+  Model.configure_clock_out model ~clock:1 { enable = true; pin = 2 };
+  show "clocks 1 and 5 on pin 2";
+  Model.configure_clock_out model ~clock:1 { enable = true; pin = 3 };
+  show "clock 1 on pin 3, 5 on pin 2";
+  Model.configure_clock_out model ~clock:1 { enable = false; pin = 3 };
+  Model.configure_clock_out model ~clock:5 { enable = false; pin = 2 };
+  show "no clock on a pin";
+  [%expect {|
+    no clock on a pin            pin 2 000000000000  pin 3 000000000111  driven 08
+    clock 5 on pin 2             pin 2 001110001110  pin 3 111111111111  driven 0c
+    clocks 1 and 5 on pin 2      pin 2 011001100110  pin 3 111111111111  driven 0c
+    clock 1 on pin 3, 5 on pin 2 pin 2 001110001110  pin 3 011001100110  driven 0c
+    no clock on a pin            pin 2 000000000000  pin 3 111111111111  driven 08
+    |}]
+;;
+
+let%expect_test "one clock drives a pin, a second counts that pin's edges" =
+  (* Clock 0 drives pin 4 at 1 edge every 5 cycles. Clock 1 counts both edges of pin 4
+     and ticks every 10 of them. A thread changes pin 5 on each of those ticks. Nothing
+     outside the chip is needed: a bidirectional pin reads back what the chip drives. *)
+  let model = Model.create () in
+  load model (Asm.assemble_exn "use c1\n rebase\nloop: set uio5, t for 1\n jmp loop");
+  Model.configure_clock model ~clock:0 ~period:5 Cfg.Clock_ctrl.default;
+  Model.configure_clock_out model ~clock:0 { enable = true; pin = 4 };
+  Model.configure_clock
+    model
+    ~clock:1
+    ~period:10
+    { Cfg.Clock_ctrl.default with source = Edges; polarity = Both; pin = 4 };
+  Model.start_thread model ~thread:0 ~pc:0;
+  let trace =
+    run model ~cycles:260 ~pins:(fun () ->
+      (* The pads: what the chip drives is what it reads. *)
+      Model.pin_out model land Model.pin_oe model)
+  in
+  print_s
+    [%message
+      ""
+        ~first_edges_of_pin_4:(List.take (changes (levels trace ~pin:4)) 4 : int list)
+        ~changes_of_pin_5:(changes (levels trace ~pin:5) : int list)];
+  [%expect {|
+    ((first_edges_of_pin_4 (4 9 14 19))
+     (changes_of_pin_5 (17 52 102 152 202 252)))
+    |}]
+;;
+
+let%expect_test "a program can turn a clock's pin on and off, and read its level" =
+  let model = Model.create () in
+  load
+    model
+    (Asm.assemble_exn
+       {|
+.def CARRIER c2
+        use   c0
+        li    x, 0x1c             ; drive uo4 (pin 12)
+        li    y, 0x0c             ; stop driving it
+burst:  cfgw  CARRIER.out, x for 1
+        cfgr  isr, CARRIER.out
+        push  isr
+        cfgw  CARRIER.out, y for 1
+        jmp   burst
+|});
+  Model.configure_clock model ~clock:0 ~period:20 Cfg.Clock_ctrl.default;
+  Model.configure_clock model ~clock:2 ~period:2 Cfg.Clock_ctrl.default;
+  Model.start_thread model ~thread:0 ~pc:0;
+  let trace = run model ~cycles:70 ~pins:(fun () -> 0) in
+  let wave =
+    Array.to_list (levels trace ~pin:12)
+    |> List.map ~f:(fun level -> if level then "1" else "0")
+    |> String.concat
+  in
+  print_endline wave;
+  printf "%04x\n" (Option.value_exn (Model.host_pop model ~thread:0));
+  [%expect {|
+    0000000000000000000000000001100110011001100110011000000000000000000110
+    801c
+    |}]
+;;

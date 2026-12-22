@@ -18,8 +18,16 @@ from registers import (
     CLOCK_ENABLE,
     CLOCK_HZ,
     CLOCK_LIMIT,
+    CLOCK_OUT,
+    CLOCK_OUT_ENABLE,
     CLOCK_PHASE,
     CLOCK_REGS,
+    CRC,
+    CRC_CTRL,
+    CRC_FOLLOW_OUT,
+    CRC_POLY,
+    CRC_REGS,
+    CRC_THREAD_SHIFT,
     FIFO,
     FIFO_VALID,
     PROGRAM,
@@ -37,6 +45,8 @@ from registers import (
     STATUS_FAULT,
     STATUS_HALTED,
     STATUS_OVERRUN,
+    THREAD_BASE,
+    THREAD_BASE_CLOCK_SHIFT,
     THREAD_CTRL,
     THREAD_FLUSH,
     THREAD_RUN,
@@ -141,26 +151,26 @@ def level(dut, pin):
     return str(dut.uo_out.value[pin])
 
 
-async def uart_receive_byte(dut, bit_ns):
+async def uart_receive_byte(dut, bit_ns, pin=UART_TX):
     """Receive one 8N1 frame from the UART pin, sampling in the middle of each bit."""
-    while level(dut, UART_TX) != "0":  # wait for the start bit
+    while level(dut, pin) != "0":  # wait for the start bit
         await dut.uo_out.value_change
     await Timer(bit_ns * 1.5, unit="ns", round_mode="round")
     byte = 0
     for i in range(8):
-        bit = level(dut, UART_TX)
+        bit = level(dut, pin)
         assert bit in "01", f"TX is {bit} during data bit {i}"
         byte |= int(bit) << i
         await Timer(bit_ns, unit="ns", round_mode="round")
-    assert level(dut, UART_TX) == "1", "missing stop bit"
+    assert level(dut, pin) == "1", "missing stop bit"
     return byte
 
 
-async def receive(dut, count, bit_ns):
+async def receive(dut, count, bit_ns, pin=UART_TX):
     # Every output is low from reset until a program sets it: wait for the idle level.
-    while level(dut, UART_TX) != "1":
+    while level(dut, pin) != "1":
         await dut.uo_out.value_change
-    return bytes([await uart_receive_byte(dut, bit_ns) for _ in range(count)])
+    return bytes([await uart_receive_byte(dut, bit_ns, pin) for _ in range(count)])
 
 
 async def start_chip(dut):
@@ -202,6 +212,58 @@ async def test_uart_transmit(dut):
     status = await host.status(0)
     assert status & STATUS_ENABLED
     assert not status & (STATUS_HALTED | STATUS_FAULT | STATUS_OVERRUN)
+
+
+@cocotb.test(skip=BLOCKS_DEAD)
+async def test_crc_object_offsets_and_clock_pin(dut):
+    """A frame with its CRC from a CRC object, on a thread with offsets; a clock's own pin."""
+    host = await start_chip(dut)
+    await host.load(program("uart_tx_crc"))
+    # The program names pin uo4, clock c0 and CRC object 0. Thread 1 runs it one pin and
+    # two clocks further on: uo5 and c2.
+    thread, pin, clock = 1, UART_TX + 1, 2
+    bit_cycles = 64  # the thread has one slot in eight: up to 7 instructions between bytes
+    await host.configure_clock(clock, bit_cycles)
+    await host.write(THREAD_BASE + thread, [1 | (clock << THREAD_BASE_CLOCK_SHIFT)], narrow=True)
+    await host.write(CRC + CRC_POLY, [0xA001], narrow=True)
+    await host.write(
+        CRC + CRC_CTRL, [CRC_FOLLOW_OUT | (thread << CRC_THREAD_SHIFT)], narrow=True
+    )
+    # Clock 5 drives uo6 by itself, changing its level every 3 cycles.
+    await host.configure_clock(5, 3)
+    await host.write(CLOCK_OUT + 5, [CLOCK_OUT_ENABLE | (8 + UART_TX + 2)], narrow=True)
+    await host.start(thread)
+
+    frame = bytes([0x01, 0x03, 0x00, 0x00, 0x00, 0x0A])  # a Modbus request
+    receiver = cocotb.start_soon(
+        with_timeout(receive(dut, len(frame) + 2, bit_cycles * CLOCK_NS, pin), 10, "ms")
+    )
+    words = [len(frame)] + list(frame)
+    await host.write(FIFO + thread, words[:4], narrow=True)
+    sent = 4
+    while sent < len(words):  # the FIFO holds four words
+        await ClockCycles(dut.clk, bit_cycles * 10)
+        await host.write(FIFO + thread, words[sent : sent + 1], narrow=True)
+        sent += 1
+    received = await receiver
+    dut._log.info("received %s", received.hex(" "))
+    assert received == frame + bytes([0xC5, 0xCD]), "the frame, then its Modbus CRC"
+    assert not await host.status(thread) & (STATUS_FAULT | STATUS_OVERRUN)
+
+    # The other CRC object was not touched.
+    assert (await host.read(CRC + CRC_REGS, narrow=True))[0] == 0
+
+    # The clock's pin: 3 cycles high, 3 cycles low.
+    square = UART_TX + 2
+    while level(dut, square) != "0":
+        await ClockCycles(dut.clk, 1)
+    while level(dut, square) != "1":
+        await ClockCycles(dut.clk, 1)
+    seen = ""
+    for _ in range(12):
+        seen += level(dut, square)
+        await ClockCycles(dut.clk, 1)
+    assert seen == "111000111000", f"clock 5 on its pin: {seen}"
 
 
 async def count_down(dut, at):

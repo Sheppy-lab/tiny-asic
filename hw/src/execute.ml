@@ -19,6 +19,9 @@ module I = struct
     ; cfg_busy : 'a (** the host is using the configuration space in this cycle *)
     ; program_busy : 'a (** the host is using the program memory in this cycle *)
     ; deadline_now : 'a (** the thread's deadline is this very cycle *)
+    ; pin_base : 'a [@bits pin_index_bits]
+    (** the thread's offsets: added to the instruction's pin and clock numbers *)
+    ; clock_base : 'a [@bits clock_index_bits]
     ; pull_data : 'a [@bits word_bits] (** the next word from the host *)
     ; pull_empty : 'a
     ; push_full : 'a
@@ -43,6 +46,9 @@ module O = struct
     ; memory_store : 'a (** ... it writes [cfg_wdata] to the cell *)
     ; memory_cell : 'a [@bits Int.ceil_log2 Params.memory_cells]
     ; memory_reg : 'a [@bits reg_index_bits] (** the register a read is for *)
+    ; serial : 'a (** an [in] or [out] runs: [serial_bit] is the bit of its first pin *)
+    ; serial_from_out : 'a
+    ; serial_bit : 'a
     }
   [@@deriving hardcaml]
 end
@@ -202,7 +208,7 @@ let create scope (i : _ I.t) : _ O.t =
        |> List.map ~f:result)
   in
   (* Shifting [count] bits: [count - 1] is what the instruction holds, 0 to 15. *)
-  let pin = field L.pin in
+  let%hw pin = field L.pin +: i.pin_base in
   let count_minus_1 = field L.io_count_minus_1 in
   let msb_first = field L.io_msb_first in
   let count_mask =
@@ -302,7 +308,7 @@ let create scope (i : _ I.t) : _ O.t =
     let staged =
       { staged with
         clock_valid = staged.clock_valid |: op_use
-      ; clock = mux2 op_use (field L.use_clock) staged.clock
+      ; clock = mux2 op_use (field L.use_clock +: i.clock_base) staged.clock
       ; restart = mux2 op_use (field L.use_restart) staged.restart
       }
     in
@@ -311,6 +317,26 @@ let create scope (i : _ I.t) : _ O.t =
   in
   let staged_is_empty =
     (staged.mask ==:. 0) &: (staged.oe_mask ==:. 0) &: ~:(staged.clock_valid)
+  in
+  (* {1 Configuration space}
+
+     The thread's clock offset moves the addresses of a clock's own registers. *)
+  let%hw cfg_addr =
+    let addr = field L.cfg_addr in
+    let bits = width addr in
+    let moved ~first ~per_clock =
+      (* The addresses [first] to [first + num_clocks * per_clock - 1]. *)
+      let low = Int.ceil_log2 per_clock in
+      let high = low + clock_index_bits in
+      assert (Int.is_pow2 per_clock && first % (1 lsl high) = 0);
+      let clock = addr.:[high - 1, low] +: i.clock_base in
+      ( addr.:[bits - 1, high] ==:. first lsr high
+      , concat_msb
+          ([ addr.:[bits - 1, high]; clock ] @ if low = 0 then [] else [ addr.:[low - 1, 0] ]) )
+    in
+    let is_clock_reg, clock_reg = moved ~first:0 ~per_clock:(List.length Cfg.Clock_reg.all) in
+    let is_clock_out, clock_out = moved ~first:Cfg.Clock_out.base ~per_clock:1 in
+    mux2 is_clock_reg clock_reg @@ mux2 is_clock_out clock_out addr
   in
   (* {1 Things that can make the instruction wait} *)
   let uses_cfg = op_cfg_write |: op_cfg_read in
@@ -366,7 +392,7 @@ let create scope (i : _ I.t) : _ O.t =
       Thread.Of_signal.mux2 wait_for_deadline waiting @@ Thread.Of_signal.mux2 stall th executed
   ; commit = runs &: (fresh_snapshot |: commit_now)
   ; committed = Staged.Of_signal.mux2 fresh_snapshot th.staged staged
-  ; cfg_addr = field L.cfg_addr
+  ; cfg_addr
   ; cfg_write = runs &: op_cfg_write
   ; cfg_wdata = a
   ; push = runs &: op_push
@@ -376,6 +402,9 @@ let create scope (i : _ I.t) : _ O.t =
   ; memory_store = op_store
   ; memory_cell = b.:[Int.ceil_log2 Params.memory_cells - 1, 0]
   ; memory_reg = reg_a
+  ; serial = runs &: (op_in |: op_out)
+  ; serial_from_out = op_out
+  ; serial_bit = mux2 op_out out_bits.:(0) in_bits.:(0)
   }
 ;;
 

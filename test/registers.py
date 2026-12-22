@@ -32,6 +32,17 @@ OUT_SET = 0x022
 OUT_CLEAR = 0x023
 DRIVE_SET = 0x024
 DRIVE_CLEAR = 0x025
+CRC = 0x028  # + CRC_REGS * crc
+CRC_REGS = 4
+CRC_VALUE = 0
+CRC_POLY = 1
+CRC_CTRL = 2
+CRC_FEED = 3
+CRC_FOLLOW_IN = 1 << 0
+CRC_FOLLOW_OUT = 1 << 1
+CRC_THREAD_SHIFT = 2
+CLOCK_OUT = 0x030  # + clock
+CLOCK_OUT_ENABLE = 1 << 4
 
 # The clock control register
 CLOCK_ENABLE = 1 << 0
@@ -47,6 +58,8 @@ CLOCK_GATE_PIN_SHIFT = 12
 
 # Host registers (hw/spec/host.ml)
 THREAD_CTRL = 0x100  # + thread
+THREAD_BASE = 0x108  # + thread
+THREAD_BASE_CLOCK_SHIFT = 4
 FIFO = 0x110  # + thread
 FIFO_STATUS = 0x118
 FIFO_LOST = 0x119
