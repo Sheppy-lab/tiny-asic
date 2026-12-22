@@ -24,6 +24,7 @@ every run.
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
 | [`can_node.s`](../hw/programs/can_node.s) | 223 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
 | [`dali_lamp.s`](../hw/programs/dali_lamp.s) | 71 | A lamp on a DALI lighting bus | Manchester code followed edge by edge; a wait for an edge with a timeout; a lamp dimmed by a second thread whose durations come from a register |
+| [`logic_analyser.s`](../hw/programs/logic_analyser.s) | 23 | A logic analyser with a trigger | Samples taken on a clock's tick exactly, into memory cells; a second thread that stops the first; no protocol at all |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
@@ -316,6 +317,40 @@ bus by its own clock. Senders 10 % fast and 10 % slow are followed, frames of 24
 (which newer devices on the bus send to each other) and half frames are left alone,
 and the program runs on the hardware description next to the model for 630,000 cycles.
 On the board it needs the usual DALI interface circuit: the bus is at 16 V.
+
+## A logic analyser
+
+Not every job is a protocol. `logic_analyser.s` turns the chip into a small logic
+analyser: eight pins sampled at a steady rate, a trigger, and what the pins did before
+the trigger as well as after it.
+
+One thread samples, round and round a ring of 256 samples in memory cells:
+
+```
+pair:   in    PINS, 8    for 1
+        in    PINS, 8    for 1
+        st    isr, y+             ; the earlier of the two is in the low half
+mark:   st    y, osr
+        djnz  x, pair
+```
+
+`in` looks at the pins on the tick of the clock, whenever the thread's turn comes, so
+the samples are evenly spaced to the cycle. A second thread sleeps on a clock object
+that the host has set to tick on the edge it wants of the pin it wants. When that
+comes it counts as many more ticks as the host asked for, stops the sampler with
+`stop`, and tells the host.
+
+The test moves the eight pins at random, pulls the trigger, and then compares the ring
+with what the pins were, sample for sample:
+
+```
+a sample every  16 cycles, 100 wanted after the trigger: all 256 samples are the pins as they were: 155 before the trigger, 101 after
+a sample every   8 cycles, 251 wanted after the trigger: all 256 samples are the pins as they were: 3 before the trigger, 253 after
+```
+
+A sample every 8 cycles is 6.25 million samples a second. The test also puts the
+trigger at every moment of the sampler's loop, with three ways of sharing the slots
+between the two threads: 1,148 captures, all of them right.
 
 ## The chip tests itself
 
