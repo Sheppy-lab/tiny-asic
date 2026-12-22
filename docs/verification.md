@@ -142,8 +142,8 @@ the real chip.
 that no test notices is either a hole in the tests or a change that makes no
 difference.
 
-In the run of 20 December the tests caught 352 of 356 planted bugs. All four that
-survived were looked at:
+The first run, on 20 December, caught 352 of 356 planted bugs. All four that survived
+were looked at:
 
 - Two were a hole. The hardware could have accepted an undefined ALU function or
   branch condition as a valid one, and no test would have seen it, because the random
@@ -153,9 +153,17 @@ survived were looked at:
 - Two change the value the SPI inputs' synchronisers take on reset, which cannot be
   seen from outside.
 
-Details are in [`hw/mutation/RESULTS.md`](../hw/mutation/RESULTS.md). That run was
-before the memory instructions, the CRC objects and `start` and `stop` were added; it
-will be repeated on the final design.
+The run on the final hardware, on 22 December, planted 505 bugs that compile. The
+OCaml tests (levels 1 and 2) caught 496. Of the nine left:
+
+- Seven are in wires that the OCaml simulation never sees: the pins of the memory
+  blocks, for which it has its own description, and the reset, which it applies to
+  the registers directly. The chip-level tests (level 3) do see them. Each of the
+  seven was planted by hand and a chip-level test run on it, and all seven fail.
+- Two are the synchronisers' reset values again.
+
+So every planted bug is now either caught or makes no difference. Details are in
+[`hw/mutation/RESULTS.md`](../hw/mutation/RESULTS.md).
 
 ## What the checks found
 
