@@ -175,15 +175,17 @@ there are twenty-three example programs and not three.
 
 ## The layout
 
-For each layout the tools check:
+GitHub's workflow makes the layout on every push that changes the hardware, and the
+tools then check:
 
 | Check | Result for the current layout |
 | --- | --- |
-| Timing at three corners (slow: 1.08 V, 125 °C; typical; fast: 1.32 V, -40 °C) | Met at 50 MHz, with 1.05 ns to spare at the slow corner; hold met at all three |
+| Timing at three corners (slow: 1.08 V, 125 °C; typical; fast: 1.32 V, -40 °C) | Met at 50 MHz, with 0.73 ns to spare at the slow corner. Hold is met at all three with the flow's allowance of 0.25 ns for an uncertain clock, and by 0.01 ns more at the fast corner, which is the tightest |
 | Layout against netlist (LVS) | Match |
 | Antenna rules | No violations |
-| Design rules, and Tiny Tapeout's precheck | Run by GitHub's layout workflow |
-| Slew and capacitance limits | One output of a memory block drives 65.1 fF against a limit of 64 fF at the typical and fast corners |
+| Design rules, and Tiny Tapeout's precheck | Passed |
+| Slew and capacitance limits | Met |
+| The chip-level tests on the netlist of the layout (the cells' logic, without their delays) | Pass |
 
 ## What is not verified
 

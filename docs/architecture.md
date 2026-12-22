@@ -190,17 +190,18 @@ the chip and not in the microcontroller beside it.
 
 ## Numbers
 
-From the layout of the design as of the USB example, on IHP's 130 nm CMOS5L process:
+From the layout that GitHub's workflow makes of the current design, on IHP's 130 nm CMOS5L
+process:
 
 | | |
 | --- | --- |
 | Area | 8 x 4 Tiny Tapeout tiles, 1.23 mm² |
-| Filled | 56 % |
+| Filled | 57 % |
 | Flip-flops | 4,417 |
-| Other logic cells | about 22,000, and 13,000 buffers added for timing |
+| Other logic cells | about 23,000, and 13,000 buffers added for timing |
 | Memory blocks | 2, of 256 x 16 bits |
-| Clock | 50 MHz; 1.05 ns to spare at the slow corner (1.08 V, 125 °C) |
-| Power | About 19 mW at 50 MHz, by the layout tool's estimate |
+| Clock | 50 MHz; 0.73 ns to spare at the slow corner (1.08 V, 125 °C) |
+| Power | About 19 mW at 50 MHz, by the layout tool's estimate (from a layout of the same design on our own machine) |
 
 ## How it is built
 
