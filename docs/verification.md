@@ -13,8 +13,8 @@ match it. Everything else is compared with it.
 
 | Level | What runs | Compared with | Tests |
 | --- | --- | --- | --- |
-| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 89, in `hw/spec_test/` |
-| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 17, in `hw/test/` |
+| 1. The model | `model.ml` with a program | A model of what is on the other end of the wires: a UART, an SPI device, an I2C device, a PC's USB port | 93, in `hw/spec_test/` |
+| 2. The hardware description | The Hardcaml circuit, simulated | The model, on the same inputs: every register, after every cycle | 18, in `hw/test/` |
 | 3. The generated Verilog | `src/project.v` with IHP's model of the memory blocks, through the chip's 24 pins | What the programs should do at the pins | 10, in `test/test.py` |
 | 4. The layout | The netlist of placed and routed cells, through the pins | The same 9 tests | on GitHub, after each layout |
 
@@ -50,6 +50,7 @@ as data:
 | SPI memory | A master that also gives up half way through a byte |
 | I2C memory | A master that also sends STOP and START in the middle of a byte |
 | UART to SPI bridge | A PC's serial port, 3 % fast and 3 % slow, and an SPI slave; then the SPI memory program as the slave, on the same chip |
+| CAN node | A transmitter built from the standard, on a bus either side can pull low: frames of every length, a wrong CRC, a missing stuff bit, an extended frame, a clock 1.5 % off; every cycle in which the chip pulls the bus low is noted |
 | Self-test | A chip with nothing wrong; then a pin held low, a pin held high, two pins joined, a clock one cycle out: the program must name the check that fails |
 
 **Checksums against published values** (`test_crc.ml`). The CRC objects compute nine
@@ -99,7 +100,7 @@ else.
 model, with the same models of the other side as at level 1: UART, SPI, I2C and the
 LEDs, then all of those at once on one chip, then the USB device being found by its
 PC, then the SPI and I2C memories, then the bridge with the SPI memory behind it:
-five threads at once, then the self-test.
+five threads at once, then the self-test, then the CAN node at 1 Mbit/s.
 
 **The SPI link** (`test_chip.ml`). Random transactions at random clock speeds,
 including ones that are cut off in the middle.
@@ -159,7 +160,7 @@ will be repeated on the final design.
 
 The first three are defects in the rules, not in the circuit: hardware and model
 agreed, and both were wrong. Only writing real protocols finds those, which is why
-there are sixteen example programs and not three.
+there are seventeen example programs and not three.
 
 ## The layout
 

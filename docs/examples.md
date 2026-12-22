@@ -22,6 +22,7 @@ every run.
 | [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
 | [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
+| [`can_node.s`](../hw/programs/can_node.s) | 145 | A node on a CAN bus that listens and acknowledges | Stuff bits taken out, CRC-15 checked and the answer given inside the frame, at up to 1 Mbit/s; a table of what to do next, in memory cells |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
@@ -164,6 +165,77 @@ on the hardware description next to the model: 91,628 cycles, every register equ
 
 The rings hold 16 bytes, so the PC must not get further ahead than that; real bridge
 chips have the same limit and the same answer, which is to wait for the reply.
+
+## A node on a CAN bus
+
+CAN is the bus in every car. A receiver has work to do on every bit: after five bits
+the same the sender puts in one of the other kind, which the receiver must take out;
+the frame ends in a 15-bit CRC; and if the CRC is right the receiver must pull the bus
+low for exactly one bit, the acknowledge slot, two bits after the CRC. A sender that
+sees no acknowledgement sends the frame again, for ever. So a node cannot leave any of
+this to its host.
+
+`can_node.s` is one thread that does it. Its clock ticks three quarters of the way
+through each bit, and every falling edge on the bus puts the clock right, which is how
+CAN nodes stay in step. For each bit the thread feeds a CRC object, adds the bit to
+the field it is collecting, and looks at the last five bits:
+
+```
+bit:    in    RX, 1, msb for 1
+        cfgw  CRC.feed, isr
+        and   y, isr, 1
+        shl   osr, osr, 1
+        or    osr, osr, y
+        add   y, isr, 1           ; the last five bits the same, 00000 or 11111: a
+        and   y, y, 30            ; stuff bit comes next. One more than either has
+        brz   y, stuff            ; bits 1 to 4 all zero, and nothing else has
+next:   shr   y, osr, 15
+        brz   y, bit
+        st    osr, x+             ; a field is complete: into the record with it;
+        ld    y, x+               ; the cell after it says what to do next
+        jr    y
+```
+
+The last three lines are the frame's whole structure. A frame goes into a record of
+memory cells, and after each field's cell is a cell with the address of the code for
+what follows: three flag bits after the identifier, the length after those, a byte
+after the length. The length is looked up in a table that says how many cells to move
+on, so a frame with two bytes skips six bytes' worth of cells and arrives at the same
+"now the CRC" cell as a frame with eight. Four records make a ring, and a frame that
+checks out is left there for the host.
+
+The test is a transmitter built from the standard, on a bus that is low if either side
+pulls it low. It notes every cycle in which the chip pulls the bus low:
+
+```
+555 [01 02 03 04 05 06 07 08]
+    acknowledged, bus held low from 0.03 to 1.03 of the slot; the host has 555 [01 02 03 04 05 06 07 08]
+321 remote, length 4
+    acknowledged, bus held low from 0.03 to 1.03 of the slot; the host has 321 remote, length 4
+2aa [11 22], sent with a wrong CRC
+    not acknowledged, bus left alone; counted as an error
+010 [00 33], sent with a stuff bit missing
+    not acknowledged, bus left alone; counted as an error
+```
+
+How fast depends on the thread's share of the schedule. The chip's clock is 50 MHz, so
+50 cycles in a bit is 1 Mbit/s, the fastest CAN there is:
+
+```
+cycles in a bit       400  200  100   80   60   50   48   44   40
+one slot in 8          ok   ok    -    -    -    -    -    -    -
+one slot in 4          ok   ok   ok   ok    -    -    -    -    -
+one slot in 2          ok   ok   ok   ok   ok   ok   ok   ok   ok
+```
+
+A sender whose clock is 1.5 % fast or slow is followed without an error over forty
+frames. The session at 1 Mbit/s also runs on the hardware description next to the
+model.
+
+The program only listens. It does not send frames of its own, it leaves extended
+frames (29-bit identifiers) alone, and where the standard has a node shout down a bad
+frame with an error flag, this one stays silent and counts it. On the board it needs a
+CAN transceiver between the bus and the two pins.
 
 ## The chip tests itself
 
