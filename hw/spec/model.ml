@@ -267,6 +267,10 @@ module Request = struct
         }
     (** the bit of the first pin of an [in] or [out], for the CRC objects that follow
         the thread *)
+    | Thread_ctrl of
+        { thread : int
+        ; ctrl : Host.Thread_ctrl.t
+        } (** start or stop a thread, as the host does by writing its control register *)
 end
 
 (** A word read from the memory, on its way to a register. *)
@@ -477,7 +481,7 @@ let execute
     | Cfg_write w -> Cfg_write { w with addr = cfg w.addr }
     | Cfg_read r -> Cfg_read { r with addr = cfg r.addr }
     | Nop | Li _ | Alu _ | Jmp _ | Br _ | Djnz _ | Jev _ | Jfifo _ | Jal _ | Jr _ | Load _
-    | Store _ | Push _ | Pull _ | Rebase | Halt | Illegal -> op
+    | Store _ | Start _ | Stop _ | Push _ | Pull _ | Rebase | Halt | Illegal -> op
   in
   if Op.needs_snapshot op && th.armed
   then (
@@ -581,6 +585,20 @@ let execute
        else request := Some (Cfg_write { addr; value = get src })
      | Cfg_read { dst; addr } ->
        if cfg_busy then stall := true else set dst (cfg_read t ~addr)
+     | Start { thread; target } ->
+       request
+       := Some
+            (Thread_ctrl
+               { thread = (index + thread) land (Params.num_threads - 1)
+               ; ctrl = { run = true; flush = false; keep = false; pc = target }
+               })
+     | Stop { thread } ->
+       request
+       := Some
+            (Thread_ctrl
+               { thread = (index + thread) land (Params.num_threads - 1)
+               ; ctrl = Host.Thread_ctrl.stop
+               })
      | Push rs ->
        let fifo = t.to_host.(index) in
        if Queue.length fifo >= Params.fifo_depth
@@ -739,6 +757,37 @@ let host_read t ~addr =
 
 (** Whether a host write to [addr] has any effect, decided on the state at the start of
     the cycle. Only writes to a full FIFO have none. *)
+(** A write to a thread's control register: by the host, or by a thread with [start] or
+    [stop]. *)
+let thread_ctrl_write t ~thread ~by (ctrl : Host.Thread_ctrl.t) =
+  if not ctrl.keep
+  then (
+    t.threads.(thread)
+    <- (if ctrl.run
+        then
+          (* A thread starts on the clock that its program calls c0. *)
+          { Thread.reset with
+            enabled = true
+          ; pc = ctrl.pc
+          ; clock = Host.Thread_base.clock t.bases.(thread) 0
+          }
+        else { (t.threads.(thread)) with enabled = false });
+    (* An instruction of this thread that is already on its way is dropped, and so is a
+       word on its way to one of its registers. *)
+    if t.ex_valid && t.ex_thread = thread
+    then (
+      t.note (sprintf "fetch: dropped, %s restarts or stops the thread" by);
+      t.ex_valid <- false);
+    if Option.exists t.load ~f:(fun load -> load.thread = thread)
+    then (
+      t.note (sprintf "load: dropped, %s restarts or stops the thread" by);
+      t.load <- None));
+  if ctrl.flush
+  then (
+    Queue.clear t.to_thread.(thread);
+    Queue.clear t.to_host.(thread))
+;;
+
 let host_write_accepted t ~addr =
   match thread_of addr ~base:(Host.fifo ~thread:0) with
   | Some thread -> Queue.length t.to_thread.(thread) < Params.fifo_depth
@@ -755,28 +804,7 @@ let host_write t ~addr ~data =
   then t.slot_table.(addr - Host.slot ~index:0) <- data land (Params.num_threads - 1)
   else (
     match thread_of addr ~base:(Host.thread_ctrl ~thread:0) with
-    | Some thread ->
-      let ctrl = Host.Thread_ctrl.of_int data in
-      if not ctrl.keep
-      then (
-        t.threads.(thread)
-        <- (if ctrl.run
-            then { Thread.reset with enabled = true; pc = ctrl.pc }
-            else { (t.threads.(thread)) with enabled = false });
-        (* An instruction of this thread that is already on its way is dropped, and so
-           is a word on its way to one of its registers. *)
-        if t.ex_valid && t.ex_thread = thread
-        then (
-          t.note "fetch: dropped, the host restarts or stops the thread";
-          t.ex_valid <- false);
-        if Option.exists t.load ~f:(fun load -> load.thread = thread)
-        then (
-          t.note "load: dropped, the host restarts or stops the thread";
-          t.load <- None));
-      if ctrl.flush
-      then (
-        Queue.clear t.to_thread.(thread);
-        Queue.clear t.to_host.(thread))
+    | Some thread -> thread_ctrl_write t ~thread ~by:"the host" (Host.Thread_ctrl.of_int data)
     | None ->
       (match thread_of addr ~base:(Host.fifo ~thread:0) with
        | Some thread -> Queue.enqueue t.to_thread.(thread) (m16 data)
@@ -900,7 +928,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
           ; value = (if high_half then word lsr Params.word_bits else word) land Params.word_mask
           } )
     | Some (Store _) -> true, None
-    | Some (Cfg_write _ | Serial_bit _) | None -> false, None
+    | Some (Cfg_write _ | Serial_bit _ | Thread_ctrl _) | None -> false, None
   in
   (* Fetch stage. A thread cannot fetch in the cycle it executes: its pc is changing. *)
   let fetch_thread = t.slot_table.(t.slot) in
@@ -971,7 +999,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
          else (
            note "crc: took a bit from a thread";
            t.crcs.(i) <- Crc.feed crc bit))
-   | Some (Load _) | None -> ());
+   | Some (Load _ | Thread_ctrl _) | None -> ());
   t.load <- load;
   t.ex_valid <- ex_valid;
   t.ex_thread <- fetch_thread;
@@ -981,6 +1009,12 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   t.sync1 <- t.sync0;
   t.sync0 <- pins land ((1 lsl Params.num_pins) - 1);
   t.cycle <- t.cycle + 1;
+  (* A thread started or stopped by another loses the instruction just fetched for it. *)
+  (match request with
+   | Some (Thread_ctrl { thread; ctrl }) ->
+     note (if ctrl.run then "thread: started by a thread" else "thread: stopped by a thread");
+     thread_ctrl_write t ~thread ~by:"a thread" ctrl
+   | Some (Cfg_write _ | Load _ | Store _ | Serial_bit _) | None -> ());
   (* The host's access takes effect last, so the host wins over the threads. *)
   Option.iter host_pop ~f:(fun thread -> ignore (Queue.dequeue t.to_host.(thread) : int option));
   t.lost <- (if lost_is_read then 0 else t.lost) lor lost_now;

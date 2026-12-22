@@ -12,6 +12,8 @@
    - [.def NAME text] makes NAME stand for one operand, for example [.def TX uo4].
      Whoever assembles the program can give definitions of their own, which win over the
      program's: that is how two programs written for clock c0 run side by side.
+   - Threads, for [start] and [stop]: self is the thread that runs the instruction,
+     self+1 the next one, up to self+7.
    - [for N] or [for x]: the instruction lasts that many ticks of the thread's clock. *)
 
 open! Core
@@ -169,6 +171,15 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | Some n -> n
     | None -> fail "expected a clock (c0-c%d), got %S" (Params.num_clocks - 1) token
   in
+  let thread_offset token =
+    match String.lowercase token with
+    | "self" -> 0
+    | token ->
+      (match indexed ~prefix:"self+" ~count:Params.num_threads token with
+       | Some n -> n
+       | None ->
+         fail "expected a thread (self, or self+1 to self+%d), got %S" (Params.num_threads - 1) token)
+  in
   (* A register of the configuration space: a number, a name such as out_set, or a
      register of a clock or CRC object such as c3.limit or crc0.value. The object can be
      a name from .def, so that BIT.limit follows BIT to whichever clock it stands for. *)
@@ -274,6 +285,9 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | [ "use"; c; "restart" ] -> Use { clock = clock c; restart = true }
     | [ "cfgw"; addr; src ] -> Cfg_write { addr = cfg_addr addr; src = reg src }
     | [ "cfgr"; dst; addr ] -> Cfg_read { dst = reg dst; addr = cfg_addr addr }
+    | [ "start"; thread; target ] ->
+      Start { thread = thread_offset thread; target = number target }
+    | [ "stop"; thread ] -> Stop { thread = thread_offset thread }
     | [ "push"; rs ] -> Push (reg rs)
     | [ "pull"; rd ] -> Pull (reg rd)
     | [ "rebase" ] -> Rebase

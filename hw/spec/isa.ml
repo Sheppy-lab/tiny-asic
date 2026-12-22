@@ -275,6 +275,14 @@ module Op = struct
         { dst : Reg.t
         ; addr : int
         }
+    | Start of
+        { thread : int
+        ; target : int
+        }
+    (** reset a thread and start it at [target], as the host can. [thread] counts on
+        from the thread that runs the instruction, and round from the last thread to
+        the first: 0 is that thread itself, 1 the next one. *)
+    | Stop of { thread : int } (** stop a thread where it is, likewise *)
     | Push of Reg.t (** send a word to the host; waits while the FIFO is full *)
     | Pull of Reg.t (** take a word from the host; waits while the FIFO is empty *)
     | Rebase (** if the deadline has passed, let time restart at the next commit *)
@@ -301,6 +309,8 @@ module Op = struct
     | Use _
     | Cfg_write _
     | Cfg_read _
+    | Start _
+    | Stop _
     | Push _
     | Pull _
     | Rebase
@@ -346,6 +356,8 @@ module Layout = struct
   let use_restart = 23, 23
   let cfg_reg = 23, 22
   let cfg_addr = 15, 8
+  let thread_offset = 26, 24
+  let thread_run = 23, 23
   let wait_ticks = 23, 8
 end
 
@@ -374,6 +386,7 @@ module Opcode = struct
   let jr = 21
   let load = 22
   let store = 23
+  let thread = 24
   let illegal = 31
 end
 
@@ -389,6 +402,9 @@ let validate { op; dur } =
   let pin p = check (in_range ~lo:0 ~hi:(Params.num_pins - 1) p) "pin out of range" in
   let target a = check (in_range ~lo:0 ~hi:Params.pc_mask a) "address out of range" in
   let count n = check (in_range ~lo:1 ~hi:16 n) "bit count must be 1 to 16" in
+  let thread_offset n =
+    check (in_range ~lo:0 ~hi:(Params.num_threads - 1) n) "thread out of range"
+  in
   let%bind () =
     match op, dur with
     | _, (No_wait | Ticks_reg _) -> Ok ()
@@ -408,6 +424,10 @@ let validate { op; dur } =
   in
   match op with
   | Nop | Push _ | Pull _ | Rebase | Halt | Illegal | Jr _ | Load _ | Store _ -> Ok ()
+  | Start { thread; target = a } ->
+    let%bind () = thread_offset thread in
+    target a
+  | Stop { thread } -> thread_offset thread
   | Li (_, v) -> check (in_range ~lo:0 ~hi:Params.word_mask v) "constant out of range"
   | Alu { operand = Imm i; _ } ->
     check (in_range ~lo:0 ~hi:Operand.max_imm i) "constant operand must be 0 to 1023"
@@ -514,6 +534,9 @@ let encode_exn ({ op; dur = duration } as t) =
     op_ Opcode.cfg_write lor reg cfg_reg src lor put cfg_addr addr lor dur_bits
   | Cfg_read { dst; addr } ->
     op_ Opcode.cfg_read lor reg cfg_reg dst lor put cfg_addr addr lor dur_bits
+  | Start { thread; target = a } ->
+    op_ Opcode.thread lor put thread_offset thread lor put thread_run 1 lor put target a lor dur_bits
+  | Stop { thread } -> op_ Opcode.thread lor put thread_offset thread lor dur_bits
   | Push r -> op_ Opcode.push lor reg cfg_reg r lor dur_bits
   | Pull r -> op_ Opcode.pull lor reg cfg_reg r lor dur_bits
   | Rebase -> op_ Opcode.rebase lor dur_bits
@@ -603,6 +626,12 @@ let decode word =
   then { op = Cfg_write { addr = get cfg_addr word; src = reg cfg_reg }; dur }
   else if code = Opcode.cfg_read
   then { op = Cfg_read { dst = reg cfg_reg; addr = get cfg_addr word }; dur }
+  else if code = Opcode.thread
+  then (
+    let thread = get thread_offset word in
+    { op = (if bool thread_run then Start { thread; target = get target word } else Stop { thread })
+    ; dur
+    })
   else if code = Opcode.push
   then { op = Push (reg cfg_reg); dur }
   else if code = Opcode.pull
@@ -618,6 +647,9 @@ let decode word =
 
 let output_pin_name p = if p < Params.num_bidirectional_pins then sprintf "uio%d" p else sprintf "uo%d" (p - 8)
 let input_pin_name p = if p < Params.num_bidirectional_pins then sprintf "uio%d" p else sprintf "ui%d" (p - 8)
+
+(** A thread, counted on from the one that runs the instruction. *)
+let thread_name offset = if offset = 0 then "self" else sprintf "self+%d" offset
 
 (** The instruction in assembler syntax. *)
 let to_string { op; dur } =
@@ -689,6 +721,8 @@ let to_string { op; dur } =
       sprintf "use c%d%s" clock (if restart then ", restart" else "")
     | Cfg_write { addr; src } -> sprintf "cfgw 0x%02x, %s" addr (r src)
     | Cfg_read { dst; addr } -> sprintf "cfgr %s, 0x%02x" (r dst) addr
+    | Start { thread; target } -> sprintf "start %s, %d" (thread_name thread) target
+    | Stop { thread } -> sprintf "stop %s" (thread_name thread)
     | Push rs -> sprintf "push %s" (r rs)
     | Pull rd -> sprintf "pull %s" (r rd)
     | Rebase -> "rebase"

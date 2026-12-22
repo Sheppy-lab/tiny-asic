@@ -139,6 +139,13 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   let%hw ex_valid = wire 1 in
   let%hw ex_thread = wire thread_index_bits in
   let executes index = ex_run &: (ex_thread ==:. index) in
+  (* A thread's [start] or [stop] does to another thread, or to itself, what the host's
+     write to that thread's control register does. If both come for one thread in one
+     cycle, the host's is the one that counts. *)
+  let%hw thread_changes_thread = ex_run &: ex.thread_ctrl in
+  let%hw thread_changed = ex_thread +: ex.thread_offset in
+  let host_changes index = host_changes_thread &: (host_thread ==:. index) in
+  let thread_changes index = thread_changes_thread &: (thread_changed ==:. index) in
   (* {1 Configuration space}
 
      One port, which the host takes whenever it wants it; a thread instruction that needs
@@ -235,31 +242,6 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
          (uresize pin_oe ~width:word_bits)
          (zero word_bits)
   in
-  (* {1 Threads} *)
-  let threads =
-    List.init Params.num_threads ~f:(fun index ->
-      Thread_unit.hierarchical
-        ~instance:[%string "thread_%{index#Int}"]
-        scope
-        { clocking
-        ; ticks = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick))
-        ; ticks_from_edge = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick_from_edge))
-        ; pin_in
-        ; execute = executes index
-        ; executed = ex.next
-        ; host_write = host_changes_thread &: (host_thread ==:. index)
-        ; host_run = host.wdata.:(Host.Thread_ctrl.run_bit)
-        ; host_pc = host.wdata.:[pc_bits - 1, 0]
-        ; load = load_valid &: (load_thread ==:. index)
-        ; load_reg
-        ; load_data =
-            mux2
-              load_high_half
-              program_rdata.:[instruction_bits - 1, word_bits]
-              program_rdata.:[word_bits - 1, 0]
-        })
-  in
-  let states = List.map threads ~f:(fun thread -> thread.state) in
   (* Each thread's pin and clock offsets, which only the host changes. *)
   let bases =
     List.init Params.num_threads ~f:(fun index ->
@@ -273,6 +255,34 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     assert (B.pin_shift = 0 && B.clock_shift = pin_index_bits);
     assert (B.bits = pin_index_bits + clock_index_bits)
   in
+  (* {1 Threads} *)
+  let threads =
+    List.init Params.num_threads ~f:(fun index ->
+      Thread_unit.hierarchical
+        ~instance:[%string "thread_%{index#Int}"]
+        scope
+        { clocking
+        ; ticks = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick))
+        ; ticks_from_edge = concat_lsb (List.map clocks ~f:(fun clock -> clock.tick_from_edge))
+        ; pin_in
+        ; execute = executes index
+        ; executed = ex.next
+        ; ctrl_write = host_changes index |: thread_changes index
+        ; ctrl_run =
+            mux2 (host_changes index) host.wdata.:(Host.Thread_ctrl.run_bit) ex.thread_run
+        ; ctrl_pc = mux2 (host_changes index) host.wdata.:[pc_bits - 1, 0] ex.thread_pc
+        ; clock_base =
+            (List.nth_exn bases index).:[Host.Thread_base.bits - 1, pin_index_bits]
+        ; load = load_valid &: (load_thread ==:. index)
+        ; load_reg
+        ; load_data =
+            mux2
+              load_high_half
+              program_rdata.:[instruction_bits - 1, word_bits]
+              program_rdata.:[word_bits - 1, 0]
+        })
+  in
+  let states = List.map threads ~f:(fun thread -> thread.state) in
   let base = mux ex_thread bases in
   (* {1 FIFOs between the host and each thread} *)
   let fifos =
@@ -367,8 +377,8 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
 
      The schedule names the thread that fetches in each cycle. A thread cannot fetch in
      the cycle it executes: its pc is changing. Nothing is fetched while the host uses the
-     program memory, and an instruction fetched for a thread the host is restarting or
-     stopping is dropped. *)
+     program memory, and an instruction fetched for a thread that the host or a thread
+     is restarting or stopping is dropped. *)
   let%hw slot = reg_fb spec ~width:slot_index_bits ~f:(fun slot -> slot +:. 1) in
   let slot_table =
     List.init Params.num_slots ~f:(fun index ->
@@ -405,6 +415,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     &: ~:host_program
     &: ~:memory_select
     &: ~:(host_changes_thread &: (host_thread ==: fetch_thread))
+    &: ~:(thread_changes_thread &: (thread_changed ==: fetch_thread))
   in
   ex_valid <-- reg spec fetch;
   ex_thread <-- reg spec fetch_thread;

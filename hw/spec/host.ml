@@ -89,7 +89,8 @@ end
 (** A thread's offsets: numbers added to every pin number and every clock number its
     program names, so that one copy of a program can run on several threads at once,
     each on its own pins and its own clock. Both are zero after reset, and starting or
-    stopping the thread leaves them as they are.
+    stopping the thread leaves them as they are. A thread that is started counts time in
+    the clock that its program calls c0, until it says otherwise with [use].
 
     Pin numbers wrap from 15 to 0, clock numbers from 7 to 0. The clock offset also moves
     the configuration-space addresses of a clock's own registers (cN.limit and so on), so

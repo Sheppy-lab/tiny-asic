@@ -46,6 +46,11 @@ module O = struct
     ; memory_store : 'a (** ... it writes [cfg_wdata] to the cell *)
     ; memory_cell : 'a [@bits Int.ceil_log2 Params.memory_cells]
     ; memory_reg : 'a [@bits reg_index_bits] (** the register a read is for *)
+    ; thread_ctrl : 'a (** a [start] or [stop] runs ... *)
+    ; thread_offset : 'a [@bits thread_index_bits]
+    (** ... for the thread this many after the one that executes, *)
+    ; thread_run : 'a (** to start it at [thread_pc]; otherwise, to stop it *)
+    ; thread_pc : 'a [@bits pc_bits]
     ; serial : 'a (** an [in] or [out] runs: [serial_bit] is the bit of its first pin *)
     ; serial_from_out : 'a
     ; serial_bit : 'a
@@ -127,6 +132,7 @@ let create scope (i : _ I.t) : _ O.t =
   let op_use = is Code.use in
   let op_cfg_write = is Code.cfg_write in
   let op_cfg_read = is Code.cfg_read in
+  let op_thread = is Code.thread in
   let op_push = is Code.push in
   let op_pull = is Code.pull in
   let op_rebase = is Code.rebase in
@@ -154,6 +160,7 @@ let create scope (i : _ I.t) : _ O.t =
          ; op_use
          ; op_cfg_write
          ; op_cfg_read
+         ; op_thread
          ; op_push
          ; op_pull
          ; op_rebase
@@ -402,6 +409,10 @@ let create scope (i : _ I.t) : _ O.t =
   ; memory_store = op_store
   ; memory_cell = b.:[Int.ceil_log2 Params.memory_cells - 1, 0]
   ; memory_reg = reg_a
+  ; thread_ctrl = runs &: op_thread
+  ; thread_offset = field L.thread_offset
+  ; thread_run = field L.thread_run
+  ; thread_pc = field L.target
   ; serial = runs &: (op_in |: op_out)
   ; serial_from_out = op_out
   ; serial_bit = mux2 op_out out_bits.:(0) in_bits.:(0)

@@ -17,9 +17,13 @@ module I = struct
     ; pin_in : 'a [@bits pin_bits]
     ; execute : 'a (** the thread executes an instruction in this cycle ... *)
     ; executed : 'a Thread.t (** ... which leaves it in this state *)
-    ; host_write : 'a (** the host writes the thread's control register *)
-    ; host_run : 'a (** to restart the thread at [host_pc]; otherwise, to stop it *)
-    ; host_pc : 'a [@bits pc_bits]
+    ; ctrl_write : 'a
+    (** the host writes the thread's control register, or a thread's [start] or [stop]
+        does what such a write would *)
+    ; ctrl_run : 'a (** to restart the thread at [ctrl_pc]; otherwise, to stop it *)
+    ; ctrl_pc : 'a [@bits pc_bits]
+    ; clock_base : 'a [@bits clock_index_bits]
+    (** the thread's clock offset: the clock a thread is on when it starts *)
     ; load : 'a (** a word read from the memory goes into a register in this cycle ... *)
     ; load_reg : 'a [@bits reg_index_bits]
     ; load_data : 'a [@bits word_bits]
@@ -49,9 +53,10 @@ let create
    ; pin_in
    ; execute
    ; executed
-   ; host_write
-   ; host_run
-   ; host_pc
+   ; ctrl_write
+   ; ctrl_run
+   ; ctrl_pc
+   ; clock_base
    ; load
    ; load_reg
    ; load_data
@@ -97,10 +102,10 @@ let create
           mux2 (load &: (load_reg ==:. index)) load_data value)
     }
   in
-  let started = { (Thread.reset ()) with enabled = vdd; pc = host_pc } in
+  let started = { (Thread.reset ()) with enabled = vdd; pc = ctrl_pc; clock = clock_base } in
   let stopped = { stepped with enabled = gnd } in
   let next =
-    Thread.Of_signal.mux2 host_write (Thread.Of_signal.mux2 host_run started stopped) stepped
+    Thread.Of_signal.mux2 ctrl_write (Thread.Of_signal.mux2 ctrl_run started stopped) stepped
   in
   Thread.Of_signal.assign q (Thread.Of_signal.reg spec ~reset_to:Thread.reset_value next);
   { state = q; after_deadline; commit; deadline_now = deadline &: ~:(q.sealed) }

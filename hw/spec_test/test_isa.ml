@@ -69,6 +69,9 @@ let instruction_generator =
          Op.Cfg_write { addr; src })
       ; (let%map addr and dst = reg in
          Op.Cfg_read { dst; addr })
+      ; (let%map thread = Int.gen_incl 0 (Params.num_threads - 1) and target in
+         Op.Start { thread; target })
+      ; (Int.gen_incl 0 (Params.num_threads - 1) >>| fun thread -> Op.Stop { thread })
       ; (reg >>| fun r -> Op.Push r)
       ; (reg >>| fun r -> Op.Pull r)
       ; return Op.Rebase
@@ -189,10 +192,12 @@ let%expect_test "the example programs give no warnings" =
     printf "%s: %d\n" name (List.length (Asm.warnings program)));
   [%expect {|
     i2c_master.s: 0
+    i2c_memory.s: 0
     memory.s: 0
     onewire_master.s: 0
     shift_out.s: 0
     spi_master.s: 0
+    spi_memory.s: 0
     uart_rx.s: 0
     uart_rx_auto.s: 0
     uart_tx.s: 0
