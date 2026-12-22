@@ -150,6 +150,22 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
     | Some n -> n
     | None -> fail "expected a clock (c0-c%d), got %S" (Params.num_clocks - 1) token
   in
+  (* A register of the configuration space: a number, a name such as out_set, or a
+     register of a clock object such as c3.limit. The clock can be a name from .def, so
+     that BIT.limit follows BIT to whichever clock it stands for. *)
+  let cfg_addr token =
+    match String.lsplit2 token ~on:'.' with
+    | Some (c, register) ->
+      (match
+         List.find Cfg.Clock_reg.all ~f:(fun r -> String.equal (Cfg.Clock_reg.name r) register)
+       with
+       | Some register -> Cfg.Clock_reg.addr ~clock:(clock (resolve c)) register
+       | None -> fail "expected limit, ctrl, phase or capture after the dot, got %S" register)
+    | None ->
+      (match List.Assoc.find Cfg.named token ~equal:String.equal with
+       | Some addr -> addr
+       | None -> number token)
+  in
   let order : string list -> Bit_order.t = function
     | [] | [ "lsb" ] -> Lsb_first
     | [ "msb" ] -> Msb_first
@@ -212,10 +228,14 @@ let assemble_exn ?(origin = 0) ?(defs = []) source =
       Jpin { pin = input_pin pin; level = false; target = number target }
     | [ "jev"; target ] -> Jev { level = true; target = number target }
     | [ "jnev"; target ] -> Jev { level = false; target = number target }
+    | [ "jpull"; target ] -> Jfifo { fifo = From_host; level = true; target = number target }
+    | [ "jnpull"; target ] -> Jfifo { fifo = From_host; level = false; target = number target }
+    | [ "jpush"; target ] -> Jfifo { fifo = To_host; level = true; target = number target }
+    | [ "jnpush"; target ] -> Jfifo { fifo = To_host; level = false; target = number target }
     | [ "use"; c ] -> Use { clock = clock c; restart = false }
     | [ "use"; c; "restart" ] -> Use { clock = clock c; restart = true }
-    | [ "cfgw"; addr; src ] -> Cfg_write { addr = number addr; src = reg src }
-    | [ "cfgr"; dst; addr ] -> Cfg_read { dst = reg dst; addr = number addr }
+    | [ "cfgw"; addr; src ] -> Cfg_write { addr = cfg_addr addr; src = reg src }
+    | [ "cfgr"; dst; addr ] -> Cfg_read { dst = reg dst; addr = cfg_addr addr }
     | [ "push"; rs ] -> Push (reg rs)
     | [ "pull"; rd ] -> Pull (reg rd)
     | [ "rebase" ] -> Rebase
@@ -290,8 +310,11 @@ let warnings (program : Program.t) =
     let next = [ program.origin + i + 1 ] in
     (match instructions.(i).op with
      | Jmp target -> [ target ]
-     | Br { target; _ } | Djnz { target; _ } | Jpin { target; _ } | Jev { target; _ } ->
-       target :: next
+     | Br { target; _ }
+     | Djnz { target; _ }
+     | Jpin { target; _ }
+     | Jev { target; _ }
+     | Jfifo { target; _ } -> target :: next
      | Halt | Illegal -> []
      | _ -> next)
     |> List.filter_map ~f:index

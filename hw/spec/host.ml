@@ -9,6 +9,9 @@
    0x100+t      thread t: write to start or stop it, read its status
    0x110+t      thread t's FIFOs: write sends it a word, read takes a word it sent
    0x118        which FIFOs can be read and written, for all threads at once
+   0x119        which threads have lost a word the host sent while their FIFO was full
+   0x11A        how many words wait in each thread's FIFO to the host
+   0x11B        how many words wait in each thread's FIFO from the host
    0x120+s      entry s of the schedule: the thread that fetches in slot s
    0x400+a      word a of the program memory, which repeats every 256 words
    v}
@@ -37,6 +40,9 @@ let cfg_size = 0x100
 let thread_ctrl ~thread = 0x100 + thread
 let fifo ~thread = 0x110 + thread
 let fifo_status = 0x118
+let fifo_lost = 0x119
+let fifo_levels_to_host = 0x11A
+let fifo_levels_from_host = 0x11B
 let slot ~index = 0x120 + index
 let program ~addr = 0x400 + addr
 
@@ -46,26 +52,33 @@ module Thread_ctrl = struct
     { run : bool
     (** true: reset the thread and start it at [pc]. false: stop it where it is. *)
     ; flush : bool (** also empty both of its FIFOs *)
+    ; keep : bool
+    (** leave the thread as it is, running or stopped, whatever [run] and [pc] say: with
+        this, the write does nothing but [flush] *)
     ; pc : int
     }
   [@@deriving sexp_of, compare, equal]
 
-  let start ~pc = { run = true; flush = true; pc }
-  let stop = { run = false; flush = false; pc = 0 }
+  let start ~pc = { run = true; flush = true; keep = false; pc }
+  let stop = { run = false; flush = false; keep = false; pc = 0 }
+  let flush_only = { run = false; flush = true; keep = true; pc = 0 }
 
   (* The pc is in the low bits. *)
   let run_bit = 15
   let flush_bit = 14
+  let keep_bit = 13
 
-  let to_int { run; flush; pc } =
+  let to_int { run; flush; keep; pc } =
     (Bool.to_int run lsl run_bit)
     lor (Bool.to_int flush lsl flush_bit)
+    lor (Bool.to_int keep lsl keep_bit)
     lor (pc land Params.pc_mask)
   ;;
 
   let of_int v =
     { run = (v lsr run_bit) land 1 = 1
     ; flush = (v lsr flush_bit) land 1 = 1
+    ; keep = (v lsr keep_bit) land 1 = 1
     ; pc = v land Params.pc_mask
     }
   ;;
@@ -126,4 +139,18 @@ let fifo_valid = 1 lsl 16
 module Fifo_status = struct
   let readable ~thread = 1 lsl thread
   let writable ~thread = 1 lsl (Params.num_threads + thread)
+end
+
+(** The lost-words register. Bit [t]: the host wrote a word to thread [t]'s FIFO while it
+    was full, and the word was dropped. Reading the register clears it. *)
+module Fifo_lost = struct
+  let lost ~thread = 1 lsl thread
+end
+
+(** The two FIFO level registers: four bits for each thread, thread 0 in the lowest,
+    giving the number of words waiting in its FIFO, 0 to [Params.fifo_depth]. *)
+module Fifo_levels = struct
+  let bits = 4
+  let of_counts counts = Array.foldi counts ~init:0 ~f:(fun thread acc n -> acc lor (n lsl (bits * thread)))
+  let count v ~thread = (v lsr (bits * thread)) land ((1 lsl bits) - 1)
 end

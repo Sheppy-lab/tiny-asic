@@ -105,6 +105,7 @@ let create scope (i : _ I.t) : _ O.t =
   let op_djnz = is Code.djnz in
   let op_jpin = is Code.jpin in
   let op_jev = is Code.jev in
+  let op_jfifo = is Code.jfifo in
   let op_use = is Code.use in
   let op_cfg_write = is Code.cfg_write in
   let op_cfg_read = is Code.cfg_read in
@@ -127,6 +128,7 @@ let create scope (i : _ I.t) : _ O.t =
          ; op_djnz
          ; op_jpin
          ; op_jev
+         ; op_jfifo
          ; op_use
          ; op_cfg_write
          ; op_cfg_read
@@ -248,6 +250,7 @@ let create scope (i : _ I.t) : _ O.t =
     |: (op_djnz &: (djnz_value <>:. 0))
     |: (op_jpin &: (mux pin (bits_lsb snapshot) ==: level))
     |: (op_jev &: (ev ==: level))
+    |: (op_jfifo &: (mux2 (field L.fifo_to_host) ~:(i.push_full) ~:(i.pull_empty) ==: level))
   in
   let pc = mux2 stops th.pc @@ mux2 taken (field L.target) (th.pc +:. 1) in
   (* {1 Pins and clock: what the instruction stages} *)

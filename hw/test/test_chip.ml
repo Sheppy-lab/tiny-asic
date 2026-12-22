@@ -62,6 +62,34 @@ loop:   push  x
   [%expect {| 5 4 3 2 1 - - |}]
 ;;
 
+let%expect_test "over SPI with 16-bit words: the bit before each word says whether it is one" =
+  let t = Chip.create () in
+  let program =
+    Asm.assemble_exn
+      {|
+        li    x, 0
+        push  x
+        li    x, 5
+        push  x
+        li    x, 0
+        push  x
+        halt
+      |}
+  in
+  Chip.load t program;
+  Chip.start_thread t ~thread:3 ~pc:0;
+  Chip.run t ~cycles:200;
+  (* A word of zero and an empty FIFO both read as zero in 16 bits. *)
+  let received =
+    Chip.spi t (Spi.read_bytes ~narrow:true ~addr:(Host.fifo ~thread:3) ~count:5 ())
+  in
+  List.iter2_exn
+    (Spi.words_read ~narrow:true received)
+    (Spi.flags_read ~narrow:true received)
+    ~f:(fun word is_a_word -> if is_a_word then printf "%d " word else printf "- ");
+  [%expect {| 0 5 0 - - |}]
+;;
+
 (* Every SPI transaction must make exactly the accesses the protocol says, and return
    what they read. *)
 let%expect_test "SPI link: random transactions at random speeds" =
@@ -94,7 +122,10 @@ let%expect_test "SPI link: random transactions at random speeds" =
       let expected = if cut > 0 then List.drop_last_exn expected else expected in
       [%test_result: Host.Op.t list] (List.map (Chip.take_accesses t) ~f:fst) ~expect:expected)
     else (
-      let words = Chip.read t ~half_period ~narrow ~increment ~addr ~count () in
+      let received =
+        Chip.spi t ~half_period (Spi.read_bytes ~narrow ~increment ~addr ~count ())
+      in
+      let words = Spi.words_read ~narrow received in
       let accesses = Chip.take_accesses t in
       [%test_result: Host.Op.t list]
         (List.map accesses ~f:fst)
@@ -103,7 +134,11 @@ let%expect_test "SPI link: random transactions at random speeds" =
         words
         ~expect:
           (List.map accesses ~f:(fun (_, rdata) ->
-             if narrow then rdata land 0xFFFF else rdata)))
+             if narrow then rdata land 0xFFFF else rdata));
+      (* Bit 16 of each word read comes ahead of it, whatever the width. *)
+      [%test_result: bool list]
+        (Spi.flags_read ~narrow received)
+        ~expect:(List.map accesses ~f:(fun (_, rdata) -> rdata land Host.fifo_valid <> 0)))
   done;
   printf "%d transactions, %d cycles\n" transactions (Model.cycle t.model);
   [%expect {| 300 transactions, 277923 cycles |}]

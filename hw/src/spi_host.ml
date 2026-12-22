@@ -55,6 +55,7 @@ let create scope ({ clocking; cs_n; sck; mosi; rdata } : _ I.t) : _ O.t =
   let%hw_var write = Variable.reg spec ~width:1 in
   let%hw_var narrow = Variable.reg spec ~width:1 in
   let%hw_var increment = Variable.reg spec ~width:1 in
+  let%hw_var flag = Variable.reg spec ~width:1 in
   let%hw_var addr = Variable.reg spec ~width:Host.addr_bits in
   (* The access, on the bus for one cycle. *)
   let%hw_var host_valid = Variable.reg spec ~width:1 in
@@ -76,6 +77,7 @@ let create scope ({ clocking; cs_n; sck; mosi; rdata } : _ I.t) : _ O.t =
         read_done
         [ shift_out
           <-- mux2 narrow.value (rdata.:[half - 1, 0] @: zero half) rdata
+        ; flag <-- rdata.:(Spi.flag_bit)
         ]
     ; when_
         rise
@@ -125,7 +127,14 @@ let create scope ({ clocking; cs_n; sck; mosi; rdata } : _ I.t) : _ O.t =
         ]
     ; when_ ~:active [ phase.set_next Command; count <--. 0 ]
     ];
-  { miso = reg spec (phase.is Read_word &: msb shift_out.value)
+  (* The flag goes out as the last bit of the turnaround, the word after it. *)
+  let last_bit_of_turnaround =
+    phase.is Read_turnaround &: (count.value ==:. (8 * Spi.read_turnaround_bytes) - 1)
+  in
+  { miso =
+      reg
+        spec
+        ((phase.is Read_word &: msb shift_out.value) |: (last_bit_of_turnaround &: flag.value))
   ; active
   ; host =
       { valid = host_valid.value

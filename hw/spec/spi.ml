@@ -20,12 +20,13 @@
      arrives.
    - Reading: the host sends one byte of anything, then clocks the word out, and so on
      for each word. The register is read when that first byte begins, so a FIFO gives up
-     a word only if the host has started to read it.
+     a word only if the host has started to read it. While the host sends that byte the
+     chip sends zeros, except for the last bit, which is bit 16 of the register: for a
+     FIFO, whether a word was there (host.ml).
 
    16-bit words carry the low half of the register; the high half is written as zero.
-   A 16-bit read of a FIFO therefore leaves out the bit that says a word was there
-   (host.ml), and an empty FIFO looks like a word of zero: read the FIFO status first, or
-   use 32-bit words.
+   A 16-bit read of a FIFO leaves out bit 16, and an empty FIFO then looks like a word of
+   zero; the bit before the word tells them apart.
 
    The SPI clock must be no faster than an eighth of the chip's clock. *)
 
@@ -56,6 +57,11 @@ end
 (** Bytes the host clocks before each word it reads. *)
 let read_turnaround_bytes = 1
 
+(** The bit of the register that the chip sends as the last bit of those bytes. *)
+let flag_bit = 16
+
+let () = assert (Host.fifo_valid = 1 lsl flag_bit)
+
 let word_bytes ~narrow = if narrow then 2 else 4
 
 let big_endian value ~bytes =
@@ -82,4 +88,13 @@ let words_read ?(narrow = false) received =
   List.drop received 2
   |> List.chunks_of ~length:(read_turnaround_bytes + word_bytes ~narrow)
   |> List.map ~f:(fun chunk -> of_big_endian (List.drop chunk read_turnaround_bytes))
+;;
+
+(** For each word in what the host received during a read transaction, the flag that
+    came before it. *)
+let flags_read ?(narrow = false) received =
+  List.drop received 2
+  |> List.chunks_of ~length:(read_turnaround_bytes + word_bytes ~narrow)
+  |> List.filter ~f:(fun chunk -> List.length chunk >= read_turnaround_bytes)
+  |> List.map ~f:(fun chunk -> List.nth_exn chunk (read_turnaround_bytes - 1) land 1 = 1)
 ;;

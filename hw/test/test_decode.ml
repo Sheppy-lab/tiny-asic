@@ -28,5 +28,5 @@ let%expect_test "every opcode and function code is decoded as the model decodes 
     done
   done;
   print_s [%message "" (words : int ref) (not_instructions : int ref)];
-  [%expect {| ((words 2048) (not_instructions 884)) |}]
+  [%expect {| ((words 2048) (not_instructions 820)) |}]
 ;;

@@ -12,6 +12,13 @@ module Clock_reg = struct
     | Capture (** read only: the count at the most recent pin edge that acted on the clock *)
   [@@deriving sexp_of, compare, equal, enumerate]
 
+  let name = function
+    | Limit -> "limit"
+    | Ctrl -> "ctrl"
+    | Phase -> "phase"
+    | Capture -> "capture"
+  ;;
+
   let offset = function
     | Limit -> 0
     | Ctrl -> 1
@@ -28,6 +35,35 @@ let open_drain = 0x20
 
 (** Read only: the pins as they are now (not as sampled at the deadline). *)
 let pins_now = 0x21
+
+(** The output levels, changed at once and not on a deadline. Writing 1s to [out_set]
+    makes those pins high, to [out_clear] low; the other pins keep their level. Bit
+    numbers are output pin numbers. Reading either gives the levels as they are.
+
+    These are for whatever sets the machine up: the idle level of a pin before a thread
+    is started (every output is low after reset), or its level after a thread is stopped.
+    A write wins over a thread's timed change to the same pin in the same cycle. *)
+let out_set = 0x22
+
+let out_clear = 0x23
+
+(** Which bidirectional pins the chip drives, changed at once in the same way: 1s written
+    to [drive_set] drive those pins, to [drive_clear] release them. Reading either gives
+    the pins that are driven. *)
+let drive_set = 0x24
+
+let drive_clear = 0x25
+
+(** The registers that are not part of a clock object, by name. *)
+let named =
+  [ "open_drain", open_drain
+  ; "pins_now", pins_now
+  ; "out_set", out_set
+  ; "out_clear", out_clear
+  ; "drive_set", drive_set
+  ; "drive_clear", drive_clear
+  ]
+;;
 
 (** What a clock object is. *)
 module Clock_ctrl = struct

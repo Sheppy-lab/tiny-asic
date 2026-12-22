@@ -89,6 +89,7 @@ let model_state (m : Model.t) : int All_state.t =
   ; threads = Array.to_list m.threads |> List.map ~f:thread
   ; to_thread_count = Array.to_list m.to_thread |> List.map ~f:Queue.length
   ; to_host_count = Array.to_list m.to_host |> List.map ~f:Queue.length
+  ; lost = m.lost
   }
 ;;
 

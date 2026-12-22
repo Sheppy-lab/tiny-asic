@@ -226,6 +226,8 @@ type t =
   ; program : int array
   ; to_thread : int Queue.t array
   ; to_host : int Queue.t array
+  ; mutable lost : int
+  (** bit [t]: a word the host sent to thread [t] was dropped, its FIFO being full *)
   ; mutable note : string -> unit
   (** called with the name of each noteworthy thing that happens; tests use it to
       measure what they have exercised *)
@@ -249,6 +251,7 @@ let create () =
   ; program = Array.create ~len:Params.program_words 0
   ; to_thread = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
   ; to_host = Array.init Params.num_threads ~f:(fun _ -> Queue.create ())
+  ; lost = 0
   ; note = ignore
   }
 ;;
@@ -268,6 +271,10 @@ let cfg_read t ~addr =
   then t.open_drain
   else if addr = Cfg.pins_now
   then t.sync1
+  else if addr = Cfg.out_set || addr = Cfg.out_clear
+  then t.pin_out
+  else if addr = Cfg.drive_set || addr = Cfg.drive_clear
+  then t.pin_oe
   else 0
 ;;
 
@@ -285,6 +292,14 @@ let cfg_write t ~addr value =
         | _ -> clock))
   else if addr = Cfg.open_drain
   then t.open_drain <- value land 0xFF
+  else if addr = Cfg.out_set
+  then t.pin_out <- t.pin_out lor value
+  else if addr = Cfg.out_clear
+  then t.pin_out <- t.pin_out land lnot value
+  else if addr = Cfg.drive_set
+  then t.pin_oe <- t.pin_oe lor (value land 0xFF)
+  else if addr = Cfg.drive_clear
+  then t.pin_oe <- t.pin_oe land lnot value
 ;;
 
 (* {1 Executing one instruction} *)
@@ -394,6 +409,13 @@ let execute t ~index ~(th : Thread.t) ~pin_in ~cfg_busy ~deadline_now ({ op; dur
      | Jpin { pin; level; target } ->
        if Bool.equal (bit th.snapshot pin) level then pc := target
      | Jev { level; target } -> if Bool.equal th.ev level then pc := target
+     | Jfifo { fifo; level; target } ->
+       let ready =
+         match fifo with
+         | From_host -> not (Queue.is_empty t.to_thread.(index))
+         | To_host -> Queue.length t.to_host.(index) < Params.fifo_depth
+       in
+       if Bool.equal ready level then pc := target
      | Use { clock; restart } -> staged := { !staged with clock = Some clock; restart }
      | Cfg_write { addr; src } ->
        if cfg_busy then stall := true else cfg_write := Some (addr, get src)
@@ -531,6 +553,12 @@ let host_read t ~addr =
       if Queue.length fifo >= Params.fifo_depth
       then acc
       else acc lor Host.Fifo_status.writable ~thread)
+  else if addr = Host.fifo_lost
+  then t.lost
+  else if addr = Host.fifo_levels_to_host
+  then Host.Fifo_levels.of_counts (Array.map t.to_host ~f:Queue.length)
+  else if addr = Host.fifo_levels_from_host
+  then Host.Fifo_levels.of_counts (Array.map t.to_thread ~f:Queue.length)
   else if in_range addr ~base:(Host.slot ~index:0) ~size:Params.num_slots
   then t.slot_table.(addr - Host.slot ~index:0)
   else (
@@ -565,15 +593,17 @@ let host_write t ~addr ~data =
     match thread_of addr ~base:(Host.thread_ctrl ~thread:0) with
     | Some thread ->
       let ctrl = Host.Thread_ctrl.of_int data in
-      t.threads.(thread)
-      <- (if ctrl.run
-          then { Thread.reset with enabled = true; pc = ctrl.pc }
-          else { (t.threads.(thread)) with enabled = false });
-      (* An instruction of this thread that is already on its way is dropped. *)
-      if t.ex_valid && t.ex_thread = thread
+      if not ctrl.keep
       then (
-        t.note "fetch: dropped, the host restarts or stops the thread";
-        t.ex_valid <- false);
+        t.threads.(thread)
+        <- (if ctrl.run
+            then { Thread.reset with enabled = true; pc = ctrl.pc }
+            else { (t.threads.(thread)) with enabled = false });
+        (* An instruction of this thread that is already on its way is dropped. *)
+        if t.ex_valid && t.ex_thread = thread
+        then (
+          t.note "fetch: dropped, the host restarts or stops the thread";
+          t.ex_valid <- false));
       if ctrl.flush
       then (
         Queue.clear t.to_thread.(thread);
@@ -601,13 +631,21 @@ let step_host t ~pins ~(host : Host.Op.t option) =
           ~f:(fun thread -> not (Queue.is_empty t.to_host.(thread))) )
     | Some (Write _) | None -> 0, None
   in
-  let host_write_request =
+  let host_write_request, lost_now =
     match host with
-    | Some (Write { addr; data }) when host_write_accepted t ~addr -> Some (addr, data)
-    | Some (Write _) ->
+    | Some (Write { addr; data }) when host_write_accepted t ~addr -> Some (addr, data), 0
+    | Some (Write { addr; _ }) ->
       t.note "host: write to a full FIFO ignored";
-      None
-    | Some (Read _) | None -> None
+      ( None
+      , (match thread_of addr ~base:(Host.fifo ~thread:0) with
+         | Some thread -> Host.Fifo_lost.lost ~thread
+         | None -> 0) )
+    | Some (Read _) | None -> None, 0
+  in
+  let lost_is_read =
+    match host with
+    | Some (Read { addr }) -> addr = Host.fifo_lost
+    | Some (Write _) | None -> false
   in
   let host_addr =
     Option.map host ~f:(function
@@ -703,10 +741,12 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   (* Replace the state. *)
   Array.iteri clock_results ~f:(fun i result ->
     t.clocks.(i) <- (if restart.(i) then { result.next with count = 0 } else result.next));
-  Option.iter cfg_write_request ~f:(fun (addr, value) -> cfg_write t ~addr value);
   Array.blit ~src:threads ~src_pos:0 ~dst:t.threads ~dst_pos:0 ~len:Params.num_threads;
   t.pin_out <- !pin_out land ((1 lsl Params.num_pins) - 1);
   t.pin_oe <- !pin_oe land ((1 lsl Params.num_bidirectional_pins) - 1);
+  (* A thread's write to the configuration space comes after the timed pin changes of
+     this cycle, so a write to the pin registers wins over them. *)
+  Option.iter cfg_write_request ~f:(fun (addr, value) -> cfg_write t ~addr value);
   t.ex_valid <- ex_valid;
   t.ex_thread <- fetch_thread;
   t.ex_instr <- ex_instr;
@@ -717,6 +757,7 @@ let step_host t ~pins ~(host : Host.Op.t option) =
   t.cycle <- t.cycle + 1;
   (* The host's access takes effect last, so the host wins over the threads. *)
   Option.iter host_pop ~f:(fun thread -> ignore (Queue.dequeue t.to_host.(thread) : int option));
+  t.lost <- (if lost_is_read then 0 else t.lost) lor lost_now;
   Option.iter host_write_request ~f:(fun (addr, data) -> host_write t ~addr ~data);
   host_rdata
 ;;
@@ -741,7 +782,7 @@ let start_thread t ~thread ~pc =
   host_write
     t
     ~addr:(Host.thread_ctrl ~thread)
-    ~data:(Host.Thread_ctrl.to_int { run = true; flush = false; pc })
+    ~data:(Host.Thread_ctrl.to_int { run = true; flush = false; keep = false; pc })
 ;;
 
 let stop_thread t ~thread =

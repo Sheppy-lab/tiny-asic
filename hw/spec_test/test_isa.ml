@@ -52,6 +52,10 @@ let instruction_generator =
          Op.Jpin { pin; level; target })
       ; (let%map level = bool and target in
          Op.Jev { level; target })
+      ; (let%map fifo = of_list Fifo.all
+         and level = bool
+         and target in
+         Op.Jfifo { fifo; level; target })
       ; (let%map clock = Int.gen_incl 0 (Params.num_clocks - 1) and restart = bool in
          Op.Use { clock; restart })
       ; (let%map addr and src = reg in
@@ -183,5 +187,40 @@ let%expect_test "the example programs give no warnings" =
     uart_rx.s: 0
     uart_tx.s: 0
     ws2812.s: 0
+    |}]
+;;
+
+let%expect_test "registers of the configuration space have names" =
+  let show source =
+    match Asm.assemble source with
+    | Ok program -> print_endline (Asm.listing program)
+    | Error error -> print_endline (Error.to_string_hum error)
+  in
+  (* A clock's registers follow the clock, whatever .def or -def says it is. *)
+  show
+    {|
+        .def  BIT c3
+        cfgw  BIT.limit, x
+        cfgr  y, BIT.capture
+        cfgw  c0.phase, x
+        cfgw  out_set, x
+        cfgr  y, pins_now
+        cfgw  0x24, x
+|};
+  [%expect {|
+    000  68000c00  cfgw 0x0c, x
+    001  70400f00  cfgr y, 0x0f
+    002  68000200  cfgw 0x02, x
+    003  68002200  cfgw 0x22, x
+    004  70402100  cfgr y, 0x21
+    005  68002400  cfgw 0x24, x
+    |}];
+  show "cfgw c9.limit, x";
+  show "cfgw c1.speed, x";
+  show "cfgw nothing, x";
+  [%expect {|
+    line 1: expected a clock (c0-c7), got "c9"
+    line 1: expected limit, ctrl, phase or capture after the dot, got "speed"
+    line 1: expected a number or a label, got "nothing"
     |}]
 ;;

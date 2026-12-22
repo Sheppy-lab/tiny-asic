@@ -46,6 +46,7 @@ module All_state = struct
     ; threads : 'a Thread.t list [@length Params.num_threads]
     ; to_thread_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
     ; to_host_count : 'a list [@length Params.num_threads] [@bits fifo_count_bits]
+    ; lost : 'a [@bits Params.num_threads]
     }
   [@@deriving hardcaml]
 end
@@ -103,11 +104,18 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     host_in ~base:(Host.thread_ctrl ~thread:0) ~size:Params.num_threads
   in
   let%hw host_fifo = host_in ~base:(Host.fifo ~thread:0) ~size:Params.num_threads in
-  let%hw host_fifo_status = host.valid &: (host.addr ==:. Host.fifo_status) in
+  let host_at addr = host.valid &: (host.addr ==:. addr) in
+  let%hw host_fifo_status = host_at Host.fifo_status in
+  let%hw host_fifo_lost = host_at Host.fifo_lost in
   let%hw host_slot = host_in ~base:(Host.slot ~index:0) ~size:Params.num_slots in
   let host_thread = host.addr.:[thread_index_bits - 1, 0] in
   let host_word = host.wdata.:[word_bits - 1, 0] in
+  (* A write to a thread's control register restarts or stops the thread, unless it says
+     to keep the thread as it is. *)
   let host_writes_thread_ctrl = host_thread_ctrl &: host.write in
+  let host_changes_thread =
+    host_writes_thread_ctrl &: ~:(host.wdata.:(Host.Thread_ctrl.keep_bit))
+  in
   (* {1 Signals defined further down} *)
   let pin_out = wire pin_bits in
   let pin_oe = wire bidirectional_bits in
@@ -162,7 +170,12 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     in
     mux2 cfg_is_clock (mux cfg_addr.:[clock_reg_bits + clock_index_bits - 1, 0] clock_regs)
     @@ mux2 (cfg_addr ==:. Cfg.open_drain) (uresize open_drain ~width:word_bits)
-    @@ mux2 (cfg_addr ==:. Cfg.pins_now) pin_in (zero word_bits)
+    @@ mux2 (cfg_addr ==:. Cfg.pins_now) pin_in
+    @@ mux2 ((cfg_addr ==:. Cfg.out_set) |: (cfg_addr ==:. Cfg.out_clear)) pin_out
+    @@ mux2
+         ((cfg_addr ==:. Cfg.drive_set) |: (cfg_addr ==:. Cfg.drive_clear))
+         (uresize pin_oe ~width:word_bits)
+         (zero word_bits)
   in
   (* {1 Threads} *)
   let threads =
@@ -176,7 +189,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
         ; pin_in
         ; execute = executes index
         ; executed = ex.next
-        ; host_write = host_writes_thread_ctrl &: (host_thread ==:. index)
+        ; host_write = host_changes_thread &: (host_thread ==:. index)
         ; host_run = host.wdata.:(Host.Thread_ctrl.run_bit)
         ; host_pc = host.wdata.:[pc_bits - 1, 0]
         })
@@ -215,6 +228,17 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
   in
   let to_thread = List.map fifos ~f:fst in
   let to_host = List.map fifos ~f:snd in
+  (* Words the host sent to a full FIFO are dropped, and remembered here until the host
+     reads this register. *)
+  let%hw lost =
+    reg_fb spec ~width:Params.num_threads ~f:(fun lost ->
+      let dropped =
+        List.mapi to_thread ~f:(fun index (fifo : _ Word_fifo.O.t) ->
+          host_fifo &: host.write &: (host_thread ==:. index) &: fifo.full)
+        |> concat_lsb
+      in
+      mux2 (host_fifo_lost &: ~:(host.write)) (zero Params.num_threads) lost |: dropped)
+  in
   (* {1 Execute stage}
 
      At most one thread executes one instruction per cycle. It sees its own state after
@@ -279,7 +303,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
     &: ~:(fetching.halted)
     &: ~:(ex_valid &: (ex_thread ==: fetch_thread))
     &: ~:host_program
-    &: ~:(host_writes_thread_ctrl &: (host_thread ==: fetch_thread))
+    &: ~:(host_changes_thread &: (host_thread ==: fetch_thread))
   in
   ex_valid <-- reg spec fetch;
   ex_thread <-- reg spec fetch_thread;
@@ -294,16 +318,26 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
       , Staged.Of_signal.mux2 thread.commit thread.state.staged ex.committed ))
   in
   let apply current ~mask ~value = current &: ~:mask |: (value &: mask) in
+  (* A write to the pin registers of the configuration space comes last, so it wins. *)
+  let written addr ~width =
+    mux2 (cfg_write &: (cfg_addr ==:. addr)) cfg_wdata.:[width - 1, 0] (zero width)
+  in
+  let write_pins pins ~set ~clear =
+    let width = width pins in
+    (pins |: written set ~width) &: ~:(written clear ~width)
+  in
   pin_out
   <-- reg
         spec
         (List.fold (List.rev commits) ~init:pin_out ~f:(fun pins (valid, (c : _ Staged.t)) ->
-           mux2 valid (apply pins ~mask:c.mask ~value:c.value) pins));
+           mux2 valid (apply pins ~mask:c.mask ~value:c.value) pins)
+         |> write_pins ~set:Cfg.out_set ~clear:Cfg.out_clear);
   pin_oe
   <-- reg
         spec
         (List.fold (List.rev commits) ~init:pin_oe ~f:(fun oe (valid, (c : _ Staged.t)) ->
-           mux2 valid (apply oe ~mask:c.oe_mask ~value:c.oe) oe));
+           mux2 valid (apply oe ~mask:c.oe_mask ~value:c.oe) oe)
+         |> write_pins ~set:Cfg.drive_set ~clear:Cfg.drive_clear);
   clock_restart
   <-- (List.init Params.num_clocks ~f:(fun clock ->
          List.map commits ~f:(fun (valid, (c : _ Staged.t)) ->
@@ -325,12 +359,21 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
       @ List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> ~:(fifo.full))
       |> concat_lsb
     in
+    let levels fifos =
+      (* The layout of [Host.Fifo_levels]. *)
+      List.map fifos ~f:(fun (fifo : _ Word_fifo.O.t) ->
+        uresize fifo.count ~width:Host.Fifo_levels.bits)
+      |> concat_lsb
+    in
     let rdata =
       onehot_select
         [ { With_valid.valid = host_cfg; value = word cfg_rdata }
         ; { valid = host_thread_ctrl; value = word (mux host_thread (List.map states ~f:status)) }
         ; { valid = host_fifo &: ~:(fifo.empty); value = word (vdd @: fifo.head) }
         ; { valid = host_fifo_status; value = word fifo_status }
+        ; { valid = host_fifo_lost; value = word lost }
+        ; { valid = host_at Host.fifo_levels_to_host; value = word (levels to_host) }
+        ; { valid = host_at Host.fifo_levels_from_host; value = word (levels to_thread) }
         ; { valid = host_slot; value = word slot_entry }
         ]
     in
@@ -364,6 +407,7 @@ let create scope ({ clocking; pins; host; program_rdata } : _ I.t) : _ O.t =
       ; threads = states
       ; to_thread_count = List.map to_thread ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
       ; to_host_count = List.map to_host ~f:(fun (fifo : _ Word_fifo.O.t) -> fifo.count)
+      ; lost
       }
   }
 ;;

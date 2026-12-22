@@ -180,6 +180,14 @@ module Bit_order = struct
   [@@deriving sexp_of, compare, equal, enumerate]
 end
 
+(** A thread's two queues of words. *)
+module Fifo = struct
+  type t =
+    | From_host (** what [pull] takes from *)
+    | To_host (** what [push] adds to *)
+  [@@deriving sexp_of, compare, equal, enumerate]
+end
+
 module Op = struct
   type t =
     | Nop
@@ -228,6 +236,13 @@ module Op = struct
         clock whose edges tick it) and not by its count running out: "an edge, or a
         timeout". A clock that counts pin edges never forces a tick, so there this is
         always false. *)
+    | Jfifo of
+        { fifo : Fifo.t
+        ; level : bool
+        ; target : int
+        }
+    (** jump on whether [pull] (for [From_host]) or [push] (for [To_host]) would go
+        ahead now, without waiting *)
     | Use of
         { clock : int
         ; restart : bool
@@ -258,6 +273,7 @@ module Op = struct
     | Jmp _
     | Br _
     | Djnz _
+    | Jfifo _
     | Use _
     | Cfg_write _
     | Cfg_read _
@@ -298,6 +314,7 @@ module Layout = struct
   let br_ra = 23, 22
   let br_rb = 21, 20
   let jump_level = 22, 22
+  let fifo_to_host = 23, 23
   let use_clock = 26, 24
   let use_restart = 23, 23
   let cfg_reg = 23, 22
@@ -325,6 +342,7 @@ module Opcode = struct
   let pull = 16
   let rebase = 17
   let halt = 18
+  let jfifo = 19
   let illegal = 31
 end
 
@@ -367,8 +385,11 @@ let validate { op; dur } =
   | Out { pin = p; count = n; _ } | In { pin = p; count = n; _ } ->
     let%bind () = pin p in
     count n
-  | Jmp a | Br { target = a; _ } | Djnz { target = a; _ } | Jev { target = a; _ } ->
-    target a
+  | Jmp a
+  | Br { target = a; _ }
+  | Djnz { target = a; _ }
+  | Jev { target = a; _ }
+  | Jfifo { target = a; _ } -> target a
   | Jpin { pin = p; target = a; _ } ->
     let%bind () = pin p in
     target a
@@ -435,6 +456,12 @@ let encode_exn ({ op; dur = duration } as t) =
     op_ Opcode.jpin lor put pin p lor bool jump_level level lor put target a lor dur_bits
   | Jev { level; target = a } ->
     op_ Opcode.jev lor bool jump_level level lor put target a lor dur_bits
+  | Jfifo { fifo; level; target = a } ->
+    op_ Opcode.jfifo
+    lor bool fifo_to_host (Fifo.equal fifo To_host)
+    lor bool jump_level level
+    lor put target a
+    lor dur_bits
   | Use { clock; restart } ->
     op_ Opcode.use lor put use_clock clock lor bool use_restart restart lor dur_bits
   | Cfg_write { addr; src } ->
@@ -505,6 +532,16 @@ let decode word =
     }
   else if code = Opcode.jev
   then { op = Jev { level = bool jump_level; target = get target word }; dur }
+  else if code = Opcode.jfifo
+  then
+    { op =
+        Jfifo
+          { fifo = (if bool fifo_to_host then To_host else From_host)
+          ; level = bool jump_level
+          ; target = get target word
+          }
+    ; dur
+    }
   else if code = Opcode.use
   then { op = Use { clock = get use_clock word; restart = bool use_restart }; dur }
   else if code = Opcode.cfg_write
@@ -579,6 +616,14 @@ let to_string { op; dur } =
     | Jpin { pin; level; target } ->
       sprintf "%s %s, %d" (if level then "jpin" else "jnpin") (input_pin_name pin) target
     | Jev { level; target } -> sprintf "%s %d" (if level then "jev" else "jnev") target
+    | Jfifo { fifo; level; target } ->
+      sprintf
+        "j%s%s %d"
+        (if level then "" else "n")
+        (match fifo with
+         | From_host -> "pull"
+         | To_host -> "push")
+        target
     | Use { clock; restart } ->
       sprintf "use c%d%s" clock (if restart then ", restart" else "")
     | Cfg_write { addr; src } -> sprintf "cfgw 0x%02x, %s" addr (r src)

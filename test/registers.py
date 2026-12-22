@@ -28,6 +28,10 @@ CLOCK_PHASE = 2
 CLOCK_CAPTURE = 3
 OPEN_DRAIN = 0x020
 PINS_NOW = 0x021
+OUT_SET = 0x022
+OUT_CLEAR = 0x023
+DRIVE_SET = 0x024
+DRIVE_CLEAR = 0x025
 
 # The clock control register
 CLOCK_ENABLE = 1 << 0
@@ -45,6 +49,9 @@ CLOCK_GATE_PIN_SHIFT = 12
 THREAD_CTRL = 0x100  # + thread
 FIFO = 0x110  # + thread
 FIFO_STATUS = 0x118
+FIFO_LOST = 0x119
+FIFO_LEVELS_TO_HOST = 0x11A
+FIFO_LEVELS_FROM_HOST = 0x11B
 SLOT = 0x120  # + slot
 PROGRAM = 0x400  # + address
 
@@ -55,6 +62,7 @@ PROGRAM_FLOP_WORDS = 16  # the first words, which are flip-flops
 # Writing THREAD_CTRL
 THREAD_RUN = 1 << 15
 THREAD_FLUSH = 1 << 14
+THREAD_KEEP = 1 << 13
 
 # Reading THREAD_CTRL
 STATUS_ENABLED = 1 << 15
@@ -69,3 +77,4 @@ STATUS_PC_MASK = 1023
 FIFO_VALID = 0x10000
 FIFO_READABLE = 1 << 0  # << thread
 FIFO_WRITABLE = 1 << 8  # << thread
+FIFO_LEVEL_BITS = 4  # bits for each thread in the level registers

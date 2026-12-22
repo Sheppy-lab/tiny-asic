@@ -50,6 +50,10 @@ let () =
       (Cfg.Clock_reg.offset reg));
   hex "OPEN_DRAIN" Cfg.open_drain;
   hex "PINS_NOW" Cfg.pins_now;
+  hex "OUT_SET" Cfg.out_set;
+  hex "OUT_CLEAR" Cfg.out_clear;
+  hex "DRIVE_SET" Cfg.drive_set;
+  hex "DRIVE_CLEAR" Cfg.drive_clear;
   section "The clock control register";
   (let open Cfg.Clock_ctrl in
    bit "CLOCK_ENABLE" (snd Layout.enable);
@@ -66,6 +70,9 @@ let () =
   hex ~note:"+ thread" "THREAD_CTRL" (Host.thread_ctrl ~thread:0);
   hex ~note:"+ thread" "FIFO" (Host.fifo ~thread:0);
   hex "FIFO_STATUS" Host.fifo_status;
+  hex "FIFO_LOST" Host.fifo_lost;
+  hex "FIFO_LEVELS_TO_HOST" Host.fifo_levels_to_host;
+  hex "FIFO_LEVELS_FROM_HOST" Host.fifo_levels_from_host;
   hex ~note:"+ slot" "SLOT" (Host.slot ~index:0);
   hex ~note:"+ address" "PROGRAM" (Host.program ~addr:0);
   section "The program memory (hw/spec/params.ml)";
@@ -74,6 +81,7 @@ let () =
   section "Writing THREAD_CTRL";
   bit "THREAD_RUN" Host.Thread_ctrl.run_bit;
   bit "THREAD_FLUSH" Host.Thread_ctrl.flush_bit;
+  bit "THREAD_KEEP" Host.Thread_ctrl.keep_bit;
   section "Reading THREAD_CTRL";
   (let open Host.Thread_status.Bit in
    bit "STATUS_ENABLED" enabled;
@@ -86,5 +94,6 @@ let () =
   section "Reading FIFO, and FIFO_STATUS";
   printf "FIFO_VALID = 0x%X\n" Host.fifo_valid;
   bit ~note:"<< thread" "FIFO_READABLE" (Int.floor_log2 (Host.Fifo_status.readable ~thread:0));
-  bit ~note:"<< thread" "FIFO_WRITABLE" (Int.floor_log2 (Host.Fifo_status.writable ~thread:0))
+  bit ~note:"<< thread" "FIFO_WRITABLE" (Int.floor_log2 (Host.Fifo_status.writable ~thread:0));
+  int ~note:"bits for each thread in the level registers" "FIFO_LEVEL_BITS" Host.Fifo_levels.bits
 ;;
