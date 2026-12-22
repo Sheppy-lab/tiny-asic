@@ -15,6 +15,9 @@ What has been shown, and what has not:
 - The same sessions run on the hardware description, compared with the reference model
   after every cycle, and one exchange runs on the generated Verilog through the chip's
   pins.
+- A USB host that somebody else wrote, an open-source core for FPGAs, finds the device
+  in simulation, sets it up as a keyboard and shows the keys that were typed. See
+  [Against a host that somebody else wrote](#against-a-host-that-somebody-else-wrote).
 - It has **not** been connected to a real PC. The signalling on the wires (voltage
   levels, edge rates, the pull-up resistor) and the habits of real host controllers are
   untested. See [What is not covered](#what-is-not-covered).
@@ -149,7 +152,7 @@ From then on the chip sends the packet whenever the host asks, until the host
 acknowledges it.
 
 `hw/spec_test/usb_bench.ml` has a microcontroller written this way (module `Mcu`), for a
-keyboard. It is about 200 lines and is the model for real firmware.
+keyboard. It is about 300 lines and is the model for real firmware.
 
 ## Tests
 
@@ -160,6 +163,7 @@ keyboard. It is about 200 lines and is the model for real firmware.
 | `hw/spec_test/test_usb.ml` | The reference model: a full session; the limits of timing; what goes wrong on a bus |
 | `hw/test/test_usb_hw.ml` | The hardware description given the inputs of two sessions, about 400,000 cycles each, and compared with the model after every cycle |
 | `test/test.py`, `test_usb_device` | The generated Verilog, through the pins and the SPI link: a request, the ACK, the answer with its CRC. The layout workflow runs the same test on the gate-level netlist |
+| `hw/cosim/` | The device against a host that somebody else wrote; see [below](#against-a-host-that-somebody-else-wrote). Not part of `make test`: it needs that host's sources and Verilator |
 
 The timing test runs a session (addressing, a descriptor of eight packets, eight bytes
 to the device with stuffed bits, key reports) under each of these, and every one passes
@@ -183,6 +187,102 @@ cut off in the middle of a byte, a packet that does not end, a request the devic
 not support (answered STALL), a bus reset, and four milliseconds of silence. After each
 the device answers the next request correctly.
 
+## Against a host that somebody else wrote
+
+The PC in the tests above and the device were written together, from one reading of the
+USB specification. A mistake in that reading would be in both, and no test would show
+it. So the device is also run against a host that was not written for this project:
+[usb_hid_host](https://github.com/nand2mario/usb_hid_host) by nand2mario (Apache-2.0), a
+USB host for FPGAs that reads keyboards, mice and gamepads.
+
+Its sources are not in this repository. `hw/cosim/build_host.sh` turns a checkout of
+it, unchanged, into a library with Verilator, and `hw/cosim/usb_cosim.ml` joins that to
+the reference model of the chip, which runs `usb_device.s` with the microcontroller of
+the tests. The two sides meet only on the two wires. Each has its own clock. A wire is
+at the level of whichever side drives it, and otherwise where the resistors pull it: D+
+low and D- high.
+
+The test program asks neither side what it meant to send. It reads every packet off the
+wires itself and prints the exchange. Twenty milliseconds after the host says that it
+has a keyboard, the keyboard types "Hello": ten reports, a key down and a key up for
+each letter. A run passes only if the host shows exactly those ten reports, the two
+sides never drive the wires at once, and no thread of the chip stops.
+
+The host has two engines, and both were used:
+
+- **The full engine** is a small processor running the core's own program, with a
+  48 MHz clock. It does what a PC does: it resets the bus for 50 ms, reads the first
+  eight bytes of the device descriptor, resets again, assigns address 1, reads the
+  device and configuration descriptors, chooses the configuration, sets the idle rate
+  and the boot protocol, and then asks for keys every 10 ms. That is 27 transactions
+  before it asks for the first key.
+- **The minimal engine** is fixed microcode with a 12 MHz clock. It is a rougher host:
+  it reads 24 bytes of the configuration descriptor and resets the bus without ending
+  that request, sends its next request 1 ms after assigning the address, and after a
+  NAK asks again six bit times later.
+
+| The host's engine | Setting | Set up after | Key reports shown | The device answered after | Answers of NAK |
+| --- | --- | --- | --- | --- | --- |
+| Full | The chip at 50 MHz, 33 cycles to a bit | 281.6 ms | 10 of 10 | 3.57 bit times | 2 |
+| Full | The chip at 48 MHz, 32 cycles to a bit | 281.6 ms | 10 of 10 | 3.59 | 2 |
+| Full | The host's clock 0.25 % slow | 282.3 ms | 10 of 10 | 3.56 | 2 |
+| Full | The host's clock 0.25 % fast | 280.9 ms | 10 of 10 | 3.58 | 2 |
+| Full | The microcontroller makes an access every 50 µs, not every 4 | 288.5 ms | 10 of 10 | 3.57 | 22 |
+| Minimal | The chip at 50 MHz | 304.3 ms | 10 of 10 | 3.57 | 9 |
+| Minimal | The chip at 48 MHz | 304.3 ms | 10 of 10 | 3.59 | 10 |
+| Minimal | The microcontroller makes an access every 50 µs | 306.9 ms | 10 of 10 | 3.57 | 74 |
+
+In all eight, every packet on the wires could be read, the device answered every
+request meant for it, and no thread was late. A run is about 0.4 s of bus time: 20
+million cycles of the chip's clock.
+
+The start of the exchange with the full engine, as the test program prints it:
+
+```
+  100.054 ms  bus reset: both wires low for 50.0 ms
+  180.496 ms  SETUP to address 0, endpoint 0 | DATA0 80 06 00 01 00 00 08 00 | device: ACK
+  180.885 ms  IN to address 0, endpoint 0 | device: DATA1 12 01 10 01 00 00 00 08 | ACK
+  181.375 ms  OUT to address 0, endpoint 0 | DATA1 | device: ACK
+  181.527 ms  bus reset: both wires low for 49.5 ms
+  261.445 ms  SETUP to address 0, endpoint 0 | DATA0 00 05 01 00 00 00 00 00 | device: ACK
+  261.825 ms  IN to address 0, endpoint 0 | device: DATA1 | ACK
+  266.448 ms  SETUP to address 1, endpoint 0 | DATA0 80 06 00 01 00 00 12 00 | device: ACK
+  ...
+  281.642 ms          the host says: a keyboard, set up
+  289.259 ms  IN to address 1, endpoint 1 | device: NAK   [2 times]
+  309.254 ms  IN to address 1, endpoint 1 | device: DATA0 02 00 0b 00 00 00 00 00 | ACK
+  309.467 ms          the host reports the keys: 02 0b 00 00 00 00 00
+```
+
+What it found:
+
+- **In the chip's program: nothing.** It ran against both engines as it was.
+- **In the microcontroller of the tests:** the full engine asks a keyboard for the boot
+  protocol, and the microcontroller answered that request with STALL. The host carried
+  on, but a keyboard that says it works before the PC's system has started has to
+  accept it. It now does, and answers three more requests that a PC may make: for the
+  protocol, the idle rate and the device's status.
+- **In the keyboard's descriptor:** it said that the keyboard can wake a sleeping PC,
+  which the program cannot do. Found while reading the descriptors for this test, and
+  corrected.
+- The minimal engine shows a report of no keys at the end of each of the two empty
+  packets that end its requests, before any key is pressed. That is its own habit and
+  not something the device sends.
+
+To run it, with Verilator 5 and this project's OCaml tools installed (a few minutes on
+four processors):
+
+```sh
+git clone https://github.com/nand2mario/usb_hid_host
+hw/cosim/run.sh usb_hid_host
+```
+
+The results above are with that repository at commit `37fa8f2`.
+
+What this does not show. It is still simulation, of logic levels only. The host is a
+core for FPGAs, not the controller and operating system of a PC, which ask more. And
+the chip here is the reference model, not the hardware description.
+
 ## What is not covered
 
 - **The wires.** USB low speed is 3.3 V signalling with a 1.5 kΩ pull-up from D- to
@@ -190,8 +290,9 @@ the device answers the next request correctly.
   outputs with fast edges. Devices that bit-bang USB from a microcontroller pin work
   this way in practice, usually with series resistors of a few tens of ohms, but this
   design has not been tried on a real port.
-- **Real hosts.** The PC in the tests does what the specification says. Real host
-  controllers have habits of their own.
+- **Real hosts.** The PC in the tests does what the specification says, and one host
+  by another author has been tried in simulation. The host controllers and operating
+  systems of real PCs have habits of their own.
 - **The data toggle of OUT packets** is not checked by the chip. The microcontroller
   sees the PID in `stat` and can drop a repeat.
 - **Endpoint 1 only sends.** A device with an OUT endpoint other than 0 needs a change

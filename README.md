@@ -19,7 +19,8 @@ of the wires: UART (one that finds the sender's speed by itself), SPI and I2C fr
 (as a master, and as a memory chip that a master reads and writes), a UART to SPI bridge, 1-Wire
 from both sides (as a master, and as a temperature sensor that answers within three clock
 cycles), a PS/2 keyboard that the PC can stop and command, addressable LEDs, a picture on a VGA
-monitor, a low-speed USB device that a simulated PC finds and uses as a keyboard, a CAN node
+monitor, a low-speed USB device that a simulated PC finds and uses as a keyboard (and so
+does a USB host core by another author, in simulation), a CAN node
 that receives, acknowledges and sends frames and gives way to a frame that goes first, a
 dimmable lamp on a DALI lighting bus, an infrared remote control and its receiver, a logic
 analyser with a trigger, a tune on a loudspeaker, and a self-test that the chip runs on itself.
@@ -41,6 +42,7 @@ analyser with a trigger, a tune on a loudspeaker, and a self-test that the chip 
 | `hw/src/` | The hardware, written in Hardcaml (OCaml). |
 | `hw/test/` | Tests that run the hardware and the reference model side by side and compare every register after every clock cycle. `test_together.ml` runs five of the programs at once: LEDs, UART both ways, SPI and I2C, each against a model of its device. |
 | `hw/mutation/` | Mutation testing: plants small bugs in the hardware and reports those no test notices. |
+| `hw/cosim/` | The USB device against a USB host that somebody else wrote, built from its sources with Verilator; see [docs/usb.md](docs/usb.md#against-a-host-that-somebody-else-wrote). |
 | `hw/bin/` | Commands: the Verilog generator, the assembler, and the generators of the files the chip-level tests read. |
 | `src/project.v` | Verilog generated from `hw/`. This is what gets manufactured. Do not edit it by hand. |
 | `src/sram_bb.v` | Declares IHP's memory block, which `project.v` uses twice. Its layout comes from the PDK. |

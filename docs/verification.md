@@ -46,7 +46,7 @@ as data:
 | 1-Wire master | A temperature sensor: its serial number, its temperature and their CRC; an empty bus |
 | LED driver | Measures the length of every bit, with a fast host and with a slow one |
 | VGA | Measures every sync pulse and every line, and prints the picture |
-| USB device | A model of a PC's port: reset, the requests a PC makes to find a keyboard, bad checksums, packets for other devices, clocks 1.75 % apart, jitter |
+| USB device | A model of a PC's port: reset, the requests a PC makes to find a keyboard, bad checksums, packets for other devices, clocks 1.75 % apart, jitter. Apart from `make test`, a USB host that somebody else wrote (`hw/cosim/`) |
 | SPI memory | A master that also gives up half way through a byte |
 | I2C memory | A master that also sends STOP and START in the middle of a byte |
 | UART to SPI bridge | A PC's serial port, 3 % fast and 3 % slow, and an SPI slave; then the SPI memory program as the slave, on the same chip |
@@ -177,6 +177,8 @@ So every planted bug is now either caught or makes no difference. Details are in
 | Writing the SPI and I2C memory examples | A thread was started on clock 0 whatever clock offset the host had given it. |
 | Timing reports from the layout | A memory block takes 5 ns to read, and the paths that follow had 2.9 ns to spare. So the blocks are clocked on the falling edge. |
 
+| Running the USB device against a host that somebody else wrote | Nothing in the chip or its program. The stand-in for the microcontroller refused a request that such a keyboard has to accept, and the keyboard's descriptor claimed an ability the program does not have. See [docs/usb.md](usb.md#against-a-host-that-somebody-else-wrote). |
+
 The first three are defects in the rules, not in the circuit: hardware and model
 agreed, and both were wrong. Only writing real protocols finds those, which is why
 there are twenty-three example programs and not three.
@@ -198,10 +200,11 @@ tools then check:
 ## What is not verified
 
 - **Nothing has run on an FPGA or on silicon.** Everything above is simulation.
-- **USB against a real PC.** The PC is a model written from the specification. Real
-  hosts differ in timing and in the order of their requests. The electrical side
-  (3.3 V levels on the pins, the 1.5 kΩ pull-up, cable) is outside the chip and not
-  simulated.
+- **USB against a real PC.** The PC is a model written from the specification. One
+  host by another author, an open-source core for FPGAs, has also found the device and
+  read its keys, in simulation. Real PCs differ in timing and in the order of their
+  requests. The electrical side (3.3 V levels on the pins, the 1.5 kΩ pull-up, cable)
+  is outside the chip and not simulated.
 - **The memory blocks on silicon.** They are simulated with IHP's model. If they fail,
   programs of up to 16 words still run.
 - **Inputs that change at the clock edge.** Every input passes two flip-flops before

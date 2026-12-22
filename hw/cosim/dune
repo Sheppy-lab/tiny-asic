@@ -2,6 +2,7 @@
 
 (executable
  (name usb_cosim)
+ (modules usb_cosim)
  (libraries core core_unix core_unix.command_unix core_unix.filename_unix spec
   spec_test)
  (foreign_stubs
@@ -9,5 +10,14 @@
   (names usb_host_stubs))
  (link_flags
   (-cclib -ldl))
+ (preprocess
+  (pps ppx_jane)))
+
+; The same session, given to the hardware.
+
+(executable
+ (name replay)
+ (modules replay)
+ (libraries core spec protocol_emulator_test)
  (preprocess
   (pps ppx_jane)))

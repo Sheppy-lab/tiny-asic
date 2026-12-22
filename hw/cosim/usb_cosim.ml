@@ -45,7 +45,7 @@ module Their_host = struct
     ; drives = a land 4 <> 0
     ; report = (if a land 8 = 0 then None else Some (List.init 7 ~f:report_byte))
     ; attached = a land 16 <> 0
-    ; gave_up = a land 32 <> 0
+    ; gave_up = (not reset) && a land 32 <> 0
     ; kind = (a lsr 8) land 7
     ; set_up = a land 0x800 <> 0
     }
@@ -83,6 +83,8 @@ module Wires = struct
     ; mutable parts : string list (** the transaction so far, newest first *)
     ; mutable parts_at : int
     ; mutable answered : bool
+    ; mutable notes : (int * string) list
+    (** what the host showed during the transaction, newest first *)
     ; mutable last : string
     ; mutable last_at : int
     ; mutable last_count : int
@@ -106,6 +108,7 @@ module Wires = struct
     ; parts = []
     ; parts_at = 0
     ; answered = false
+    ; notes = []
     ; last = ""
     ; last_at = 0
     ; last_count = 0
@@ -145,7 +148,18 @@ module Wires = struct
       if not t.answered then count t "requests the device did not answer";
       let parts = if t.answered then t.parts else "device: nothing" :: t.parts in
       say t ~at:t.parts_at (String.concat ~sep:" | " (List.rev parts));
-      t.parts <- [])
+      t.parts <- []);
+    List.iter (List.rev t.notes) ~f:(fun (at, text) -> say t ~at text);
+    t.notes <- []
+  ;;
+
+  (** Something that is not on the wires: what the host shows. It is printed after the
+      transaction that is on the wires now, if one is. *)
+  let note t ~at text =
+    let text = "        " ^ text in
+    if List.is_empty t.parts && Who.equal t.packet_of Nobody
+    then say t ~at text
+    else t.notes <- (at, text) :: t.notes
   ;;
 
   let bytes_text bytes = String.concat ~sep:" " (List.map bytes ~f:(sprintf "%02x"))
@@ -326,7 +340,47 @@ let as_the_host_shows report = List.hd_exn report :: List.drop report 2
 
 (* {1 The two together} *)
 
-let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~quiet () =
+(* {1 The chip's inputs, written down}
+
+   One line for every access of the microcontroller ("w PINS ADDRESS DATA" or
+   "r PINS ADDRESS") and one for every run of cycles without one ("p PINS CYCLES"), for
+   replay.ml to give to the hardware. *)
+
+module Inputs = struct
+  type t =
+    { out : Out_channel.t
+    ; mutable pins : int
+    ; mutable cycles : int
+    }
+
+  let create file = { out = Out_channel.create file; pins = 0; cycles = 0 }
+
+  let flush t =
+    if t.cycles > 0 then fprintf t.out "p %d %d\n" t.pins t.cycles;
+    t.cycles <- 0
+  ;;
+
+  let cycle t ~pins ~(host : Host.Op.t option) =
+    match host with
+    | None ->
+      if pins <> t.pins then flush t;
+      t.pins <- pins;
+      t.cycles <- t.cycles + 1
+    | Some (Write { addr; data }) ->
+      flush t;
+      fprintf t.out "w %d %d %d\n" pins addr data
+    | Some (Read { addr }) ->
+      flush t;
+      fprintf t.out "r %d %d\n" pins addr
+  ;;
+
+  let close t =
+    flush t;
+    Out_channel.close t.out
+  ;;
+end
+
+let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~quiet ~record () =
   (* Time in thirds of a picosecond, in which a cycle of 48 MHz is a whole number. *)
   let period mhz = 3_000_000 / mhz in
   let chip_period = period chip_mhz in
@@ -365,8 +419,16 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
   let host_time = ref !chip_time in
   let host_ticks = ref 0 in
   let seen = Queue.create () in
+  let early = Queue.create () in
+  let driven = ref 0 in
+  let said_set_up = ref false in
   let set_up_at = ref None in
   let typed_at = ref None in
+  (* Everything the chip gets from the first cycle on, the microcontroller's first
+     writes included. *)
+  let inputs = Option.map record ~f:Inputs.create in
+  Option.iter inputs ~f:(fun inputs ->
+    Queue.iter bench.recording ~f:(fun (pins, host) -> Inputs.cycle inputs ~pins ~host));
   let stop_at = ref Int.max_value in
   let expected =
     List.concat_map (String.to_list keys) ~f:(fun char ->
@@ -401,9 +463,15 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
         | true, true -> Both
       in
       if oe = 1 || oe = 2 then Wires.count wires "cycles in which the chip drove only one wire";
+      if oe <> 0 then incr driven;
       Wires.cycle wires ~now ~line:(Line.of_pins pins) ~who;
       let op = Usb_bench.Mcu.next_op mcu ~cycle:now in
+      Option.iter inputs ~f:(fun inputs -> Inputs.cycle inputs ~pins ~host:op);
       Usb_bench.Mcu.result mcu (Model.step_host model ~pins ~host:op);
+      (* The keyboard is set up once the host says so and has chosen its configuration
+         (one of the host's two engines says so before that). *)
+      if !said_set_up && mcu.configuration <> 0 && Option.is_none !set_up_at
+      then set_up_at := Some now;
       (match !set_up_at, !typed_at with
        | Some at, None when now > at + Float.iround_nearest_exn (20. /. ms_per_cycle) ->
          typed_at := Some now;
@@ -418,35 +486,33 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
       incr host_ticks;
       let now = Model.cycle model in
       Option.iter out.report ~f:(fun report ->
-        if Option.is_some !typed_at then Queue.enqueue seen report;
-        Wires.flush wires;
-        Wires.say
-          wires
-          ~at:now
-          (sprintf "        the host reports the keys: %s" (Wires.bytes_text report));
+        Queue.enqueue (if Option.is_some !typed_at then seen else early) report;
+        Wires.note wires ~at:now (sprintf "the host reports the keys: %s" (Wires.bytes_text report));
         if Queue.length seen >= List.length expected && !stop_at = Int.max_value
         then stop_at := now + Float.iround_nearest_exn (5. /. ms_per_cycle));
-      if out.set_up && out.kind = 1 && Option.is_none !set_up_at
+      if out.set_up && out.kind = 1 && not !said_set_up
       then (
-        set_up_at := Some now;
-        Wires.flush wires;
-        Wires.say wires ~at:now "        the host says: a keyboard, set up");
+        said_set_up := true;
+        Wires.note wires ~at:now "the host says: a keyboard, set up");
       if out.attached && not !host_out.attached
-      then Wires.say wires ~at:now "        the host sees that something is plugged in";
+      then Wires.note wires ~at:now "the host sees that something is plugged in";
       if out.gave_up && not !host_out.gave_up
       then (
-        Wires.flush wires;
-        Wires.say wires ~at:now "        the host gives up on the device";
+        Wires.note wires ~at:now "the host gives up on the device";
         stop_at := Int.min !stop_at (now + Float.iround_nearest_exn (2. /. ms_per_cycle)));
       host_out := out;
       host_time := !host_time + host_period)
   done;
   Wires.finish wires;
+  Option.iter inputs ~f:Inputs.close;
   let status thread = Model.thread_status (Model.thread model thread) in
   let threads = List.map [ 0; 1; 2 ] ~f:status in
   let got = Queue.to_list seen in
+  (* Before a key is pressed, a report can only say that none is. *)
+  let early_ok = Queue.for_all early ~f:(List.for_all ~f:(( = ) 0)) in
   let ok =
     Option.is_some !set_up_at
+    && early_ok
     && [%equal: int list list] got expected
     && Wires.counted wires "cycles in which both sides drove the wires" = 0
     && not (List.exists threads ~f:(fun s -> s.halted || s.fault))
@@ -458,9 +524,14 @@ let run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm ~spi_cycles ~keys ~limit_ms ~qui
   (match !set_up_at with
    | Some at -> printf "The host had the keyboard set up after %.1f ms.\n" (Float.of_int at *. ms_per_cycle)
    | None -> printf "The host did NOT set the device up as a keyboard.\n");
+  if not (Queue.is_empty early)
+  then
+    printf "Before any key was pressed the host showed %d reports, %s.\n" (Queue.length early)
+      (if early_ok then "each of no key" else "NOT all of no key");
   printf "Typed %S: the host reported %d of %d key reports%s.\n" keys (List.length got)
     (List.length expected)
     (if [%equal: int list list] got expected then ", each as sent" else ", NOT as sent");
+  printf "The chip drove the wires in %d of its %d cycles.\n" !driven (Model.cycle model);
   printf "The device answered %s after the host's packet ended (allowed: 2 to 6.5).\n"
     (range wires.device_gap);
   printf "The host went on %s after the device's packet ended.\n" (range wires.host_gap);
@@ -499,9 +570,18 @@ let () =
         and keys = flag "keys" (optional_with_default "Hello" string) ~doc:"TEXT what to type"
         and limit_ms =
           flag "limit-ms" (optional_with_default 2000. float) ~doc:"MS when to give up"
-        and quiet = flag "quiet" no_arg ~doc:" leave out what went over the wires" in
+        and quiet = flag "quiet" no_arg ~doc:" leave out what went over the wires"
+        and record =
+          flag "record" (optional string)
+            ~doc:"FILE write the chip's inputs in every cycle here, for replay.exe"
+        in
         fun () ->
           let host = Filename_unix.realpath host in
           let hw = Filename_unix.realpath hw in
-          run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm:(slower - faster) ~spi_cycles ~keys ~limit_ms ~quiet ()))
+          let record =
+            Option.map record ~f:(fun file ->
+              Filename.concat (Filename_unix.realpath (Filename.dirname file)) (Filename.basename file))
+          in
+          run ~host ~hw ~chip_mhz ~host_mhz ~host_ppm:(slower - faster) ~spi_cycles ~keys ~limit_ms ~quiet
+            ~record ()))
 ;;

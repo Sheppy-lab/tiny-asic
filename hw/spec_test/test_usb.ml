@@ -107,6 +107,13 @@ let%expect_test "a PC finds a keyboard, sets it up and reads its keys" =
   Pc.write pc ~kind:0x21 ~code:0x0A ~value:0 ~index:0;
   let report = get_descriptor pc ~kind:0x81 ~value:0x2200 ~length:63 in
   print_bytes "report descriptor" report;
+  (* What some PCs ask as well: for the boot protocol, and for the device's status. *)
+  Pc.write pc ~kind:0x21 ~code:0x0B ~value:0 ~index:0;
+  print_bytes "protocol" (Pc.read pc ~kind:0xA1 ~code:3 ~value:0 ~index:0 ~length:1);
+  Pc.write pc ~kind:0x21 ~code:0x0B ~value:1 ~index:0;
+  print_bytes "protocol, set back" (Pc.read pc ~kind:0xA1 ~code:3 ~value:0 ~index:0 ~length:1);
+  print_bytes "idle rate" (Pc.read pc ~kind:0xA1 ~code:2 ~value:0 ~index:0 ~length:1);
+  print_bytes "status" (Pc.read pc ~kind:0x80 ~code:0 ~value:0 ~index:0 ~length:2);
   print_s
     [%message
       ""
@@ -144,9 +151,9 @@ let%expect_test "a PC finds a keyboard, sets it up and reads its keys" =
       00 01
     (same_at_address_5 true)
     configuration, first 9:
-      09 02 22 00 01 01 00 a0 32
+      09 02 22 00 01 01 00 80 32
     configuration:
-      09 02 22 00 01 01 00 a0 32 09 04 00 00 01 03 01
+      09 02 22 00 01 01 00 80 32 09 04 00 00 01 03 01
       01 00 09 21 11 01 00 01 22 3f 00 07 05 81 03 08
       00 0a
     report descriptor:
@@ -154,6 +161,14 @@ let%expect_test "a PC finds a keyboard, sets it up and reads its keys" =
       75 01 95 08 81 02 95 01 75 08 81 01 95 05 75 01
       05 08 19 01 29 05 91 02 95 01 75 03 91 01 95 06
       75 08 15 00 25 65 05 07 19 00 29 65 81 00 c0
+    protocol:
+      00
+    protocol, set back:
+      01
+    idle rate:
+      00
+    status:
+      00 00
     ((as_the_microcontroller_has_them true) (configuration 1))
     keys: nothing new
     keys: 00 00 04 00 00 00 00 00
@@ -161,8 +176,8 @@ let%expect_test "a PC finds a keyboard, sets it up and reads its keys" =
     keys: 02 00 05 00 00 00 00 00
     keys: nothing new
     (lights (2))
-    ((not_ready 42) (sent_again 0))
-    ((answers 87) (shortest_gap_in_bit_times 3.59)
+    ((not_ready 48) (sent_again 0))
+    ((answers 109) (shortest_gap_in_bit_times 3.59)
      (longest_gap_in_bit_times 3.59) (a_thread_was_late false)
      (bits_looked_at_late 0) (a_thread_stopped false)
      (microcontroller_said ("bus reset")))

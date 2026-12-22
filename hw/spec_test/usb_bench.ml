@@ -74,9 +74,10 @@ module Descriptors = struct
   ;;
 
   (** Configuration, interface, HID and endpoint descriptors: a boot keyboard that is
-      asked for its keys every 10 ms on endpoint 1. *)
+      asked for its keys every 10 ms on endpoint 1, takes its power from the bus and
+      cannot wake a sleeping PC. *)
   let configuration =
-    [ 0x09; 0x02; 0x22; 0x00; 0x01; 0x01; 0x00; 0xA0; 0x32 ]
+    [ 0x09; 0x02; 0x22; 0x00; 0x01; 0x01; 0x00; 0x80; 0x32 ]
     @ [ 0x09; 0x04; 0x00; 0x00; 0x01; 0x03; 0x01; 0x01; 0x00 ]
     @ [ 0x09; 0x21; 0x11; 0x01; 0x00; 0x01; 0x22; List.length report; 0x00 ]
     @ [ 0x07; 0x05; 0x81; 0x03; 0x08; 0x00; 0x0A ]
@@ -124,6 +125,8 @@ module Mcu = struct
     ; generation : int array
     ; mutable address : int
     ; mutable configuration : int
+    ; mutable protocol : int (** 0: the boot protocol; 1: reports as the descriptor says *)
+    ; mutable idle : int (** how often the PC wants an unchanged report again; 0 is never *)
     ; mutable control : control
     ; mutable ep1_pid : Pid.t
     ; reports : int list Queue.t
@@ -146,6 +149,8 @@ module Mcu = struct
     ; generation = [| 0; 0 |]
     ; address = 0
     ; configuration = 0
+    ; protocol = 1
+    ; idle = 0
     ; control = Idle
     ; ep1_pid = Data0
     ; reports = Queue.create ()
@@ -292,9 +297,17 @@ module Mcu = struct
         | 0x80, 0x06, 0x02 -> answer Descriptors.configuration
         | 0x81, 0x06, 0x22 -> answer Descriptors.report
         | 0x80, 0x08, _ -> answer [ t.configuration ]
+        (* Status, of the device, the interface or an endpoint: nothing to tell. *)
+        | (0x80 | 0x81 | 0x82), 0x00, _ -> answer [ 0; 0 ]
         | 0x00, 0x05, _ -> status t (fun () -> set_address t value_low)
         | 0x00, 0x09, _ -> status t (fun () -> t.configuration <- value_low)
-        | 0x21, 0x0A, _ -> status t ignore
+        (* What a keyboard that works before the PC's system has started must take: the
+           idle rate and the protocol. Both protocols give this keyboard's reports the
+           same eight bytes, and it sends a report only when a key changes. *)
+        | 0x21, 0x0A, _ -> status t (fun () -> t.idle <- value_high)
+        | 0xA1, 0x02, _ -> answer [ t.idle ]
+        | 0x21, 0x0B, _ -> status t (fun () -> t.protocol <- value_low)
+        | 0xA1, 0x03, _ -> answer [ t.protocol ]
         | 0x21, 0x09, _ -> t.control <- Out_data request
         | _ -> stall t)
      | _ -> say t "a SETUP packet of %d bytes" (List.length request));
@@ -363,6 +376,8 @@ module Mcu = struct
       t.ep1_pid <- Data0;
       t.control <- Idle;
       t.configuration <- 0;
+      t.protocol <- 1;
+      t.idle <- 0;
       set_address t 0;
       release t)
   ;;
