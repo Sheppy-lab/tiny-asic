@@ -22,7 +22,8 @@ every run.
 | [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
 | [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
 | [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
-| [`can_node.s`](../hw/programs/can_node.s) | 224 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
+| [`can_node.s`](../hw/programs/can_node.s) | 223 | A node on a CAN bus: it receives, acknowledges and sends | Stuff bits, CRC-15 and the answer given inside the frame, at up to 1 Mbit/s; giving way, in the middle of a bit, to a frame that goes first; a table of what to do next, in memory cells |
+| [`dali_lamp.s`](../hw/programs/dali_lamp.s) | 71 | A lamp on a DALI lighting bus | Manchester code followed edge by edge; a wait for an edge with a timeout; a lamp dimmed by a second thread whose durations come from a register |
 | [`selftest.s`](../hw/programs/selftest.s) | 127 | The chip tests itself | A program that sets up its own clocks; a clock driving a pin and a second clock timing it |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
@@ -272,6 +273,49 @@ What it leaves out: extended frames (29-bit identifiers) are left alone, and whe
 the standard has a node shout down a bad frame with an error flag, this one stays
 silent and counts it. On the board it needs a CAN transceiver between the bus and the
 two pins.
+
+## A lamp on a lighting bus
+
+DALI is the two-wire bus that dims the lights of office buildings. It sends 1200 bits
+a second in Manchester code: every bit has an edge in its middle, rising for a 1 and
+falling for a 0, and a receiver takes its timing from those edges. A sender may be
+10 % fast or slow.
+
+`dali_lamp.s` is a lamp on that bus. Its receiver is a loop of five instructions that
+follows the code edge by edge:
+
+```
+next:   use   T34, restart
+        jnev  listen     for 1    ; (no edge: no frame.) Three quarters of a bit after an
+        use   EDGE, restart       ;   edge in the middle of a bit is the first half of
+        in    RX, 1, msb for 1    ;   the next bit: the bus is the opposite of that bit.
+        djnz  x, next             ;   Then sleep until the edge in its middle
+```
+
+Clock `EDGE` is set to tick on every edge of the bus, and by itself when there has
+been no edge for a bit time and a half. `jnev` tells the two apart, so a frame that
+stops in the middle, or a spike on the bus, sends the thread back to wait for a quiet
+bus and it is in step again for the next frame.
+
+The lamp takes frames sent to its own address or to every lamp: a level to go to,
+off, highest, lowest, and two questions, which it answers on the bus in the same code
+6.5 to 6.9 ms later, where the standard allows 5.5 to 10.5. A second thread, which the
+first one starts, is the lamp itself: it switches a pin on for `level` ticks out of
+every 255, with `set LAMP, 1 for x`, a duration taken from a register.
+
+```
+0a 80  lamp 5: level 128                  no answer
+       level 128, the lamp is on  50.2% of the time
+0b a0  lamp 5: your level?                answers 80, 6.5 ms after the frame's last rising edge
+0d a0  lamp 6: your level?                no answer
+ff a0  every lamp: your level?            answers 11, 6.5 ms after the frame's last rising edge
+```
+
+The controller in the test is written from the standard and reads the answers off the
+bus by its own clock. Senders 10 % fast and 10 % slow are followed, frames of 24 bits
+(which newer devices on the bus send to each other) and half frames are left alone,
+and the program runs on the hardware description next to the model for 630,000 cycles.
+On the board it needs the usual DALI interface circuit: the bus is at 16 V.
 
 ## The chip tests itself
 

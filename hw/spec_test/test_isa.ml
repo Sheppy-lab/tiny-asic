@@ -192,6 +192,7 @@ let%expect_test "the example programs give no warnings" =
     printf "%s: %d\n" name (List.length (Asm.warnings program)));
   [%expect {|
     can_node.s: 0
+    dali_lamp.s: 0
     i2c_master.s: 0
     i2c_memory.s: 0
     memory.s: 0

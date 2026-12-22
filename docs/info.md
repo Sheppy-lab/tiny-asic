@@ -114,3 +114,4 @@ The other examples use what their protocol needs:
 | VGA | A VGA connector with resistors on `uio[0]` to `uio[2]` (red, green, blue), `uio[3]` (vertical sync) and `uio[7]` (horizontal sync) |
 | USB keyboard | A USB cable with D+ on `uio[0]` and D- on `uio[1]`, and 1.5 kΩ from D- to 3.3 V |
 | CAN | A 3.3 V CAN transceiver, its TXD on `uo[4]` and its RXD on `ui[3]` |
+| DALI | A DALI interface circuit (the bus is at 16 V): its output on `ui[3]`, its input on `uo[4]`; the lamp on `uo[5]` |
