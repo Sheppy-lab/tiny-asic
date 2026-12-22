@@ -37,6 +37,7 @@ let command =
          eprintf "%s: %s\n" file (Error.to_string_hum error);
          exit 1
        | Ok program ->
+         List.iter (Asm.warnings program) ~f:(eprintf "%s: warning: %s\n" file);
          if listing
          then print_endline (Asm.listing program)
          else (

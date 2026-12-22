@@ -264,6 +264,67 @@ let assemble ?origin ?defs source =
   | exception Failure message -> Or_error.error_string message
 ;;
 
+(** What looks wrong in a program that assembles, as messages with line numbers.
+
+    One trap is checked: an instruction that looks at pins sees the sample taken on the
+    thread's last deadline, and only an instruction with a duration (or [rebase]) makes a
+    new one. A loop that looks at pins and never lets time pass sees the same sample for
+    ever. [jpin] with no duration, jumping to itself to wait for a pin, is the usual case;
+    it needs "for 1". *)
+let warnings (program : Program.t) =
+  let size = Array.length program.words in
+  let instructions = Array.map program.words ~f:Isa.decode in
+  let index address =
+    let i = address - program.origin in
+    Option.some_if (i >= 0 && i < size) i
+  in
+  (* Instructions after which the thread sees a new sample. *)
+  let renews ({ op; dur } : Isa.t) =
+    (not (Dur.equal dur No_wait))
+    ||
+    match op with
+    | Rebase -> true
+    | _ -> false
+  in
+  let successors i =
+    let next = [ program.origin + i + 1 ] in
+    (match instructions.(i).op with
+     | Jmp target -> [ target ]
+     | Br { target; _ } | Djnz { target; _ } | Jpin { target; _ } | Jev { target; _ } ->
+       target :: next
+     | Halt | Illegal -> []
+     | _ -> next)
+    |> List.filter_map ~f:index
+  in
+  (* Can the thread come back to instruction [start] without seeing a new sample? *)
+  let comes_back_unchanged start =
+    let seen = Array.create ~len:size false in
+    let rec visit i =
+      i = start
+      || ((not seen.(i))
+          && (not (renews instructions.(i)))
+          &&
+          (seen.(i) <- true;
+           List.exists (successors i) ~f:visit))
+    in
+    List.exists (successors start) ~f:visit
+  in
+  List.filter_map (List.range 0 size) ~f:(fun i ->
+    let instruction = instructions.(i) in
+    if Op.needs_snapshot instruction.op
+       && (not (renews instruction))
+       && comes_back_unchanged i
+    then
+      Some
+        (sprintf
+           "line %d: '%s' is in a loop that never lets time pass, so it sees the same sample \
+            of the pins every time round; give an instruction in the loop a duration, such \
+            as 'for 1'"
+           program.source_lines.(i)
+           (Isa.to_string instruction))
+    else None)
+;;
+
 (** The program as a listing: address, word and instruction on each line. *)
 let listing (program : Program.t) =
   Array.to_list program.words

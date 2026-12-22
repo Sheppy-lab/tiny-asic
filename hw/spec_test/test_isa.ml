@@ -140,3 +140,48 @@ let%expect_test "errors name the line" =
     line 1: expected a number or a label, got "nowhere"
     |}]
 ;;
+
+let%expect_test "a warning for a loop that looks at a pin and never lets time pass" =
+  let warn source = List.iter (Asm.warnings (Asm.assemble_exn source)) ~f:print_endline in
+  (* An instruction that looks at pins sees the sample of the last deadline. Nothing in
+     this loop makes a new deadline, so it would see one sample for ever. *)
+  warn {|
+wait:   jnpin ui0, wait           ; wait for the pin to go high
+        set   uo4, 1   for 1
+|};
+  [%expect {| line 2: 'jnpin ui0, 0' is in a loop that never lets time pass, so it sees the same sample of the pins every time round; give an instruction in the loop a duration, such as 'for 1' |}];
+  warn {|
+top:    in    ui0, 1
+        push  isr
+        jmp   top
+|};
+  [%expect {| line 2: 'in ui0, 1 lsb' is in a loop that never lets time pass, so it sees the same sample of the pins every time round; give an instruction in the loop a duration, such as 'for 1' |}];
+  (* A duration anywhere in the loop makes a new sample each time round, and so does
+     rebase. *)
+  warn {|
+wait:   jnpin ui0, wait  for 1
+        set   uo4, 1     for 1
+top:    in    ui0, 1
+        rebase
+        jmp   top
+|};
+  [%expect {| |}]
+;;
+
+let%expect_test "the example programs give no warnings" =
+  Stdlib.Sys.readdir "../programs"
+  |> Array.to_list
+  |> List.filter ~f:(String.is_suffix ~suffix:".s")
+  |> List.sort ~compare:String.compare
+  |> List.iter ~f:(fun name ->
+    let program = Asm.assemble_exn (In_channel.read_all ("../programs/" ^ name)) in
+    printf "%s: %d\n" name (List.length (Asm.warnings program)));
+  [%expect {|
+    i2c_master.s: 0
+    shift_out.s: 0
+    spi_master.s: 0
+    uart_rx.s: 0
+    uart_tx.s: 0
+    ws2812.s: 0
+    |}]
+;;

@@ -223,7 +223,11 @@ module Op = struct
     | Jev of
         { level : bool
         ; target : int
-        } (** jump on whether the last tick was caused by a pin edge *)
+        }
+    (** jump on whether the tick that made the last deadline was forced by a pin edge (a
+        clock whose edges tick it) and not by its count running out: "an edge, or a
+        timeout". A clock that counts pin edges never forces a tick, so there this is
+        always false. *)
     | Use of
         { clock : int
         ; restart : bool

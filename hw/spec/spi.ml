@@ -23,6 +23,9 @@
      a word only if the host has started to read it.
 
    16-bit words carry the low half of the register; the high half is written as zero.
+   A 16-bit read of a FIFO therefore leaves out the bit that says a word was there
+   (host.ml), and an empty FIFO looks like a word of zero: read the FIFO status first, or
+   use 32-bit words.
 
    The SPI clock must be no faster than an eighth of the chip's clock. *)
 
