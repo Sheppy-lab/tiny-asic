@@ -113,6 +113,12 @@ and sending against a node that goes first, then the DALI lamp, the logic analys
 the tune, the infrared remote, the 1-Wire master reading the 1-Wire sensor on one
 chip, and the PS/2 keyboard typing and being reset by its PC.
 
+**Two sessions with a USB host that somebody else wrote** (`hw/cosim/replay.ml`; not
+part of `make test`). The chip's inputs in every cycle of those sessions, recorded
+while the model ran against that host, given to the hardware next to the model: 20.2
+and 21.5 million cycles, and no difference. See
+[docs/usb.md](usb.md#against-a-host-that-somebody-else-wrote).
+
 **The SPI link** (`test_chip.ml`). Random transactions at random clock speeds,
 including ones that are cut off in the middle.
 

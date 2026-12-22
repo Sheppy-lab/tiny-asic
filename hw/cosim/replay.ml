@@ -4,7 +4,8 @@
    -record writes down what the chip got in every cycle: the two wires, and what the
    microcontroller did on the host link. Here the hardware gets the same inputs, cycle
    for cycle, next to a second copy of the model, and every register is compared after
-   every cycle, as in test/test_usb_hw.ml. Twenty million cycles take a while. *)
+   every cycle, as in test/test_usb_hw.ml. Twenty million cycles take a little over
+   twenty minutes. *)
 open! Core
 open Spec
 module Lockstep = Protocol_emulator_test.Lockstep

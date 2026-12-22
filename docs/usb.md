@@ -163,7 +163,7 @@ keyboard. It is about 300 lines and is the model for real firmware.
 | `hw/spec_test/test_usb.ml` | The reference model: a full session; the limits of timing; what goes wrong on a bus |
 | `hw/test/test_usb_hw.ml` | The hardware description given the inputs of two sessions, about 400,000 cycles each, and compared with the model after every cycle |
 | `test/test.py`, `test_usb_device` | The generated Verilog, through the pins and the SPI link: a request, the ACK, the answer with its CRC. The layout workflow runs the same test on the gate-level netlist |
-| `hw/cosim/` | The device against a host that somebody else wrote; see [below](#against-a-host-that-somebody-else-wrote). Not part of `make test`: it needs that host's sources and Verilator |
+| `hw/cosim/` | The device against a host that somebody else wrote, and two of those sessions on the hardware description; see [below](#against-a-host-that-somebody-else-wrote). Not part of `make test`: it needs that host's sources and Verilator |
 
 The timing test runs a session (addressing, a descriptor of eight packets, eight bytes
 to the device with stuffed bits, key reports) under each of these, and every one passes
@@ -279,9 +279,23 @@ hw/cosim/run.sh usb_hid_host
 
 The results above are with that repository at commit `37fa8f2`.
 
+The chip in these runs is the reference model. So two of them, the first and the sixth
+of the table, also wrote down what the chip got in every cycle: the two wires, and each
+access of the microcontroller. `hw/cosim/replay.exe` gave the same to the hardware
+description next to a second copy of the model, as `test_usb_hw.ml` does, and compared
+every register after every cycle:
+
+| Session | Cycles | Cycles in which the chip drove the wires | Hardware and model |
+| --- | --- | --- | --- |
+| The full engine, the chip at 50 MHz | 20,224,678 | 77,352, as in the run with the host | Agree throughout |
+| The minimal engine, the chip at 50 MHz | 21,458,121 | 52,569, as in the run with the host | Agree throughout |
+
+Each replay takes a little over twenty minutes.
+
 What this does not show. It is still simulation, of logic levels only. The host is a
-core for FPGAs, not the controller and operating system of a PC, which ask more. And
-the chip here is the reference model, not the hardware description.
+core for FPGAs, not the controller and operating system of a PC, which ask more. The
+generated Verilog and the netlist of the layout have not been given these sessions: at
+the speed of those simulators 20 million cycles take too long.
 
 ## What is not covered
 

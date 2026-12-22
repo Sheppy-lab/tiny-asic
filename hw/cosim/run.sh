@@ -8,7 +8,7 @@
 # wires), then one line for each, and fails if any setting fails.
 #
 # Two settings also write down what the chip got in every cycle. To give the same to the
-# hardware, next to the model (half an hour or more for each):
+# hardware, next to the model (a little over twenty minutes for each):
 #   _build/default/cosim/replay.exe OUT_DIR/chip_50_mhz.inputs
 #   _build/default/cosim/replay.exe OUT_DIR/minimal_engine.inputs
 set -eu
