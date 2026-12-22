@@ -11,6 +11,10 @@ on:
       - "librelane_plugin_sram_pdn.py"
       - "odb_stripes.py"
   workflow_dispatch:
+    inputs:
+      config:
+        description: "Layout experiment: JSON merged into src/config.json for this run only"
+        default: "{}"
 
 jobs:
   gds:
@@ -20,6 +24,21 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      # A run started by hand can try other layout settings without a commit for each.
+      - name: Layout experiment settings
+        if: github.event_name == 'workflow_dispatch' && inputs.config != '' && inputs.config != '{}'
+        env:
+          EXPERIMENT: ${{ inputs.config }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          config = json.load(open("src/config.json"))
+          experiment = json.loads(os.environ["EXPERIMENT"])
+          config.update(experiment)
+          json.dump(config, open("src/config.json", "w"), indent=2)
+          print("This run differs from src/config.json in:", json.dumps(experiment, indent=2))
+          PY
 
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@ttihp27a

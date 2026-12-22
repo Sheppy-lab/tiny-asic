@@ -15,8 +15,9 @@ import argparse, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HW = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_FILES = ["src/clock_unit.ml", "src/word_fifo.ml", "src/thread_unit.ml",
-                 "src/execute.ml", "src/engine.ml", "src/spi_host.ml", "src/tt_top.ml"]
+DEFAULT_FILES = ["src/clock_unit.ml", "src/crc_unit.ml", "src/word_fifo.ml", "src/thread_unit.ml",
+                 "src/execute.ml", "src/engine.ml", "src/machine.ml", "src/spi_host.ml",
+                 "src/tt_top.ml"]
 
 SWAPS = {
     "&:": ["|:"], "|:": ["&:"], "^:": ["|:"],
