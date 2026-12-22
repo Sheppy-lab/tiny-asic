@@ -13,6 +13,7 @@ let chip (t : Lockstep.t) : Test_spi_memory.Chip.t =
   ; load = Lockstep.load t
   ; configure_clock = (fun ~clock ~period ctrl -> Lockstep.configure_clock t ~clock ~period ctrl)
   ; cfg_write = (fun ~addr data -> Lockstep.write t ~addr data)
+  ; host_write = (fun ~addr data -> Lockstep.write t ~addr data)
   ; set_slot_table = Lockstep.set_slot_table t
   ; start_thread = (fun ~thread ~pc -> Lockstep.start_thread t ~thread ~pc)
   }
@@ -44,5 +45,20 @@ let%expect_test "an SPI master writes and reads the chip: the hardware does what
     ((threads_that_were_late ()) (miso_driven_while_deselected 0)
      (miso_not_driven_when_read 0))
     13369 cycles: the hardware and the model agree
+    |}]
+;;
+
+let%expect_test "a PC's serial port, the bridge and the SPI memory: five threads, three protocols" =
+  let t = Lockstep.create () in
+  Test_bridge.memory_session
+    (chip t)
+    [ [ 0x06 ]; [ 0x02; 0x7f; Char.to_int 'h'; Char.to_int 'w' ]; [ 0x03; 0x7f; 0; 0 ] ];
+  printf "%d cycles: the hardware and the model agree\n" (Spec.Model.cycle t.model);
+  [%expect {|
+    program memory in use: 228 of 256 words
+    the PC got: ff ff ff ff ff ff ff 68 77
+                .......hw
+    (threads_that_were_late ())
+    91628 cycles: the hardware and the model agree
     |}]
 ;;

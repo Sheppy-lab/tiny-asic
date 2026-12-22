@@ -200,6 +200,7 @@ let%expect_test "the example programs give no warnings" =
     spi_memory.s: 0
     uart_rx.s: 0
     uart_rx_auto.s: 0
+    uart_spi_bridge.s: 0
     uart_tx.s: 0
     uart_tx_crc.s: 0
     usb_device.s: 0

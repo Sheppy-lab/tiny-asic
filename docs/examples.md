@@ -21,6 +21,7 @@ every run.
 | [`usb_device.s`](../hw/programs/usb_device.s) | 222 | Low-speed USB device | Three threads; clock recovery, bit stuffing, CRC and answers on time. See [usb.md](usb.md) |
 | [`spi_memory.s`](../hw/programs/spi_memory.s) | 71 | SPI memory chip (25xx commands) | The chip as the device: one thread starts and stops another on chip select |
 | [`i2c_memory.s`](../hw/programs/i2c_memory.s) | 59 | I2C memory chip (24Cxx) | A clock object that ticks on START and STOP, and nothing else |
+| [`uart_spi_bridge.s`](../hw/programs/uart_spi_bridge.s) | 93 | UART to SPI bridge | Three threads that hand bytes to each other through memory cells; no host |
 | [`memory.s`](../hw/programs/memory.s) | 13 | Memory test | Memory cells as data |
 
 Five of them (LEDs, UART both ways, SPI, I2C) also run together, each on its own thread
@@ -119,6 +120,49 @@ rising speeds. The fastest clock at which every byte was right and no thread was
 A session with each also runs on the hardware description next to the model
 (`hw/test/test_memory_chips_hw.ml`), and the SPI one through the chip's pins on the
 generated Verilog (`test_spi_memory` in `test/test.py`).
+
+## A bridge, and five threads at once
+
+`uart_spi_bridge.s` joins two protocols with no host in between. Bytes from a PC's
+serial port go out to an SPI slave, and the slave's bytes go back to the PC. The slave
+is selected when the first byte of a burst arrives and deselected when the serial line
+has been quiet for a while, so a burst of bytes is one SPI transaction.
+
+It is three threads: a UART receiver, an SPI master and a UART transmitter. They pass
+bytes through two rings of 16 memory cells. The thread that puts a byte in writes the
+cell and then moves a counter on by one; the thread that takes bytes out compares that
+counter with its own.
+
+```
+        li    y, @a_put
+        ld    x, y                ; where the next byte goes
+        add   x, x, @a_ring
+        st    isr, x+             ; the byte is in the ring, but nobody knows yet
+        sub   x, x, @a_ring       ; one on, and round from 15 to 0
+        and   x, x, 15
+        jnpin RX, rx              ; a bad stop bit: the byte is dropped
+        st    x, y                ; a good one: now it is there for the taking
+```
+
+The last test puts the SPI memory program behind the bridge, on two more threads of
+the same chip, wired to the bridge through the pins. Neither program is changed for it:
+the memory's threads are given a clock offset, so the clocks it calls `c0` and `c1` are
+clock objects 4 and 5. A PC then writes the memory and reads it back through its serial
+port:
+
+```
+program memory in use: 228 of 256 words
+the PC got: ff ff ff ff ff ff ff ff ff ff ff 62 72 69 64 67 65 ff 00
+            ...........bridge..
+(threads_that_were_late ())
+```
+
+That is five threads and three protocols (UART both ways, SPI as master, SPI as
+device), with the host doing nothing after it has started them. A shorter session runs
+on the hardware description next to the model: 91,628 cycles, every register equal.
+
+The rings hold 16 bytes, so the PC must not get further ahead than that; real bridge
+chips have the same limit and the same answer, which is to wait for the reply.
 
 ## One program, any clock
 
