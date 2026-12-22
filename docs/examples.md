@@ -15,6 +15,7 @@ every run.
 | [`spi_master.s`](../hw/programs/spi_master.s) | 18 | SPI master, mode 0 | Shifting a byte out and one in on the same clock |
 | [`i2c_master.s`](../hw/programs/i2c_master.s) | 30 | I2C master | Open-drain pins; a clock that stops while a pin is low gives clock stretching for free |
 | [`onewire_master.s`](../hw/programs/onewire_master.s) | 31 | 1-Wire master | Microsecond time slots on one open-drain pin; a CRC-8 from the same CRC object |
+| [`onewire_sensor.s`](../hw/programs/onewire_sensor.s) | 56 | The chip as a 1-Wire temperature sensor | An answer that is on the wire three cycles after the master's edge; a clock object that ticks only when the wire has been low for 300 us; a CRC object that follows what a thread sends |
 | [`ws2812.s`](../hw/programs/ws2812.s) | 10 | Addressable LEDs | Three instructions for a bit at 800 kHz |
 | [`shift_out.s`](../hw/programs/shift_out.s) | 7 | Serial output | One program, three behaviours, by changing what its clock is |
 | [`vga.s`](../hw/programs/vga.s) | 85 | A picture on a VGA monitor | One thread drawing 640 by 480 at 60 Hz from a bitmap in memory cells |
@@ -88,6 +89,51 @@ serial number: 28 4a 91 07 d6 01 3c 49
 scratchpad: 91 01 4b 46 7f ff 0f 10 25
 temperature: 25.0625 degrees
 ```
+
+## The chip as a sensor on that wire
+
+The other end of the same bus is harder, and it is what an emulator is for. The master
+starts every bit by pulling the wire low, and a device with a 0 to send must be holding
+the wire low itself within a few microseconds. `onewire_sensor.s` is a DS18B20
+temperature sensor as a master sees it.
+
+A thread cannot react to an edge in a few cycles if it first has to notice the edge.
+Here it does not have to. It gives the bit to `out` before the edge comes, and sleeps:
+
+```
+sbit:   use   FALL
+        rebase
+        nop              for 1    ; sleep until the master starts a bit, with the answer
+        use   US, restart         ;   ready:
+        out   WIRE, 1    for 30   ;   a 0 holds the wire low for 30 us from the edge
+        set   WIRE, 1    for 1
+```
+
+Clock `FALL` ticks on the falling edge of the wire. The `out` waits for that tick, so
+the hardware changes the pin on the edge itself: the test measures 3 cycles, 60 ns,
+from the master's edge to the sensor's.
+
+A reset is the wire held low for 480 us, and it can come at any moment. A second thread
+waits for it on a clock object set to count only while the wire is low, and to start
+again at every falling edge: it ticks when the wire has been low for 300 us and at no
+other time. That thread stops the first one wherever it is, sends the presence pulse
+and starts it again. The CRC at the end of each answer comes from a CRC object that
+follows the bits the thread sends, and the host changes the temperature by writing one
+word of memory.
+
+```
+reset: the sensor answers 32 us after the master lets go, for 120 us
+serial number: 28 4a 91 07 d6 01 3c 49, CRC right
+scratchpad: 91 01 4b 46 7f ff 0f 10 25, CRC right: 25.0625 degrees
+scratchpad: 58 ff 4b 46 7f ff 0f 10 ac, CRC right: -10.5000 degrees
+to send a 0 the sensor has the wire low 3 cycles after the master's edge at most, for 30 to 30 us
+```
+
+The master in that test is written from the data sheet's timing, and is also run as
+fast as the data sheet allows. In a second test the master is this chip: the 1-Wire
+master program above on a third thread, with its pin moved to the next one by the
+thread's pin offset, and the two pins tied together. It reads 25.0625 degrees from the
+sensor next to it, on the hardware description as well as the model.
 
 ## The chip as a memory chip
 
